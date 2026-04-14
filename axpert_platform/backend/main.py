@@ -50,7 +50,11 @@ class AppState:
 settings.ensure_directories()
 database = Database(settings.db_path)
 database.initialize()
-database.ensure_default_admin("admin", hash_secret("admin"), hash_secret("1234"))
+database.ensure_default_admin(
+    settings.bootstrap_admin_username,
+    hash_secret(settings.bootstrap_admin_password),
+    hash_secret(settings.bootstrap_admin_pin),
+)
 mqtt = MqttPublisher(settings)
 poller = PollingService(AxpertClient(), database, mqtt, settings.scan_interval)
 tls = TlsManager(settings.tls_dir, settings.tls_common_name)

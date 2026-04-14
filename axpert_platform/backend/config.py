@@ -24,6 +24,9 @@ class Settings:
     allow_guest_read: bool = os.getenv("AXPERT_ALLOW_GUEST_READ", "true").lower() == "true"
     http_redirect_https: bool = os.getenv("AXPERT_HTTP_REDIRECT_HTTPS", "true").lower() == "true"
     tls_common_name: str = os.getenv("AXPERT_TLS_COMMON_NAME", "axpert.local")
+    bootstrap_admin_username: str = os.getenv("AXPERT_BOOTSTRAP_ADMIN_USERNAME", "admin")
+    bootstrap_admin_password: str = os.getenv("AXPERT_BOOTSTRAP_ADMIN_PASSWORD", "admin")
+    bootstrap_admin_pin: str = os.getenv("AXPERT_BOOTSTRAP_ADMIN_PIN", "1234")
 
     def ensure_directories(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)

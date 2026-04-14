@@ -1,46 +1,66 @@
 # Axpert Platform
 
-Axpert Platform is a local monitoring system for Voltronic and EASUN-style inverters.
+Axpert Platform is a local inverter monitoring system for Voltronic and EASUN-style hybrid inverters.
 
-It does four main things:
+It is designed to run on your local Linux machine, talk to the inverter over USB, and give you:
 
-- reads the inverter directly over USB/HID
-- shows live data in a local web interface
-- prepares MQTT data for Home Assistant
-- provides an Android app shell for phone access
+- a local web dashboard
+- historical data and statistics
+- Home Assistant integration groundwork
+- protected write actions for inverter settings
 
-The old Home Assistant integration is still kept in this repo as a reference, but the new direction is:
+## What Is Protected Right Now
 
-- inverter -> backend
-- backend -> browser
-- backend -> Home Assistant
-- backend -> Android app
+Yes, the API already protects inverter setting changes from unauthorized users.
 
-## What Works Right Now
+Current protection model:
 
-- shared Python core for USB/HID communication
-- FastAPI backend
-- local web dashboard
-- SQLite storage
-- user roles and login scaffolding
-- TLS certificate management scaffolding
-- MQTT/Home Assistant publishing scaffolding
-- Android 10+ shell app project
-- parser support tested against a live EASUN/Voltronic clone on `volmon`
+- guest users can only read monitoring data
+- authenticated `viewer` users can only read monitoring data
+- only `operator` and `admin` users can access write-command endpoints
+- every write action also requires a second confirmation secret:
+  - action PIN, or
+  - account password
+- unsupported commands are blocked by an allowlist
+- admin-only endpoints are separated for:
+  - user management
+  - TLS management
+  - audit access
 
-## Important Notes
+## Important Security Notes
 
-- the backend should be the only thing talking to the inverter over USB
-- the current default web port is `8000`
-- default bootstrap credentials are:
-  - username: `admin`
-  - password: `admin`
-  - action PIN: `1234`
-- change those defaults before using this outside your trusted network
+The current build is protected for local-network use, but it is not yet fully hardened for public internet exposure.
 
-## Easiest Way To Start
+That means:
 
-On the Linux machine that has the inverter connected:
+- do not expose it directly to the internet yet
+- use it only on your LAN for now
+- change the bootstrap admin credentials immediately
+- keep guest access enabled only if you want anonymous read-only monitoring
+
+## Why The Old Startup Failed
+
+The old Docker setup was wrong for this project.
+
+The backend uses `pyusb/libusb`, so the container needs access to:
+
+```text
+/dev/bus/usb
+```
+
+It does **not** need only `/dev/hidraw0`.
+
+That is why Docker failed with:
+
+```text
+error gathering device information while adding custom device "/dev/hidraw0"
+```
+
+This is now fixed.
+
+## Easiest Start
+
+On the Linux machine where the inverter is connected:
 
 ```bash
 cd /root/volmon-work
@@ -48,21 +68,42 @@ chmod +x scripts/start-platform.sh
 ./scripts/start-platform.sh
 ```
 
-What this script does:
+## What The Startup Script Does
 
-- checks that Docker is installed
-- checks whether `/dev/hidraw*` exists
-- creates the local `data/` folders
-- builds the image
+The script now:
+
+- checks Docker and Docker Compose
+- creates `data/` and `data/tls/`
+- creates a `.env` file on first run
+- generates a random admin password and action PIN on first run
+- checks whether the inverter USB device `0665:5161` is visible
 - starts the stack with Docker Compose
 
-After startup, open:
+## First-Run Credentials
+
+On the first run, the script creates `.env` automatically and prints:
+
+- admin username
+- admin password
+- admin action PIN
+
+They are also saved in:
+
+```bash
+/root/volmon-work/.env
+```
+
+If `.env` already exists, the script will keep using it.
+
+## Open The Dashboard
+
+From another machine on your LAN:
 
 ```text
 http://<server-ip>:8000
 ```
 
-If you are on the same machine:
+From the local machine:
 
 ```text
 http://localhost:8000
@@ -75,7 +116,7 @@ cd /root/volmon-work
 docker compose down
 ```
 
-If your system uses the old standalone Compose binary:
+If your host uses the old binary:
 
 ```bash
 docker-compose down
@@ -88,56 +129,48 @@ cd /root/volmon-work
 docker compose logs -f
 ```
 
-## Manual Start Without The Script
-
-```bash
-cd /root/volmon-work
-mkdir -p data/tls
-docker compose up --build -d
-```
-
-## Project Layout
+## Current Project Layout
 
 - `axpert_platform/core`
-  USB/HID protocol, parsing, normalized models
+  USB communication, protocol handling, parsing
 - `axpert_platform/backend`
-  API, polling, auth, persistence, web UI, MQTT/TLS scaffolding
+  API, polling, storage, auth, MQTT, TLS, web UI
 - `custom_components/axpert_inverter`
-  original upstream Home Assistant integration
+  original upstream Home Assistant integration kept for reference
 - `android-app`
-  Android app shell
+  Android shell app project
 - `scripts/start-platform.sh`
-  easiest startup entrypoint
+  recommended startup entrypoint
 - `tools/`
-  helper scripts for smoke tests and live probing
+  testing and live-debug helpers
 
-## Tested So Far
+## What Has Been Tested
 
-The code was tested against the `volmon` Linux host and a live connected inverter.
+Tested on your `volmon` host with the real inverter connected.
 
 Verified:
 
-- the inverter appears on Linux USB as `0665:5161`
-- Linux exposes it as `hidraw0`
+- USB device is visible as `0665:5161`
+- Linux exposes the inverter through the HID/USB stack
 - parser tests pass
 - backend smoke test passes in a Python virtual environment
-- live inverter snapshot reads successfully on the target host
+- live snapshot read works against the actual inverter
 
-## Python Test Commands
+## Useful Commands
 
-Local parser tests:
+Parser tests:
 
 ```bash
 python -m unittest tests.test_parser
 ```
 
-Backend smoke helper:
+Backend smoke test:
 
 ```bash
 python tools/smoke_backend.py
 ```
 
-Live inverter read helper:
+Live inverter snapshot:
 
 ```bash
 python tools/read_snapshot.py
@@ -145,23 +178,19 @@ python tools/read_snapshot.py
 
 ## Home Assistant
 
-The long-term integration path is backend-driven MQTT discovery.
+The long-term direction is backend-driven MQTT discovery.
 
-Current field mapping notes are here:
+Current field mapping notes:
 
 [`docs/entity_mapping.md`](docs/entity_mapping.md)
 
 ## Android App
 
-The Android project is in:
+The Android shell app lives in:
 
 [`android-app`](android-app)
 
 Current target:
 
 - Android 10 and newer
-- local HTTPS/web dashboard inside a native shell app
-
-## Legacy Upstream Code
-
-The original upstream Home Assistant code is preserved in this repository for comparison and migration support.
+- local HTTPS/web dashboard access from phone
