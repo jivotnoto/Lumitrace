@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import statistics
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -11,6 +12,8 @@ from axpert_platform.core.models import CommandRequest, InverterSnapshot
 
 from .db import Database
 from .mqtt import MqttPublisher
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def utc_now() -> datetime:
@@ -61,6 +64,7 @@ class PollingService:
                 await self._broadcast(payload)
             except Exception as exc:
                 self.last_error = str(exc)
+                _LOGGER.exception("Polling inverter failed: %s", exc)
                 stale_payload = self._build_stale_payload(str(exc))
                 self.latest_snapshot = stale_payload
                 self.db.store_sample(

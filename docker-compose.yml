@@ -3,6 +3,7 @@ services:
     build: .
     container_name: axpert-platform
     restart: unless-stopped
+    privileged: true
     env_file:
       - .env
     ports:

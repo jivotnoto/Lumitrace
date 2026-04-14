@@ -58,6 +58,8 @@ error gathering device information while adding custom device "/dev/hidraw0"
 
 This is now fixed.
 
+The container also runs with elevated USB device access so it can open and talk to the inverter reliably from inside Docker.
+
 ## Easiest Start
 
 On the Linux machine where the inverter is connected:
