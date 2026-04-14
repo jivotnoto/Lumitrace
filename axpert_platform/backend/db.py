@@ -1,0 +1,226 @@
+from __future__ import annotations
+
+import json
+import secrets
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Iterator
+
+
+def utc_now() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL,
+    action_pin_hash TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS samples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    collected_at TEXT NOT NULL,
+    metrics_json TEXT NOT NULL,
+    alerts_json TEXT NOT NULL,
+    stale INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS daily_aggregates (
+    bucket_date TEXT PRIMARY KEY,
+    stats_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    actor TEXT,
+    action TEXT NOT NULL,
+    status TEXT NOT NULL,
+    details_json TEXT NOT NULL
+);
+"""
+
+
+class Database:
+    def __init__(self, path: Path):
+        self.path = path
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        connection = sqlite3.connect(self.path)
+        connection.row_factory = sqlite3.Row
+        try:
+            yield connection
+            connection.commit()
+        finally:
+            connection.close()
+
+    def initialize(self) -> None:
+        with self.connect() as conn:
+            conn.executescript(SCHEMA)
+
+    def ensure_default_admin(self, username: str, password_hash: str, pin_hash: str | None = None) -> None:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            existing = conn.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone()
+            if existing:
+                return
+            conn.execute(
+                """
+                INSERT INTO users(username, password_hash, role, action_pin_hash, created_at, updated_at)
+                VALUES(?, ?, 'admin', ?, ?, ?)
+                """,
+                (username, password_hash, pin_hash, now, now),
+            )
+
+    def list_users(self) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute("SELECT id, username, role, created_at, updated_at FROM users ORDER BY username").fetchall()
+        return [dict(row) for row in rows]
+
+    def get_user_by_username(self, username: str) -> dict[str, Any] | None:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+        return dict(row) if row else None
+
+    def get_user_by_token(self, token: str) -> dict[str, Any] | None:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            row = conn.execute(
+                """
+                SELECT users.*
+                FROM sessions
+                JOIN users ON users.id = sessions.user_id
+                WHERE sessions.token = ? AND sessions.expires_at > ?
+                """,
+                (token, now),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def create_session(self, user_id: int, lifetime_hours: int = 24) -> str:
+        token = secrets.token_urlsafe(32)
+        now = utc_now()
+        expires_at = now + timedelta(hours=lifetime_hours)
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO sessions(token, user_id, created_at, expires_at) VALUES(?, ?, ?, ?)",
+                (token, user_id, now.isoformat(), expires_at.isoformat()),
+            )
+        return token
+
+    def delete_session(self, token: str) -> None:
+        with self.connect() as conn:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+    def create_user(self, username: str, password_hash: str, role: str, pin_hash: str | None = None) -> None:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO users(username, password_hash, role, action_pin_hash, created_at, updated_at)
+                VALUES(?, ?, ?, ?, ?, ?)
+                """,
+                (username, password_hash, role, pin_hash, now, now),
+            )
+
+    def store_sample(self, collected_at: str, metrics: dict[str, Any], alerts: dict[str, Any], stale: bool) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO samples(collected_at, metrics_json, alerts_json, stale) VALUES(?, ?, ?, ?)",
+                (collected_at, json.dumps(metrics), json.dumps(alerts), int(stale)),
+            )
+
+    def get_recent_samples(self, since: datetime) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT collected_at, metrics_json, alerts_json, stale FROM samples WHERE collected_at >= ? ORDER BY collected_at ASC",
+                (since.isoformat(),),
+            ).fetchall()
+        return [
+            {
+                "collected_at": row["collected_at"],
+                "metrics": json.loads(row["metrics_json"]),
+                "alerts": json.loads(row["alerts_json"]),
+                "stale": bool(row["stale"]),
+            }
+            for row in rows
+        ]
+
+    def get_latest_sample(self) -> dict[str, Any] | None:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT collected_at, metrics_json, alerts_json, stale FROM samples ORDER BY collected_at DESC LIMIT 1"
+            ).fetchone()
+        if not row:
+            return None
+        return {
+            "collected_at": row["collected_at"],
+            "metrics": json.loads(row["metrics_json"]),
+            "alerts": json.loads(row["alerts_json"]),
+            "stale": bool(row["stale"]),
+        }
+
+    def upsert_daily_aggregate(self, bucket_date: str, stats: dict[str, Any]) -> None:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO daily_aggregates(bucket_date, stats_json, updated_at)
+                VALUES(?, ?, ?)
+                ON CONFLICT(bucket_date) DO UPDATE SET stats_json=excluded.stats_json, updated_at=excluded.updated_at
+                """,
+                (bucket_date, json.dumps(stats), now),
+            )
+
+    def get_daily_aggregates(self) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute("SELECT bucket_date, stats_json, updated_at FROM daily_aggregates ORDER BY bucket_date ASC").fetchall()
+        return [
+            {"bucket_date": row["bucket_date"], "stats": json.loads(row["stats_json"]), "updated_at": row["updated_at"]}
+            for row in rows
+        ]
+
+    def record_audit_event(self, actor: str | None, action: str, status: str, details: dict[str, Any]) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                "INSERT INTO audit_log(created_at, actor, action, status, details_json) VALUES(?, ?, ?, ?, ?)",
+                (utc_now().isoformat(), actor, action, status, json.dumps(details)),
+            )
+
+    def list_audit_events(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT created_at, actor, action, status, details_json FROM audit_log ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "created_at": row["created_at"],
+                "actor": row["actor"],
+                "action": row["action"],
+                "status": row["status"],
+                "details": json.loads(row["details_json"]),
+            }
+            for row in rows
+        ]

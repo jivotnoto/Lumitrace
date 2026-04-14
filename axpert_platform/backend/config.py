@@ -1,0 +1,33 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(slots=True)
+class Settings:
+    app_name: str = "Axpert Platform"
+    host: str = os.getenv("AXPERT_HOST", "0.0.0.0")
+    port: int = int(os.getenv("AXPERT_PORT", "8000"))
+    scan_interval: int = int(os.getenv("AXPERT_SCAN_INTERVAL", "5"))
+    retention_days: int = int(os.getenv("AXPERT_RETENTION_DAYS", "30"))
+    data_dir: Path = Path(os.getenv("AXPERT_DATA_DIR", "./data"))
+    db_path: Path = Path(os.getenv("AXPERT_DB_PATH", "./data/axpert.db"))
+    tls_dir: Path = Path(os.getenv("AXPERT_TLS_DIR", "./data/tls"))
+    mqtt_enabled: bool = os.getenv("AXPERT_MQTT_ENABLED", "false").lower() == "true"
+    mqtt_host: str = os.getenv("AXPERT_MQTT_HOST", "127.0.0.1")
+    mqtt_port: int = int(os.getenv("AXPERT_MQTT_PORT", "1883"))
+    mqtt_username: str = os.getenv("AXPERT_MQTT_USERNAME", "")
+    mqtt_password: str = os.getenv("AXPERT_MQTT_PASSWORD", "")
+    mqtt_topic_prefix: str = os.getenv("AXPERT_MQTT_PREFIX", "axpert_platform")
+    allow_guest_read: bool = os.getenv("AXPERT_ALLOW_GUEST_READ", "true").lower() == "true"
+    http_redirect_https: bool = os.getenv("AXPERT_HTTP_REDIRECT_HTTPS", "true").lower() == "true"
+    tls_common_name: str = os.getenv("AXPERT_TLS_COMMON_NAME", "axpert.local")
+
+    def ensure_directories(self) -> None:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.tls_dir.mkdir(parents=True, exist_ok=True)
+
+
+settings = Settings()

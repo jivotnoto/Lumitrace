@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "axpert-platform"
+version = "0.1.0"
+description = "Local-first monitoring platform for Voltronic/Axpert-compatible inverters."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.115.0,<1.0.0",
+  "uvicorn[standard]>=0.32.0,<1.0.0",
+  "httpx>=0.28.0,<1.0.0",
+  "python-multipart>=0.0.9,<1.0.0",
+  "paho-mqtt>=2.1.0,<3.0.0",
+  "pyusb>=1.3.1,<2.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["axpert_platform*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

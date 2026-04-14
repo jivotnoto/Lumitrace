@@ -1,0 +1,275 @@
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from fastapi import (
+    Body,
+    Cookie,
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Response,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from axpert_platform.core import AxpertClient, CommandRequest
+
+from .auth import Principal, hash_secret, verify_secret
+from .config import settings
+from .db import Database
+from .mqtt import MqttPublisher
+from .poller import PollingService
+from .tls import TlsManager
+
+
+ROLE_ORDER = {"guest": 0, "viewer": 1, "operator": 2, "admin": 3}
+WRITE_COMMANDS = {
+    "set_ac_input_range": ["PGR00", "PGR01"],
+    "set_output_source_priority": ["POP00", "POP01", "POP02"],
+    "set_charger_source_priority": ["PCP00", "PCP01", "PCP02", "PCP03"],
+}
+
+
+@dataclass(slots=True)
+class AppState:
+    db: Database
+    poller: PollingService
+    mqtt: MqttPublisher
+    tls: TlsManager
+
+
+settings.ensure_directories()
+database = Database(settings.db_path)
+database.initialize()
+database.ensure_default_admin("admin", hash_secret("admin"), hash_secret("1234"))
+mqtt = MqttPublisher(settings)
+poller = PollingService(AxpertClient(), database, mqtt, settings.scan_interval)
+tls = TlsManager(settings.tls_dir, settings.tls_common_name)
+
+app = FastAPI(title=settings.app_name)
+app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")), name="static")
+
+
+@app.on_event("startup")
+async def startup() -> None:
+    mqtt.connect()
+    await poller.start()
+
+
+@app.on_event("shutdown")
+async def shutdown() -> None:
+    await poller.stop()
+    mqtt.disconnect()
+
+
+def get_state() -> AppState:
+    return AppState(db=database, poller=poller, mqtt=mqtt, tls=tls)
+
+
+def principal_from_request(
+    session_token: str | None = Cookie(default=None),
+    state: AppState = Depends(get_state),
+) -> Principal:
+    if session_token:
+        user = state.db.get_user_by_token(session_token)
+        if user:
+            return Principal(username=user["username"], role=user["role"], authenticated=True)
+    return Principal(username="guest", role="guest", authenticated=False)
+
+
+def require_role(minimum_role: str):
+    def dependency(principal: Principal = Depends(principal_from_request)) -> Principal:
+        if ROLE_ORDER[principal.role] < ROLE_ORDER[minimum_role]:
+            raise HTTPException(status_code=403, detail="Insufficient privileges")
+        return principal
+
+    return dependency
+
+
+@app.get("/")
+async def root() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("static") / "index.html")
+
+
+@app.get("/api/v1/system/status")
+async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
+    latest = state.db.get_latest_sample()
+    return {
+        "service": settings.app_name,
+        "mqtt_enabled": state.mqtt.enabled,
+        "guest_read_enabled": settings.allow_guest_read,
+        "latest_sample": latest,
+        "last_error": state.poller.last_error,
+    }
+
+
+def _enforce_guest_read(principal: Principal) -> None:
+    if principal.role == "guest" and not settings.allow_guest_read:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+
+@app.get("/api/v1/inverter/current")
+async def inverter_current(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    if state.poller.latest_snapshot is None:
+        latest = state.db.get_latest_sample()
+        if latest is None:
+            raise HTTPException(status_code=503, detail="No inverter data available yet")
+        return latest
+    return state.poller.latest_snapshot
+
+
+@app.get("/api/v1/inverter/history")
+async def inverter_history(hours: int = 24, principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> list[dict[str, Any]]:
+    _enforce_guest_read(principal)
+    return state.poller.get_history(hours=hours)
+
+
+@app.get("/api/v1/inverter/statistics")
+async def inverter_statistics(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return state.poller.get_statistics()
+
+
+@app.websocket("/ws/live")
+async def websocket_live(socket: WebSocket) -> None:
+    await socket.accept()
+    queue = poller.subscribe()
+    try:
+        while True:
+            payload = await queue.get()
+            await socket.send_text(json.dumps(payload))
+    except WebSocketDisconnect:
+        pass
+    finally:
+        poller.unsubscribe(queue)
+
+
+@app.post("/api/v1/auth/login")
+async def login(
+    response: Response,
+    username: str = Form(...),
+    password: str = Form(...),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    user = state.db.get_user_by_username(username)
+    if not user or not verify_secret(password, user["password_hash"]):
+        state.db.record_audit_event(username, "login", "failure", {})
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    token = state.db.create_session(user["id"])
+    response.set_cookie("session_token", token, httponly=True, samesite="lax")
+    state.db.record_audit_event(username, "login", "success", {})
+    return {"username": user["username"], "role": user["role"]}
+
+
+@app.post("/api/v1/auth/logout")
+async def logout(response: Response, session_token: str | None = Cookie(default=None), state: AppState = Depends(get_state)) -> dict[str, str]:
+    if session_token:
+        state.db.delete_session(session_token)
+    response.delete_cookie("session_token")
+    return {"status": "ok"}
+
+
+@app.get("/api/v1/users/me")
+async def users_me(principal: Principal = Depends(principal_from_request)) -> dict[str, Any]:
+    return asdict(principal)
+
+
+@app.get("/api/v1/admin/users")
+async def admin_users(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> list[dict[str, Any]]:
+    return state.db.list_users()
+
+
+@app.post("/api/v1/admin/users")
+async def admin_create_user(
+    username: str = Form(...),
+    password: str = Form(...),
+    role: str = Form(...),
+    action_pin: str | None = Form(default=None),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, str]:
+    if role not in ROLE_ORDER or role == "guest":
+        raise HTTPException(status_code=400, detail="Invalid role")
+    state.db.create_user(username, hash_secret(password), role, hash_secret(action_pin) if action_pin else None)
+    state.db.record_audit_event(principal.username, "create_user", "success", {"username": username, "role": role})
+    return {"status": "created"}
+
+
+@app.get("/api/v1/admin/audit")
+async def admin_audit(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> list[dict[str, Any]]:
+    return state.db.list_audit_events()
+
+
+@app.get("/api/v1/security/tls")
+async def tls_status(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    return {
+        "cert_path": str(state.tls.cert_path),
+        "key_path": str(state.tls.key_path),
+        "present": state.tls.cert_path.exists() and state.tls.key_path.exists(),
+    }
+
+
+@app.post("/api/v1/security/tls/generate")
+async def tls_generate(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, str]:
+    cert_path, key_path = state.tls.ensure_self_signed()
+    state.db.record_audit_event(principal.username, "tls_generate", "success", {"cert_path": str(cert_path)})
+    return {"cert_path": str(cert_path), "key_path": str(key_path)}
+
+
+@app.post("/api/v1/security/tls/import")
+async def tls_import(
+    cert: UploadFile = File(...),
+    key: UploadFile = File(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, str]:
+    cert_path, key_path = state.tls.import_material(await cert.read(), await key.read())
+    state.db.record_audit_event(principal.username, "tls_import", "success", {"cert_path": str(cert_path)})
+    return {"cert_path": str(cert_path), "key_path": str(key_path)}
+
+
+@app.post("/api/v1/inverter/commands/{command_name}")
+async def inverter_command(
+    command_name: str,
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("operator")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    user = state.db.get_user_by_username(principal.username)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unknown user")
+    action_secret = str(payload.get("action_secret", ""))
+    if not (verify_secret(action_secret, user.get("action_pin_hash")) or verify_secret(action_secret, user.get("password_hash"))):
+        state.db.record_audit_event(principal.username, "command_auth", "failure", {"command": command_name})
+        raise HTTPException(status_code=401, detail="Privileged action confirmation failed")
+
+    allowed = WRITE_COMMANDS.get(command_name)
+    raw_command = payload.get("command")
+    if not allowed or raw_command not in allowed:
+        state.db.record_audit_event(principal.username, "command_blocked", "failure", {"command": command_name, "payload": payload})
+        raise HTTPException(status_code=400, detail="Unsupported command")
+
+    response = await state.poller.execute_command(CommandRequest(command=raw_command, payload=payload, actor=principal.username))
+    return {"status": "ok", "response": response}

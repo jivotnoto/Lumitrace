@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+import asyncio
+import statistics
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from axpert_platform.core.client import AxpertClient
+from axpert_platform.core.models import CommandRequest, InverterSnapshot
+
+from .db import Database
+from .mqtt import MqttPublisher
+
+
+def utc_now() -> datetime:
+    return datetime.now(tz=timezone.utc)
+
+
+class PollingService:
+    def __init__(self, client: AxpertClient, db: Database, mqtt: MqttPublisher, scan_interval: int):
+        self.client = client
+        self.db = db
+        self.mqtt = mqtt
+        self.scan_interval = scan_interval
+        self.latest_snapshot: dict[str, Any] | None = None
+        self.last_error: str | None = None
+        self._task: asyncio.Task | None = None
+        self._subscribers: set[asyncio.Queue] = set()
+
+    async def start(self) -> None:
+        if self._task is None:
+            self._task = asyncio.create_task(self._run(), name="axpert-poller")
+
+    async def stop(self) -> None:
+        if self._task is None:
+            return
+        self._task.cancel()
+        try:
+            await self._task
+        except asyncio.CancelledError:
+            pass
+        self._task = None
+
+    async def _run(self) -> None:
+        while True:
+            try:
+                snapshot = await asyncio.to_thread(self.client.read_snapshot)
+                payload = snapshot.to_dict()
+                self.latest_snapshot = payload
+                self.last_error = None
+                self.db.store_sample(
+                    collected_at=payload["collected_at"],
+                    metrics=payload["metrics"],
+                    alerts=payload["alerts"],
+                    stale=payload["stale"],
+                )
+                self._update_daily_aggregate()
+                self.mqtt.publish_home_assistant_discovery(payload["metrics"])
+                self.mqtt.publish_snapshot(payload)
+                await self._broadcast(payload)
+            except Exception as exc:
+                self.last_error = str(exc)
+                stale_payload = self._build_stale_payload(str(exc))
+                self.latest_snapshot = stale_payload
+                self.db.store_sample(
+                    collected_at=stale_payload["collected_at"],
+                    metrics=stale_payload["metrics"],
+                    alerts=stale_payload["alerts"],
+                    stale=True,
+                )
+                await self._broadcast(stale_payload)
+            await asyncio.sleep(self.scan_interval)
+
+    def _build_stale_payload(self, error: str) -> dict[str, Any]:
+        previous = self.latest_snapshot or InverterSnapshot(stale=True).to_dict()
+        previous["collected_at"] = utc_now().isoformat()
+        previous["stale"] = True
+        previous.setdefault("alerts", {})
+        previous["alerts"]["error"] = error
+        return previous
+
+    async def _broadcast(self, payload: dict[str, Any]) -> None:
+        for queue in list(self._subscribers):
+            await queue.put(payload)
+
+    def subscribe(self) -> asyncio.Queue:
+        queue: asyncio.Queue = asyncio.Queue()
+        self._subscribers.add(queue)
+        if self.latest_snapshot:
+            queue.put_nowait(self.latest_snapshot)
+        return queue
+
+    def unsubscribe(self, queue: asyncio.Queue) -> None:
+        self._subscribers.discard(queue)
+
+    def get_history(self, hours: int = 24) -> list[dict[str, Any]]:
+        return self.db.get_recent_samples(utc_now() - timedelta(hours=hours))
+
+    def get_statistics(self) -> dict[str, Any]:
+        history = self.get_history(hours=24)
+        if not history:
+            return {"window_hours": 24, "metrics": {}, "daily": self.db.get_daily_aggregates()}
+        series: dict[str, list[float]] = defaultdict(list)
+        for sample in history:
+            for key, value in sample["metrics"].items():
+                if isinstance(value, (int, float)):
+                    series[key].append(float(value))
+        metric_stats = {}
+        for key, values in series.items():
+            metric_stats[key] = {
+                "min": min(values),
+                "max": max(values),
+                "avg": round(statistics.fmean(values), 2),
+            }
+        return {"window_hours": 24, "metrics": metric_stats, "daily": self.db.get_daily_aggregates()}
+
+    def _update_daily_aggregate(self) -> None:
+        history = self.get_history(hours=24)
+        if not history:
+            return
+        bucket = utc_now().date().isoformat()
+        pv_samples = [float(item["metrics"].get("pv_power", 0) or 0) for item in history]
+        load_samples = [float(item["metrics"].get("ac_output_active_power", 0) or 0) for item in history]
+        grid_samples = [float(item["metrics"].get("grid_power", 0) or 0) for item in history]
+        stats = {
+            "pv_power_avg": round(statistics.fmean(pv_samples), 2) if pv_samples else 0.0,
+            "load_power_avg": round(statistics.fmean(load_samples), 2) if load_samples else 0.0,
+            "grid_power_avg": round(statistics.fmean(grid_samples), 2) if grid_samples else 0.0,
+            "sample_count": len(history),
+        }
+        self.db.upsert_daily_aggregate(bucket, stats)
+
+    async def execute_command(self, command: CommandRequest) -> str:
+        response = await asyncio.to_thread(self.client.execute_command, command)
+        self.db.record_audit_event(command.actor, command.command, "success", {"payload": command.payload, "response": response})
+        return response
