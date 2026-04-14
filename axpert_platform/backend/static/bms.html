@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Axpert Platform BMS</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero hero-admin">
+      <div class="hero-copy">
+        <p class="eyebrow">Battery BMS</p>
+        <h1>CAN Battery Integration</h1>
+        <p class="subcopy">Configure the future direct BMS link, keep your battery commissioning template, and compare configured pack values with the live inverter battery readings.</p>
+      </div>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link" href="/">Dashboard</a>
+          <a class="nav-link" href="/statistics">Statistics</a>
+          <a class="nav-link active" href="/bms">BMS</a>
+          <a class="nav-link" href="/admin">Admin</a>
+        </nav>
+        <form id="login-form" class="stacked">
+          <label>
+            <span>Username</span>
+            <input name="username" placeholder="admin" required>
+          </label>
+          <label>
+            <span>Password</span>
+            <input type="password" name="password" placeholder="password" required>
+          </label>
+          <div class="button-row">
+            <button type="submit">Sign In</button>
+            <button type="button" id="logout" class="ghost-button">Sign Out</button>
+          </div>
+        </form>
+        <div id="session-state" class="session-state">Guest session</div>
+      </aside>
+    </header>
+
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Status</p>
+            <h2>BMS Overview</h2>
+          </div>
+        </div>
+        <div id="bms-status-cards" class="stats-grid"></div>
+        <pre id="bms-status-message" class="code-block"></pre>
+      </section>
+
+      <section class="panel split">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">CAN Config</p>
+              <h2>BMS Communication Settings</h2>
+            </div>
+            <p>Admin only</p>
+          </div>
+          <form id="bms-config-form" class="stacked">
+            <div class="filters-grid two-col">
+              <label>
+                <span>Enable BMS</span>
+                <select name="enabled">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </label>
+              <label><span>Transport</span><input name="transport" value="can"></label>
+              <label><span>Interface name</span><input name="interface_name" placeholder="can0"></label>
+              <label><span>Baud rate</span><input type="number" step="1" name="baud_rate"></label>
+              <label><span>Protocol</span><input name="protocol" placeholder="pylontech-compatible"></label>
+              <label><span>Battery nodes</span><input type="number" step="1" name="battery_nodes"></label>
+              <label><span>Device label</span><input name="device_label"></label>
+              <label><span>Poll interval (seconds)</span><input type="number" step="1" name="poll_interval_seconds"></label>
+            </div>
+            <label><span>Notes</span><textarea name="notes" rows="4" placeholder="CAN adapter, node ids, custom wiring notes..."></textarea></label>
+            <button type="submit">Save BMS Config</button>
+          </form>
+          <pre id="bms-config-status" class="code-block"></pre>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Battery Profile</p>
+              <h2>Top Balance Template</h2>
+            </div>
+          </div>
+          <div id="battery-profile-cards" class="stats-grid"></div>
+          <p class="session-state">This page keeps your commissioning values ready for direct BMS support later, including pack size, cell count, and balancing targets.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/bms.js" defer></script>
+</body>
+</html>

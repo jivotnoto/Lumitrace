@@ -32,6 +32,33 @@ from .tls import TlsManager
 
 
 ROLE_ORDER = {"guest": 0, "viewer": 1, "operator": 2, "admin": 3}
+DEFAULT_BATTERY_PROFILE = {
+    "profile_name": "Main battery bank",
+    "chemistry": "LiFePO4",
+    "total_ah": 280,
+    "cell_count": 16,
+    "nominal_cell_voltage": 3.2,
+    "top_balance_cell_voltage": 3.45,
+    "bottom_balance_cell_voltage": 2.9,
+    "float_voltage_pack": 53.4,
+    "absorb_voltage_pack": 55.2,
+    "low_cutoff_pack": 44.8,
+    "max_charge_current": 80,
+    "max_discharge_current": 120,
+    "notes": "",
+}
+DEFAULT_BMS_CONFIG = {
+    "enabled": False,
+    "transport": "can",
+    "interface_name": "can0",
+    "baud_rate": 500000,
+    "protocol": "pylontech-compatible",
+    "battery_nodes": 1,
+    "device_label": "Battery BMS",
+    "poll_interval_seconds": 2,
+    "status": "not_configured",
+    "notes": "",
+}
 WRITE_COMMANDS = {
     "set_ac_input_range": ["PGR00", "PGR01"],
     "set_output_source_priority": ["POP00", "POP01", "POP02"],
@@ -97,6 +124,35 @@ def get_state() -> AppState:
     return AppState(db=database, poller=poller, mqtt=mqtt, tls=tls)
 
 
+def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dict[str, Any]:
+    raw = state.db.get_setting(key)
+    if not raw:
+        return dict(default)
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(default)
+    if not isinstance(payload, dict):
+        return dict(default)
+    return {**default, **payload}
+
+
+def battery_profile_with_computed(profile: dict[str, Any]) -> dict[str, Any]:
+    profile = dict(profile)
+    cell_count = int(profile.get("cell_count", 0) or 0)
+    nominal_cell = float(profile.get("nominal_cell_voltage", 0) or 0)
+    top_balance_cell = float(profile.get("top_balance_cell_voltage", 0) or 0)
+    bottom_balance_cell = float(profile.get("bottom_balance_cell_voltage", 0) or 0)
+    profile["computed"] = {
+        "nominal_pack_voltage": round(cell_count * nominal_cell, 2) if cell_count and nominal_cell else 0.0,
+        "top_balance_pack_voltage": round(cell_count * top_balance_cell, 2) if cell_count and top_balance_cell else 0.0,
+        "bottom_balance_pack_voltage": round(cell_count * bottom_balance_cell, 2) if cell_count and bottom_balance_cell else 0.0,
+        "estimated_pack_energy_kwh": round((float(profile.get("total_ah", 0) or 0) * cell_count * nominal_cell) / 1000.0, 2)
+        if profile.get("total_ah") and cell_count and nominal_cell else 0.0,
+    }
+    return profile
+
+
 def principal_from_request(
     session_token: str | None = Cookie(default=None),
     state: AppState = Depends(get_state),
@@ -130,6 +186,11 @@ async def statistics_page() -> FileResponse:
 @app.get("/admin")
 async def admin_page() -> FileResponse:
     return FileResponse(Path(__file__).with_name("static") / "admin.html")
+
+
+@app.get("/bms")
+async def bms_page() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("static") / "bms.html")
 
 
 @app.get("/api/v1/system/status")
@@ -205,6 +266,77 @@ async def dashboard_summary(principal: Principal = Depends(principal_from_reques
 async def inverter_command_presets(principal: Principal = Depends(principal_from_request)) -> list[dict[str, str]]:
     _enforce_guest_read(principal)
     return COMMAND_PRESETS
+
+
+@app.get("/api/v1/battery/profile")
+async def battery_profile(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return battery_profile_with_computed(load_json_setting(state, "battery_profile", DEFAULT_BATTERY_PROFILE))
+
+
+@app.put("/api/v1/battery/profile")
+async def set_battery_profile(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    profile = {**DEFAULT_BATTERY_PROFILE, **payload}
+    state.db.set_setting("battery_profile", profile)
+    state.db.record_audit_event(principal.username, "set_battery_profile", "success", profile)
+    return battery_profile_with_computed(profile)
+
+
+@app.get("/api/v1/bms/config")
+async def bms_config(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    return load_json_setting(state, "bms_config", DEFAULT_BMS_CONFIG)
+
+
+@app.put("/api/v1/bms/config")
+async def set_bms_config(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    config = {**DEFAULT_BMS_CONFIG, **payload}
+    state.db.set_setting("bms_config", config)
+    state.db.record_audit_event(principal.username, "set_bms_config", "success", config)
+    return config
+
+
+@app.get("/api/v1/bms/status")
+async def bms_status(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    config = load_json_setting(state, "bms_config", DEFAULT_BMS_CONFIG)
+    profile = battery_profile_with_computed(load_json_setting(state, "battery_profile", DEFAULT_BATTERY_PROFILE))
+    latest = state.poller.latest_snapshot or state.db.get_latest_sample() or {}
+    metrics = latest.get("metrics", {})
+    return {
+        "configured": bool(config.get("enabled")),
+        "integration_state": "configured_pending_can_integration" if config.get("enabled") else "not_configured",
+        "transport": config.get("transport", "can"),
+        "interface_name": config.get("interface_name", "can0"),
+        "protocol": config.get("protocol", "pylontech-compatible"),
+        "device_label": config.get("device_label", "Battery BMS"),
+        "poll_interval_seconds": config.get("poll_interval_seconds", 2),
+        "live_metrics": {
+            "battery_voltage": metrics.get("battery_voltage"),
+            "battery_capacity": metrics.get("battery_capacity"),
+            "battery_charging_current": metrics.get("battery_charging_current"),
+            "battery_discharge_current": metrics.get("battery_discharge_current"),
+            "heat_sink_temperature": metrics.get("heat_sink_temperature"),
+        },
+        "battery_profile": profile,
+        "message": "CAN transport configuration is stored and ready for future live BMS decoding. Current live values come from inverter polling until direct BMS support is added.",
+    }
 
 
 @app.websocket("/ws/live")

@@ -285,6 +285,10 @@ form,
   max-width: 520px;
 }
 
+.two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 label span {
   display: block;
   margin-bottom: 0.35rem;
@@ -294,6 +298,7 @@ label span {
 
 input,
 select,
+textarea,
 button {
   width: 100%;
   border-radius: 16px;
@@ -303,9 +308,15 @@ button {
 }
 
 input,
-select {
+select,
+textarea {
   background: rgba(5, 17, 31, 0.9);
   color: var(--text);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 110px;
 }
 
 button {

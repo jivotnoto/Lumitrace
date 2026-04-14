@@ -7,6 +7,7 @@ It is designed to run on your local Linux machine, talk to the inverter over USB
 - a local web dashboard with 2-second live updates
 - a separate statistics page with daily, weekly, monthly, and yearly filters
 - a separate admin page for user management, HTTPS, audit logs, and protected controls
+- a separate BMS page for CAN configuration and battery-profile planning
 - ready-to-use Voltronic command presets for common inverter changes
 - local user management with roles
 - HTTPS support on port `8443`
@@ -115,8 +116,36 @@ The web UI now has three main pages:
   daily / weekly / monthly / yearly totals and grouped history tables
 - `Admin`
   users, protected commands, audit feed, polling interval, TLS / HTTPS
+- `BMS`
+  battery profile, top-balance template, CAN interface configuration, live battery summary
 
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
+
+## Battery And BMS
+
+You can now store:
+
+- battery total Ah
+- cell count
+- chemistry
+- top-balance and bottom-balance cell voltage targets
+- pack float, absorb, and cutoff targets
+- max charge and discharge current
+- battery notes and commissioning notes
+
+The BMS page also stores CAN communication settings such as:
+
+- interface name like `can0`
+- baud rate
+- protocol label
+- node count
+- poll interval
+
+Important:
+
+- the BMS page is real and usable for configuration and planning now
+- current live battery values still come from inverter polling
+- direct CAN BMS decoding is not implemented yet in this build
 
 ## Ready-To-Use Commands
 

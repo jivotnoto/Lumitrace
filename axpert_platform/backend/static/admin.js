@@ -46,6 +46,32 @@ function renderConfig(config) {
   if (input) input.value = state.config.scan_interval;
 }
 
+function toValue(value) {
+  return value === undefined || value === null ? "" : String(value);
+}
+
+function renderBatteryTemplate(profile) {
+  const computed = profile?.computed || {};
+  document.getElementById("battery-template-cards").innerHTML = [
+    ["Pack Nominal", `${computed.nominal_pack_voltage ?? 0} V`],
+    ["Top Balance Pack", `${computed.top_balance_pack_voltage ?? 0} V`],
+    ["Bottom Balance Pack", `${computed.bottom_balance_pack_voltage ?? 0} V`],
+    ["Estimated Energy", `${computed.estimated_pack_energy_kwh ?? 0} kWh`],
+  ].map(([label, value]) => `
+    <article class="stat-card">
+      <span>${label}</span>
+      <strong>${value}</strong>
+    </article>
+  `).join("");
+
+  const form = document.getElementById("battery-profile-form");
+  if (!form) return;
+  Object.entries(profile || {}).forEach(([key, value]) => {
+    const field = form.elements.namedItem(key);
+    if (field && key !== "computed") field.value = toValue(value);
+  });
+}
+
 function groupPresets(presets) {
   return presets.reduce((groups, preset) => {
     groups[preset.group] = groups[preset.group] || [];
@@ -81,23 +107,27 @@ function renderPresets(presets) {
 
 async function refreshAdmin() {
   try {
-    const [users, audit, tlsStatus, config, presets] = await Promise.all([
+    const [users, audit, tlsStatus, config, presets, batteryProfile] = await Promise.all([
       api("/api/v1/admin/users"),
       api("/api/v1/admin/audit"),
       api("/api/v1/security/tls"),
       api("/api/v1/config"),
       api("/api/v1/inverter/command-presets"),
+      api("/api/v1/battery/profile"),
     ]);
     renderUsers(users);
     renderAudit(audit);
     renderTlsStatus(tlsStatus);
     renderConfig(config);
     renderPresets(presets);
+    renderBatteryTemplate(batteryProfile);
   } catch (error) {
     renderUsers([]);
     renderAudit([]);
     renderTlsStatus({ detail: error.message || "Admin access required" });
     renderPresets([]);
+    const batteryStatus = document.getElementById("battery-profile-status");
+    if (batteryStatus) batteryStatus.textContent = error.message || "Admin access required";
   }
 }
 
@@ -171,6 +201,37 @@ document.getElementById("create-user-form").addEventListener("submit", async (ev
     await refreshAdmin();
   } catch (error) {
     alert(`Create user failed: ${error.message}`);
+  }
+});
+
+document.getElementById("battery-profile-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const payload = Object.fromEntries(formData.entries());
+  [
+    "total_ah",
+    "cell_count",
+    "nominal_cell_voltage",
+    "top_balance_cell_voltage",
+    "bottom_balance_cell_voltage",
+    "float_voltage_pack",
+    "absorb_voltage_pack",
+    "low_cutoff_pack",
+    "max_charge_current",
+    "max_discharge_current",
+  ].forEach((key) => {
+    payload[key] = Number(payload[key] || 0);
+  });
+  try {
+    const result = await api("/api/v1/battery/profile", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    renderBatteryTemplate(result);
+    document.getElementById("battery-profile-status").textContent = JSON.stringify(result, null, 2);
+  } catch (error) {
+    document.getElementById("battery-profile-status").textContent = error.message;
   }
 });
 

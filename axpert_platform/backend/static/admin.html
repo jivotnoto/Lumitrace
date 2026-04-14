@@ -18,6 +18,7 @@
         <nav class="top-nav">
           <a class="nav-link" href="/">Dashboard</a>
           <a class="nav-link" href="/statistics">Statistics</a>
+          <a class="nav-link" href="/bms">BMS</a>
           <a class="nav-link active" href="/admin">Admin</a>
         </nav>
         <form id="login-form" class="stacked">
@@ -76,6 +77,48 @@
             <button type="submit">Save Interval</button>
           </form>
           <pre id="settings-status" class="code-block"></pre>
+        </div>
+      </section>
+
+      <section class="panel split">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Battery</p>
+              <h2>Battery Profile</h2>
+            </div>
+            <p>Admin only</p>
+          </div>
+          <form id="battery-profile-form" class="stacked">
+            <div class="filters-grid two-col">
+              <label><span>Profile name</span><input name="profile_name" required></label>
+              <label><span>Chemistry</span><input name="chemistry" placeholder="LiFePO4"></label>
+              <label><span>Total battery Ah</span><input type="number" step="0.1" name="total_ah"></label>
+              <label><span>Number of cells</span><input type="number" step="1" name="cell_count"></label>
+              <label><span>Nominal cell voltage</span><input type="number" step="0.01" name="nominal_cell_voltage"></label>
+              <label><span>Top balance cell voltage</span><input type="number" step="0.01" name="top_balance_cell_voltage"></label>
+              <label><span>Bottom balance cell voltage</span><input type="number" step="0.01" name="bottom_balance_cell_voltage"></label>
+              <label><span>Float pack voltage</span><input type="number" step="0.1" name="float_voltage_pack"></label>
+              <label><span>Absorb pack voltage</span><input type="number" step="0.1" name="absorb_voltage_pack"></label>
+              <label><span>Low cutoff pack voltage</span><input type="number" step="0.1" name="low_cutoff_pack"></label>
+              <label><span>Max charge current</span><input type="number" step="1" name="max_charge_current"></label>
+              <label><span>Max discharge current</span><input type="number" step="1" name="max_discharge_current"></label>
+            </div>
+            <label><span>Notes</span><textarea name="notes" rows="4" placeholder="Installer notes, balancing notes, serial numbers..."></textarea></label>
+            <button type="submit">Save Battery Profile</button>
+          </form>
+          <pre id="battery-profile-status" class="code-block"></pre>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Top Balance</p>
+              <h2>Initial Pack Template</h2>
+            </div>
+            <p>User supplied</p>
+          </div>
+          <div id="battery-template-cards" class="stats-grid"></div>
+          <p class="session-state">Fill in total Ah, cell count, and target cell voltages to keep a reusable battery commissioning template for this site.</p>
         </div>
       </section>
 
