@@ -1,5 +1,6 @@
 const state = {
   session: { username: "guest", role: "guest", authenticated: false },
+  protocols: [],
 };
 
 function titleCase(value) {
@@ -56,11 +57,22 @@ function renderBmsConfig(config) {
 }
 
 function renderProtocolOptions(protocols, selectedId) {
+  state.protocols = protocols || [];
   const select = document.getElementById("bms-protocol-select");
-  select.innerHTML = (protocols || []).map((item) => `
+  select.innerHTML = state.protocols.map((item) => `
     <option value="${item.id}">${item.label}</option>
   `).join("");
   if (selectedId) select.value = selectedId;
+}
+
+function applyProtocolDefaults(protocolId) {
+  const selected = state.protocols.find((item) => item.id === protocolId);
+  if (!selected) return;
+  const form = document.getElementById("bms-config-form");
+  form.elements.namedItem("transport").value = selected.transport || "";
+  if (Number(selected.baud_rate || 0) > 0) {
+    form.elements.namedItem("baud_rate").value = String(selected.baud_rate);
+  }
 }
 
 function renderBatteryProfile(profile) {
@@ -127,6 +139,10 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
 document.getElementById("logout").addEventListener("click", async () => {
   await api("/api/v1/auth/logout", { method: "POST" });
   updateSessionState({ username: "guest", role: "guest", authenticated: false });
+});
+
+document.getElementById("bms-protocol-select").addEventListener("change", (event) => {
+  applyProtocolDefaults(event.target.value);
 });
 
 document.getElementById("bms-config-form").addEventListener("submit", async (event) => {

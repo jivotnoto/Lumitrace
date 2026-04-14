@@ -81,6 +81,7 @@
               <label><span>Poll interval (seconds)</span><input type="number" step="1" name="poll_interval_seconds"></label>
             </div>
             <label><span>Notes</span><textarea name="notes" rows="4" placeholder="CAN adapter, node ids, custom wiring notes..."></textarea></label>
+            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
             <button type="submit">Save BMS Config</button>
           </form>
           <pre id="bms-config-status" class="code-block"></pre>

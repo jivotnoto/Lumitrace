@@ -1,6 +1,8 @@
 const state = {
   session: { username: "guest", role: "guest", authenticated: false },
   config: { scan_interval: 2, https_enabled: false, https_port: 8443 },
+  inverterSettingOptions: {},
+  currentBatterySettings: { configured: {}, live: {} },
 };
 
 function titleCase(value) {
@@ -95,10 +97,11 @@ function renderBatteryPresets(presets) {
   container.querySelectorAll(".apply-preset-button").forEach((button) => {
     button.addEventListener("click", async () => {
       try {
+        const actionSecret = document.getElementById("battery-preset-secret").value;
         const result = await api("/api/v1/battery/profile/apply-preset", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ preset_id: button.dataset.presetId }),
+          body: JSON.stringify({ preset_id: button.dataset.presetId, action_secret: actionSecret }),
         });
         renderBatteryTemplate(result);
         document.getElementById("battery-profile-status").textContent = JSON.stringify(result, null, 2);
@@ -110,6 +113,7 @@ function renderBatteryPresets(presets) {
 }
 
 function renderCurrentBatterySettings(payload) {
+  state.currentBatterySettings = payload || { configured: {}, live: {} };
   const configured = payload?.configured || {};
   const live = payload?.live || {};
   document.getElementById("battery-current-cards").innerHTML = Object.entries(configured).map(([key, value]) => `
@@ -124,6 +128,39 @@ function renderCurrentBatterySettings(payload) {
       <strong>${value ?? "n/a"}</strong>
     </article>
   `).join("");
+  syncInverterSettingsForm();
+}
+
+function renderInverterSettingOptions(options) {
+  state.inverterSettingOptions = options || {};
+  const mapping = {
+    battery_type: "battery-type-select",
+    ac_input_range: "ac-input-range-select",
+    output_source_priority: "output-source-priority-select",
+    charger_source_priority: "charger-source-priority-select",
+  };
+  Object.entries(mapping).forEach(([key, elementId]) => {
+    const select = document.getElementById(elementId);
+    const entries = state.inverterSettingOptions[key] || [];
+    select.innerHTML = entries.map((item) => `<option value="${item.value}">${item.label}</option>`).join("");
+  });
+  syncInverterSettingsForm();
+}
+
+function syncInverterSettingsForm() {
+  const configured = state.currentBatterySettings?.configured || {};
+  const mapping = {
+    battery_type: "battery-type-select",
+    ac_input_range: "ac-input-range-select",
+    output_source_priority: "output-source-priority-select",
+    charger_source_priority: "charger-source-priority-select",
+  };
+  Object.entries(mapping).forEach(([key, elementId]) => {
+    const select = document.getElementById(elementId);
+    if (select && configured[key] !== undefined && configured[key] !== null) {
+      select.value = String(configured[key]);
+    }
+  });
 }
 
 function groupPresets(presets) {
@@ -161,7 +198,7 @@ function renderPresets(presets) {
 
 async function refreshAdmin() {
   try {
-    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets, currentBattery] = await Promise.all([
+    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets, currentBattery, inverterSettingOptions] = await Promise.all([
       api("/api/v1/admin/users"),
       api("/api/v1/admin/audit"),
       api("/api/v1/security/tls"),
@@ -170,6 +207,7 @@ async function refreshAdmin() {
       api("/api/v1/battery/profile"),
       api("/api/v1/battery/presets"),
       api("/api/v1/battery/settings/current"),
+      api("/api/v1/inverter/settings/options"),
     ]);
     renderUsers(users);
     renderAudit(audit);
@@ -179,6 +217,7 @@ async function refreshAdmin() {
     renderBatteryTemplate(batteryProfile);
     renderBatteryPresets(batteryPresets);
     renderCurrentBatterySettings(currentBattery);
+    renderInverterSettingOptions(inverterSettingOptions);
   } catch (error) {
     renderUsers([]);
     renderAudit([]);
@@ -186,6 +225,7 @@ async function refreshAdmin() {
     renderPresets([]);
     renderBatteryPresets([]);
     renderCurrentBatterySettings({ configured: {}, live: {} });
+    renderInverterSettingOptions({});
     const batteryStatus = document.getElementById("battery-profile-status");
     if (batteryStatus) batteryStatus.textContent = error.message || "Admin access required";
   }
@@ -307,6 +347,42 @@ document.getElementById("battery-profile-form").addEventListener("submit", async
     document.getElementById("battery-profile-status").textContent = JSON.stringify(result, null, 2);
   } catch (error) {
     document.getElementById("battery-profile-status").textContent = error.message;
+  }
+});
+
+document.getElementById("inverter-settings-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const actionSecret = String(formData.get("action_secret") || "");
+  const configured = state.currentBatterySettings?.configured || {};
+  const keys = ["battery_type", "ac_input_range", "output_source_priority", "charger_source_priority"];
+  const pending = keys
+    .map((key) => {
+      const selectedValue = String(formData.get(key) || "");
+      const option = (state.inverterSettingOptions[key] || []).find((item) => String(item.value) === selectedValue);
+      if (!option || String(configured[key] ?? "") === selectedValue) return null;
+      return option;
+    })
+    .filter(Boolean);
+
+  if (!pending.length) {
+    document.getElementById("inverter-settings-status").textContent = "No inverter battery setting changes to apply.";
+    return;
+  }
+
+  try {
+    const results = [];
+    for (const option of pending) {
+      results.push(await api(`/api/v1/inverter/commands/${option.command_name}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command: option.command, action_secret: actionSecret }),
+      }));
+    }
+    document.getElementById("inverter-settings-status").textContent = JSON.stringify(results, null, 2);
+    await refreshAdmin();
+  } catch (error) {
+    document.getElementById("inverter-settings-status").textContent = error.message;
   }
 });
 

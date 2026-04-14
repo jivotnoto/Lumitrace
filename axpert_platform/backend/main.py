@@ -169,6 +169,28 @@ COMMAND_PRESETS = [
     {"group": "Battery Type", "label": "Flooded", "command_name": "set_battery_type", "command": "PBT01"},
     {"group": "Battery Type", "label": "User / Lithium custom", "command_name": "set_battery_type", "command": "PBT02"},
 ]
+INVERTER_SETTING_OPTIONS = {
+    "battery_type": [
+        {"label": "AGM", "value": "0", "command_name": "set_battery_type", "command": "PBT00"},
+        {"label": "Flooded", "value": "1", "command_name": "set_battery_type", "command": "PBT01"},
+        {"label": "User / Lithium custom", "value": "2", "command_name": "set_battery_type", "command": "PBT02"},
+    ],
+    "ac_input_range": [
+        {"label": "Appliance / Generator friendly", "value": "0", "command_name": "set_ac_input_range", "command": "PGR00"},
+        {"label": "UPS / Tight grid range", "value": "1", "command_name": "set_ac_input_range", "command": "PGR01"},
+    ],
+    "output_source_priority": [
+        {"label": "Utility first", "value": "0", "command_name": "set_output_source_priority", "command": "POP00"},
+        {"label": "Solar first", "value": "1", "command_name": "set_output_source_priority", "command": "POP01"},
+        {"label": "SBU priority", "value": "2", "command_name": "set_output_source_priority", "command": "POP02"},
+    ],
+    "charger_source_priority": [
+        {"label": "Utility first", "value": "0", "command_name": "set_charger_source_priority", "command": "PCP00"},
+        {"label": "Solar first", "value": "1", "command_name": "set_charger_source_priority", "command": "PCP01"},
+        {"label": "Solar + Utility", "value": "2", "command_name": "set_charger_source_priority", "command": "PCP02"},
+        {"label": "Solar only", "value": "3", "command_name": "set_charger_source_priority", "command": "PCP03"},
+    ],
+}
 
 
 @dataclass(slots=True)
@@ -290,6 +312,15 @@ def principal_from_request(
         if user:
             return Principal(username=user["username"], role=user["role"], authenticated=True)
     return Principal(username="guest", role="guest", authenticated=False)
+
+
+def require_action_secret(state: AppState, principal: Principal, action_secret: str) -> None:
+    user = state.db.get_user_by_username(principal.username)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unknown user")
+    if not (verify_secret(action_secret, user.get("action_pin_hash")) or verify_secret(action_secret, user.get("password_hash"))):
+        state.db.record_audit_event(principal.username, "admin_action_auth", "failure", {})
+        raise HTTPException(status_code=401, detail="Privileged action confirmation failed")
 
 
 def require_role(minimum_role: str):
@@ -423,13 +454,23 @@ async def current_battery_settings(
     return current_battery_settings_from_snapshot(snapshot)
 
 
+@app.get("/api/v1/inverter/settings/options")
+async def inverter_setting_options(
+    principal: Principal = Depends(principal_from_request),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return INVERTER_SETTING_OPTIONS
+
+
 @app.put("/api/v1/battery/profile")
 async def set_battery_profile(
     payload: dict[str, Any] = Body(...),
     principal: Principal = Depends(require_role("admin")),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
+    require_action_secret(state, principal, str(payload.get("action_secret", "")))
     profile = {**DEFAULT_BATTERY_PROFILE, **payload}
+    profile.pop("action_secret", None)
     state.db.set_setting("battery_profile", profile)
     state.db.record_audit_event(principal.username, "set_battery_profile", "success", profile)
     return battery_profile_with_computed(profile)
@@ -441,6 +482,7 @@ async def apply_battery_preset(
     principal: Principal = Depends(require_role("admin")),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
+    require_action_secret(state, principal, str(payload.get("action_secret", "")))
     preset_id = str(payload.get("preset_id", ""))
     if preset_id not in BATTTERY_PRESET_DEFINITIONS:
         raise HTTPException(status_code=400, detail="Unknown battery preset")
@@ -472,7 +514,9 @@ async def set_bms_config(
     principal: Principal = Depends(require_role("admin")),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
+    require_action_secret(state, principal, str(payload.get("action_secret", "")))
     config = {**DEFAULT_BMS_CONFIG, **payload}
+    config.pop("action_secret", None)
     protocol_ids = {item["id"] for item in BMS_PROTOCOL_OPTIONS}
     if config.get("protocol") not in protocol_ids:
         raise HTTPException(status_code=400, detail="Unsupported BMS protocol")
@@ -499,6 +543,9 @@ async def bms_status(
         "protocol": config.get("protocol", "easun_external_can_500k"),
         "device_label": config.get("device_label", "Battery BMS"),
         "poll_interval_seconds": config.get("poll_interval_seconds", 2),
+        "soc_from_can": None,
+        "soh_from_can": None,
+        "soc_soh_source": "pending_direct_can_decode",
         "live_metrics": {
             "battery_voltage": metrics.get("battery_voltage"),
             "battery_capacity": metrics.get("battery_capacity"),

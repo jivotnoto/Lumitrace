@@ -56,6 +56,24 @@ function renderMetricCards(data) {
   `).join("") || "<article class='stat-card'><span>No data</span><strong>n/a</strong><small>Waiting for more history</small></article>";
 }
 
+function renderBmsHealth(status) {
+  const cards = [
+    ["SOC From CAN", status.soc_from_can ?? "Pending direct CAN decode"],
+    ["SOH From CAN", status.soh_from_can ?? "Pending direct CAN decode"],
+    ["Source", status.soc_soh_source ?? "pending_direct_can_decode"],
+    ["Configured Transport", status.transport ?? "n/a"],
+  ];
+  document.getElementById("bms-health-cards").innerHTML = cards.map(([label, value]) => `
+    <article class="stat-card">
+      <span>${label}</span>
+      <strong>${value}</strong>
+    </article>
+  `).join("");
+  document.getElementById("bms-health-caption").textContent = status.soc_soh_source === "pending_direct_can_decode"
+    ? "Waiting for direct BMS CAN decoder support"
+    : "Direct BMS source active";
+}
+
 function renderBuckets(data) {
   const rows = (data.buckets || []).slice().reverse().map((bucket) => `
     <tr>
@@ -106,9 +124,13 @@ function syncPointsOptions(period) {
 }
 
 async function load(period = "daily", points = 30) {
-  const data = await api(`/api/v1/inverter/statistics/view?period=${encodeURIComponent(period)}&points=${encodeURIComponent(points)}`);
+  const [data, bmsStatus] = await Promise.all([
+    api(`/api/v1/inverter/statistics/view?period=${encodeURIComponent(period)}&points=${encodeURIComponent(points)}`),
+    api("/api/v1/bms/status"),
+  ]);
   renderTotals(data);
   renderMetricCards(data);
+  renderBmsHealth(bmsStatus);
   renderBuckets(data);
 }
 

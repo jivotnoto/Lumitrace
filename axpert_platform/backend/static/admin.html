@@ -107,6 +107,10 @@
             </div>
             <p>Quick switching</p>
           </div>
+          <label>
+            <span>Admin PIN / Password for profile actions</span>
+            <input type="password" id="battery-preset-secret" placeholder="required to apply presets">
+          </label>
           <div id="battery-preset-cards" class="stats-grid"></div>
         </div>
         <div>
@@ -161,6 +165,7 @@
               <label><span>Daily target max SOC percent</span><input type="number" step="1" name="daily_target_max_soc_percent"></label>
             </div>
             <label><span>Notes</span><textarea name="notes" rows="4" placeholder="Installer notes, balancing notes, serial numbers..."></textarea></label>
+            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
             <button type="submit">Save Battery Profile</button>
           </form>
           <pre id="battery-profile-status" class="code-block"></pre>
@@ -204,6 +209,39 @@
           </div>
           <div id="battery-live-cards" class="stats-grid"></div>
         </div>
+      </section>
+
+      <section class="panel" id="inverter-battery-settings-section">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Inverter Battery Settings</p>
+            <h2>Dropdown-Based Battery Configuration</h2>
+          </div>
+          <p>Admin + PIN protected</p>
+        </div>
+        <form id="inverter-settings-form" class="stacked">
+          <div class="filters-grid two-col">
+            <label>
+              <span>Battery type</span>
+              <select name="battery_type" id="battery-type-select"></select>
+            </label>
+            <label>
+              <span>AC input range</span>
+              <select name="ac_input_range" id="ac-input-range-select"></select>
+            </label>
+            <label>
+              <span>Output source priority</span>
+              <select name="output_source_priority" id="output-source-priority-select"></select>
+            </label>
+            <label>
+              <span>Charger source priority</span>
+              <select name="charger_source_priority" id="charger-source-priority-select"></select>
+            </label>
+          </div>
+          <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+          <button type="submit">Apply Inverter Settings</button>
+        </form>
+        <pre id="inverter-settings-status" class="code-block"></pre>
       </section>
 
       <section class="panel split" id="security-section">
