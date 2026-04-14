@@ -22,6 +22,11 @@ function updateSessionState(session) {
   document.getElementById("session-state").textContent = session.authenticated
     ? `Signed in as ${session.username} (${session.role})`
     : "Guest session";
+  document.getElementById("session-user-label").textContent = session.authenticated
+    ? `${session.username} · ${session.role}`
+    : "Guest";
+  document.getElementById("login-form").classList.toggle("hidden", session.authenticated);
+  document.getElementById("session-summary").classList.toggle("hidden", !session.authenticated);
 }
 
 function renderUsers(users) {
@@ -104,6 +109,23 @@ function renderBatteryPresets(presets) {
   });
 }
 
+function renderCurrentBatterySettings(payload) {
+  const configured = payload?.configured || {};
+  const live = payload?.live || {};
+  document.getElementById("battery-current-cards").innerHTML = Object.entries(configured).map(([key, value]) => `
+    <article class="stat-card">
+      <span>${titleCase(key)}</span>
+      <strong>${value ?? "n/a"}</strong>
+    </article>
+  `).join("");
+  document.getElementById("battery-live-cards").innerHTML = Object.entries(live).map(([key, value]) => `
+    <article class="stat-card">
+      <span>${titleCase(key)}</span>
+      <strong>${value ?? "n/a"}</strong>
+    </article>
+  `).join("");
+}
+
 function groupPresets(presets) {
   return presets.reduce((groups, preset) => {
     groups[preset.group] = groups[preset.group] || [];
@@ -139,7 +161,7 @@ function renderPresets(presets) {
 
 async function refreshAdmin() {
   try {
-    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets] = await Promise.all([
+    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets, currentBattery] = await Promise.all([
       api("/api/v1/admin/users"),
       api("/api/v1/admin/audit"),
       api("/api/v1/security/tls"),
@@ -147,6 +169,7 @@ async function refreshAdmin() {
       api("/api/v1/inverter/command-presets"),
       api("/api/v1/battery/profile"),
       api("/api/v1/battery/presets"),
+      api("/api/v1/battery/settings/current"),
     ]);
     renderUsers(users);
     renderAudit(audit);
@@ -155,12 +178,14 @@ async function refreshAdmin() {
     renderPresets(presets);
     renderBatteryTemplate(batteryProfile);
     renderBatteryPresets(batteryPresets);
+    renderCurrentBatterySettings(currentBattery);
   } catch (error) {
     renderUsers([]);
     renderAudit([]);
     renderTlsStatus({ detail: error.message || "Admin access required" });
     renderPresets([]);
     renderBatteryPresets([]);
+    renderCurrentBatterySettings({ configured: {}, live: {} });
     const batteryStatus = document.getElementById("battery-profile-status");
     if (batteryStatus) batteryStatus.textContent = error.message || "Admin access required";
   }
@@ -188,6 +213,12 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
 });
 
 document.getElementById("logout").addEventListener("click", async () => {
+  await api("/api/v1/auth/logout", { method: "POST" });
+  updateSessionState({ username: "guest", role: "guest", authenticated: false });
+  await refreshAdmin();
+});
+
+document.getElementById("logout-compact").addEventListener("click", async () => {
   await api("/api/v1/auth/logout", { method: "POST" });
   updateSessionState({ username: "guest", role: "guest", authenticated: false });
   await refreshAdmin();

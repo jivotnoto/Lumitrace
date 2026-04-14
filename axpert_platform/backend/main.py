@@ -213,6 +213,38 @@ def battery_profile_with_computed(profile: dict[str, Any]) -> dict[str, Any]:
     return profile
 
 
+def current_battery_settings_from_snapshot(snapshot: dict[str, Any] | None) -> dict[str, Any]:
+    if not snapshot:
+        return {
+            "source": "none",
+            "configured": {},
+            "live": {},
+        }
+    metrics = snapshot.get("metrics", {})
+    rated = snapshot.get("static_info", {}).get("rated_information", {}) or {}
+    return {
+        "source": snapshot.get("source", "usb"),
+        "configured": {
+            "battery_type": rated.get("battery_type", metrics.get("battery_type")),
+            "battery_cutoff_voltage": rated.get("battery_cutoff_voltage", metrics.get("battery_cutoff_voltage")),
+            "battery_bulk_voltage": rated.get("battery_bulk_voltage", metrics.get("battery_bulk_voltage")),
+            "battery_float_voltage": rated.get("battery_float_voltage", metrics.get("battery_float_voltage")),
+            "max_ac_charging_current": rated.get("max_ac_charging_current", metrics.get("max_ac_charging_current")),
+            "max_charging_current": rated.get("max_charging_current", metrics.get("max_charging_current")),
+            "charger_source_priority": rated.get("charger_source_priority", metrics.get("charger_source_priority")),
+            "output_source_priority": rated.get("output_source_priority", metrics.get("output_source_priority")),
+            "ac_input_range": rated.get("ac_input_range", metrics.get("ac_input_range")),
+            "machine_type": rated.get("machine_type", metrics.get("machine_type")),
+        },
+        "live": {
+            "battery_voltage": metrics.get("battery_voltage"),
+            "battery_capacity": metrics.get("battery_capacity"),
+            "battery_charging_current": metrics.get("battery_charging_current"),
+            "battery_discharge_current": metrics.get("battery_discharge_current"),
+        },
+    }
+
+
 def build_battery_preset(preset_id: str) -> dict[str, Any]:
     if preset_id not in BATTTERY_PRESET_DEFINITIONS:
         raise KeyError(preset_id)
@@ -349,6 +381,16 @@ async def battery_presets(
 ) -> list[dict[str, Any]]:
     _enforce_guest_read(principal)
     return [battery_profile_with_computed(build_battery_preset(preset_id)) for preset_id in BATTTERY_PRESET_DEFINITIONS]
+
+
+@app.get("/api/v1/battery/settings/current")
+async def current_battery_settings(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    snapshot = state.poller.latest_snapshot or state.db.get_latest_sample()
+    return current_battery_settings_from_snapshot(snapshot)
 
 
 @app.put("/api/v1/battery/profile")

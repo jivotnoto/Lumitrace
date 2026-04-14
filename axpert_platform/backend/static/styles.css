@@ -344,6 +344,42 @@ button:hover {
   color: var(--muted);
 }
 
+.hidden {
+  display: none !important;
+}
+
+.session-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 18px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(138, 183, 224, 0.12);
+}
+
+.sub-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.sub-nav-link {
+  text-decoration: none;
+  color: var(--text);
+  padding: 0.7rem 0.95rem;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(138, 183, 224, 0.12);
+  font-weight: 700;
+}
+
+.sub-nav-link:hover {
+  background: rgba(255,255,255,0.08);
+}
+
 .details-list {
   display: grid;
   grid-template-columns: max-content 1fr;

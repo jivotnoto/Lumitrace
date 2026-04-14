@@ -21,7 +21,7 @@
           <a class="nav-link" href="/bms">BMS</a>
           <a class="nav-link active" href="/admin">Admin</a>
         </nav>
-        <form id="login-form" class="stacked">
+        <form id="login-form" class="stacked auth-form">
           <label>
             <span>Username</span>
             <input name="username" placeholder="admin" required>
@@ -36,11 +36,29 @@
           </div>
         </form>
         <div id="session-state" class="session-state">Guest session</div>
+        <div id="session-summary" class="session-summary hidden">
+          <div>
+            <span class="panel-kicker">Session</span>
+            <strong id="session-user-label">Signed in</strong>
+          </div>
+          <button type="button" id="logout-compact" class="ghost-button">Sign Out</button>
+        </div>
       </aside>
     </header>
 
     <main class="layout">
-      <section class="panel split">
+      <section class="panel">
+        <nav class="sub-nav">
+          <a href="#users-section" class="sub-nav-link">Users</a>
+          <a href="#battery-section" class="sub-nav-link">Battery</a>
+          <a href="#battery-live-section" class="sub-nav-link">Current Battery Settings</a>
+          <a href="#security-section" class="sub-nav-link">Security</a>
+          <a href="#controls-section" class="sub-nav-link">Controls</a>
+          <a href="#audit-section" class="sub-nav-link">Audit</a>
+        </nav>
+      </section>
+
+      <section class="panel split" id="users-section">
         <div>
           <div class="panel-header">
             <div>
@@ -80,7 +98,7 @@
         </div>
       </section>
 
-      <section class="panel split">
+      <section class="panel split" id="battery-section">
         <div>
           <div class="panel-header">
             <div>
@@ -165,7 +183,30 @@
         </div>
       </section>
 
-      <section class="panel split">
+      <section class="panel split" id="battery-live-section">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Battery</p>
+              <h2>Current Inverter Battery Settings</h2>
+            </div>
+            <p>Queried from system</p>
+          </div>
+          <div id="battery-current-cards" class="stats-grid"></div>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Live Battery</p>
+              <h2>Current Measured Values</h2>
+            </div>
+            <p>Live poll</p>
+          </div>
+          <div id="battery-live-cards" class="stats-grid"></div>
+        </div>
+      </section>
+
+      <section class="panel split" id="security-section">
         <div>
           <div class="panel-header">
             <div>
@@ -184,7 +225,7 @@
           </form>
           <pre id="tls-status" class="code-block"></pre>
         </div>
-        <div>
+        <div id="controls-section">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Protected Controls</p>
@@ -217,7 +258,7 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" id="audit-section">
         <div class="panel-header">
           <div>
             <p class="panel-kicker">Audit</p>
