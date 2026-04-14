@@ -101,10 +101,25 @@ show_usb_status() {
   fi
 }
 
-main() {
+usage() {
+  cat <<'EOF'
+Usage:
+  ./scripts/start-platform.sh --start
+  ./scripts/start-platform.sh --stop
+  ./scripts/start-platform.sh --status
+
+Options:
+  --start   Build and start the stack
+  --stop    Stop the stack
+  --status  Show container status
+EOF
+}
+
+start_stack() {
   require_cmd docker
   require_cmd python3
-  COMPOSE_CMD="$(detect_compose)"
+  local compose_cmd
+  compose_cmd="$(detect_compose)"
 
   mkdir -p "${DATA_DIR}" "${TLS_DIR}"
   ensure_env_file
@@ -115,13 +130,60 @@ main() {
   log "Building and starting containers"
   (
     cd "${ROOT_DIR}"
-    ${COMPOSE_CMD} up --build -d
+    ${compose_cmd} up --build -d
   )
 
   log "Stack started"
   log "Dashboard URL: http://localhost:8000"
   log "If you are remote, open: http://<server-ip>:8000"
-  log "To follow logs: cd ${ROOT_DIR} && ${COMPOSE_CMD} logs -f"
+  log "To follow logs: cd ${ROOT_DIR} && ${compose_cmd} logs -f"
+}
+
+stop_stack() {
+  require_cmd docker
+  local compose_cmd
+  compose_cmd="$(detect_compose)"
+
+  log "Stopping containers"
+  (
+    cd "${ROOT_DIR}"
+    ${compose_cmd} down
+  )
+
+  log "Stack stopped"
+}
+
+status_stack() {
+  require_cmd docker
+  local compose_cmd
+  compose_cmd="$(detect_compose)"
+
+  log "Current container status"
+  (
+    cd "${ROOT_DIR}"
+    ${compose_cmd} ps
+  )
+}
+
+main() {
+  case "${1:-}" in
+    --start)
+      start_stack
+      ;;
+    --stop)
+      stop_stack
+      ;;
+    --status)
+      status_stack
+      ;;
+    -h|--help|"")
+      usage
+      ;;
+    *)
+      usage
+      fail "Unknown option: ${1}"
+      ;;
+  esac
 }
 
 main "$@"

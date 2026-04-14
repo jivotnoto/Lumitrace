@@ -65,7 +65,7 @@ On the Linux machine where the inverter is connected:
 ```bash
 cd /root/volmon-work
 chmod +x scripts/start-platform.sh
-./scripts/start-platform.sh
+./scripts/start-platform.sh --start
 ```
 
 ## What The Startup Script Does
@@ -77,7 +77,9 @@ The script now:
 - creates a `.env` file on first run
 - generates a random admin password and action PIN on first run
 - checks whether the inverter USB device `0665:5161` is visible
-- starts the stack with Docker Compose
+- starts the stack with `--start`
+- stops the stack with `--stop`
+- shows current container state with `--status`
 
 ## First-Run Credentials
 
@@ -113,13 +115,14 @@ http://localhost:8000
 
 ```bash
 cd /root/volmon-work
-docker compose down
+./scripts/start-platform.sh --stop
 ```
 
-If your host uses the old binary:
+## Show Status
 
 ```bash
-docker-compose down
+cd /root/volmon-work
+./scripts/start-platform.sh --status
 ```
 
 ## Watch Logs
