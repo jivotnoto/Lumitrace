@@ -59,6 +59,7 @@ function renderBatteryProfile(profile) {
   const computed = profile?.computed || {};
   document.getElementById("battery-profile-cards").innerHTML = [
     ["Profile", profile.profile_name],
+    ["Preset", profile.preset_id || "custom"],
     ["Battery Model", profile.battery_model],
     ["Chemistry", profile.chemistry],
     ["Total Capacity", `${profile.total_ah} Ah`],

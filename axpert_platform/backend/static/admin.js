@@ -77,6 +77,33 @@ function renderBatteryTemplate(profile) {
   });
 }
 
+function renderBatteryPresets(presets) {
+  const container = document.getElementById("battery-preset-cards");
+  container.innerHTML = (presets || []).map((preset) => `
+    <article class="stat-card preset-profile-card">
+      <span>${preset.profile_name}</span>
+      <strong>${preset.preset_id === "standard_80_dod" ? "Standard 80% DoD" : preset.preset_id === "top_balance" ? "Top Balance" : "Bottom Balance"}</strong>
+      <small>${preset.notes || ""}</small>
+      <button type="button" class="apply-preset-button" data-preset-id="${preset.preset_id}">Apply Profile</button>
+    </article>
+  `).join("");
+  container.querySelectorAll(".apply-preset-button").forEach((button) => {
+    button.addEventListener("click", async () => {
+      try {
+        const result = await api("/api/v1/battery/profile/apply-preset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preset_id: button.dataset.presetId }),
+        });
+        renderBatteryTemplate(result);
+        document.getElementById("battery-profile-status").textContent = JSON.stringify(result, null, 2);
+      } catch (error) {
+        document.getElementById("battery-profile-status").textContent = error.message;
+      }
+    });
+  });
+}
+
 function groupPresets(presets) {
   return presets.reduce((groups, preset) => {
     groups[preset.group] = groups[preset.group] || [];
@@ -112,13 +139,14 @@ function renderPresets(presets) {
 
 async function refreshAdmin() {
   try {
-    const [users, audit, tlsStatus, config, presets, batteryProfile] = await Promise.all([
+    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets] = await Promise.all([
       api("/api/v1/admin/users"),
       api("/api/v1/admin/audit"),
       api("/api/v1/security/tls"),
       api("/api/v1/config"),
       api("/api/v1/inverter/command-presets"),
       api("/api/v1/battery/profile"),
+      api("/api/v1/battery/presets"),
     ]);
     renderUsers(users);
     renderAudit(audit);
@@ -126,11 +154,13 @@ async function refreshAdmin() {
     renderConfig(config);
     renderPresets(presets);
     renderBatteryTemplate(batteryProfile);
+    renderBatteryPresets(batteryPresets);
   } catch (error) {
     renderUsers([]);
     renderAudit([]);
     renderTlsStatus({ detail: error.message || "Admin access required" });
     renderPresets([]);
+    renderBatteryPresets([]);
     const batteryStatus = document.getElementById("battery-profile-status");
     if (batteryStatus) batteryStatus.textContent = error.message || "Admin access required";
   }

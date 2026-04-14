@@ -57,6 +57,55 @@ DEFAULT_BATTERY_PROFILE = {
     "daily_target_max_soc_percent": 100,
     "notes": "",
 }
+BATTTERY_PRESET_DEFINITIONS = {
+    "standard_80_dod": {
+        "preset_id": "standard_80_dod",
+        "profile_name": "Standard Daily 80% DoD",
+        "battery_model": "51.2V 300Ah 15.36kWh",
+        "top_balance_enabled": False,
+        "bottom_balance_enabled": False,
+        "float_voltage_pack": 53.4,
+        "absorb_voltage_pack": 55.2,
+        "low_cutoff_pack": 44.8,
+        "daily_profile_enabled": True,
+        "daily_max_dod_percent": 80,
+        "daily_reserve_soc_percent": 20,
+        "daily_target_max_soc_percent": 100,
+        "notes": "Daily life-preserving operating profile.",
+    },
+    "top_balance": {
+        "preset_id": "top_balance",
+        "profile_name": "Top Balance Profile",
+        "battery_model": "51.2V 300Ah 15.36kWh",
+        "top_balance_enabled": True,
+        "bottom_balance_enabled": False,
+        "top_balance_cell_voltage": 3.45,
+        "float_voltage_pack": 55.2,
+        "absorb_voltage_pack": 55.2,
+        "low_cutoff_pack": 48.0,
+        "daily_profile_enabled": False,
+        "daily_max_dod_percent": 20,
+        "daily_reserve_soc_percent": 80,
+        "daily_target_max_soc_percent": 100,
+        "notes": "Commissioning profile for supervised top balancing. Not intended for normal daily cycling.",
+    },
+    "bottom_balance": {
+        "preset_id": "bottom_balance",
+        "profile_name": "Bottom Balance Profile",
+        "battery_model": "51.2V 300Ah 15.36kWh",
+        "top_balance_enabled": False,
+        "bottom_balance_enabled": True,
+        "bottom_balance_cell_voltage": 2.95,
+        "float_voltage_pack": 52.8,
+        "absorb_voltage_pack": 53.4,
+        "low_cutoff_pack": 46.4,
+        "daily_profile_enabled": False,
+        "daily_max_dod_percent": 15,
+        "daily_reserve_soc_percent": 85,
+        "daily_target_max_soc_percent": 95,
+        "notes": "Conservative bottom-balance preparation profile to avoid deep-stressing the pack.",
+    },
+}
 DEFAULT_BMS_CONFIG = {
     "enabled": False,
     "transport": "can",
@@ -162,6 +211,12 @@ def battery_profile_with_computed(profile: dict[str, Any]) -> dict[str, Any]:
         "recommended_daily_soc_window": f"{int(profile.get('daily_reserve_soc_percent', 20) or 20)}% - {int(profile.get('daily_target_max_soc_percent', 100) or 100)}%",
     }
     return profile
+
+
+def build_battery_preset(preset_id: str) -> dict[str, Any]:
+    if preset_id not in BATTTERY_PRESET_DEFINITIONS:
+        raise KeyError(preset_id)
+    return {**DEFAULT_BATTERY_PROFILE, **BATTTERY_PRESET_DEFINITIONS[preset_id]}
 
 
 def principal_from_request(
@@ -288,6 +343,14 @@ async def battery_profile(
     return battery_profile_with_computed(load_json_setting(state, "battery_profile", DEFAULT_BATTERY_PROFILE))
 
 
+@app.get("/api/v1/battery/presets")
+async def battery_presets(
+    principal: Principal = Depends(principal_from_request),
+) -> list[dict[str, Any]]:
+    _enforce_guest_read(principal)
+    return [battery_profile_with_computed(build_battery_preset(preset_id)) for preset_id in BATTTERY_PRESET_DEFINITIONS]
+
+
 @app.put("/api/v1/battery/profile")
 async def set_battery_profile(
     payload: dict[str, Any] = Body(...),
@@ -297,6 +360,21 @@ async def set_battery_profile(
     profile = {**DEFAULT_BATTERY_PROFILE, **payload}
     state.db.set_setting("battery_profile", profile)
     state.db.record_audit_event(principal.username, "set_battery_profile", "success", profile)
+    return battery_profile_with_computed(profile)
+
+
+@app.post("/api/v1/battery/profile/apply-preset")
+async def apply_battery_preset(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    preset_id = str(payload.get("preset_id", ""))
+    if preset_id not in BATTTERY_PRESET_DEFINITIONS:
+        raise HTTPException(status_code=400, detail="Unknown battery preset")
+    profile = build_battery_preset(preset_id)
+    state.db.set_setting("battery_profile", profile)
+    state.db.record_audit_event(principal.username, "apply_battery_preset", "success", {"preset_id": preset_id})
     return battery_profile_with_computed(profile)
 
 
