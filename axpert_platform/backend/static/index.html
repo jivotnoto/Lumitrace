@@ -79,12 +79,24 @@
                 <span>SOC</span>
               </div>
             </div>
-            <dl class="details-list">
-              <dt>Voltage</dt><dd id="battery-voltage">n/a</dd>
-              <dt>Charge current</dt><dd id="battery-charge-current">n/a</dd>
-              <dt>Discharge current</dt><dd id="battery-discharge-current">n/a</dd>
-              <dt>Cutoff / Bulk / Float</dt><dd id="battery-targets">n/a</dd>
-            </dl>
+            <div class="battery-stats">
+              <article class="mini-stat">
+                <span>Voltage</span>
+                <strong id="battery-voltage">n/a</strong>
+              </article>
+              <article class="mini-stat">
+                <span>Charge Current</span>
+                <strong id="battery-charge-current">n/a</strong>
+              </article>
+              <article class="mini-stat">
+                <span>Discharge Current</span>
+                <strong id="battery-discharge-current">n/a</strong>
+              </article>
+              <article class="mini-stat mini-stat-wide">
+                <span>Cutoff / Bulk / Float</span>
+                <strong id="battery-targets">n/a</strong>
+              </article>
+            </div>
           </div>
         </div>
         <div>
@@ -95,7 +107,7 @@
             </div>
             <p id="sample-time">Waiting for data...</p>
           </div>
-          <svg id="trend-chart" viewBox="0 0 800 240" preserveAspectRatio="none"></svg>
+          <svg id="trend-chart" viewBox="0 0 800 180" preserveAspectRatio="none"></svg>
           <div class="legend">
             <span><i class="legend-dot pv"></i>PV</span>
             <span><i class="legend-dot load"></i>Load</span>

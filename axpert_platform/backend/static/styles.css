@@ -264,7 +264,7 @@ h3 { font-size: 1rem; }
 }
 
 .split-hero {
-  grid-template-columns: minmax(320px, 390px) 1fr;
+  grid-template-columns: minmax(460px, 520px) minmax(0, 1fr);
 }
 
 form,
@@ -358,7 +358,7 @@ button:hover {
 
 #trend-chart {
   width: 100%;
-  height: 260px;
+  height: 180px;
   background:
     linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)),
     rgba(0, 0, 0, 0.12);
@@ -397,9 +397,9 @@ button:hover {
 
 .battery-wrap {
   display: grid;
-  grid-template-columns: 190px 1fr;
-  gap: 1rem;
-  align-items: center;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: stretch;
 }
 
 .battery-ring {
@@ -439,6 +439,38 @@ button:hover {
 
 .battery-center strong {
   font-size: 2.1rem;
+}
+
+.battery-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.mini-stat {
+  padding: 0.9rem 1rem;
+  border-radius: 18px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(138, 183, 224, 0.12);
+}
+
+.mini-stat span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.mini-stat strong {
+  display: block;
+  margin-top: 0.45rem;
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+
+.mini-stat-wide {
+  grid-column: 1 / -1;
 }
 
 .feature-callout {
