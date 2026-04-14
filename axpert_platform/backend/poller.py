@@ -4,7 +4,7 @@ import asyncio
 import logging
 import statistics
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any
 
 from axpert_platform.core.client import AxpertClient
@@ -104,10 +104,10 @@ class PollingService:
     def get_history(self, hours: int = 24) -> list[dict[str, Any]]:
         return self.db.get_recent_samples(utc_now() - timedelta(hours=hours))
 
-    def get_statistics(self) -> dict[str, Any]:
-        history = self.get_history(hours=24)
+    def get_statistics(self, hours: int = 24) -> dict[str, Any]:
+        history = self.get_history(hours=hours)
         if not history:
-            return {"window_hours": 24, "metrics": {}, "daily": self.db.get_daily_aggregates()}
+            return {"window_hours": hours, "metrics": {}, "daily": self.db.get_daily_aggregates()}
         series: dict[str, list[float]] = defaultdict(list)
         for sample in history:
             for key, value in sample["metrics"].items():
@@ -120,53 +120,42 @@ class PollingService:
                 "max": max(values),
                 "avg": round(statistics.fmean(values), 2),
             }
-        return {"window_hours": 24, "metrics": metric_stats, "daily": self.db.get_daily_aggregates()}
+        return {"window_hours": hours, "metrics": metric_stats, "daily": self.db.get_daily_aggregates()}
+
+    def get_statistics_view(self, period: str = "daily", points: int = 30) -> dict[str, Any]:
+        points = max(1, min(int(points), 366))
+        daily_rows = self.db.get_daily_aggregates()
+        grouped = self._group_daily_aggregates(daily_rows, period=period)
+        selected = grouped[-points:]
+
+        totals = {
+            "pv_produced": round(sum(float(item["stats"].get("pv_produced_kwh", 0) or 0) for item in selected), 3),
+            "load_consumed": round(sum(float(item["stats"].get("load_consumed_kwh", 0) or 0) for item in selected), 3),
+            "grid_imported": round(sum(float(item["stats"].get("grid_imported_kwh", 0) or 0) for item in selected), 3),
+            "battery_charge": round(sum(float(item["stats"].get("battery_charge_kwh", 0) or 0) for item in selected), 3),
+            "battery_discharge": round(sum(float(item["stats"].get("battery_discharge_kwh", 0) or 0) for item in selected), 3),
+        }
+
+        metric_stats = {
+            "pv_power_avg": self._series_summary(selected, "pv_power_avg"),
+            "load_power_avg": self._series_summary(selected, "load_power_avg"),
+            "grid_power_avg": self._series_summary(selected, "grid_power_avg"),
+            "battery_soc_avg": self._series_summary(selected, "battery_capacity_avg"),
+            "battery_voltage_avg": self._series_summary(selected, "battery_voltage_avg"),
+            "temperature_avg": self._series_summary(selected, "heat_sink_temperature_avg"),
+        }
+
+        return {
+            "period": period,
+            "points": points,
+            "buckets": selected,
+            "totals": totals,
+            "metrics": {key: value for key, value in metric_stats.items() if value is not None},
+        }
 
     def get_totals(self, hours: int = 24) -> dict[str, Any]:
         history = self.get_history(hours=hours)
-        if len(history) < 2:
-            return {
-                "window_hours": hours,
-                "energy_kwh": {
-                    "pv_produced": 0.0,
-                    "load_consumed": 0.0,
-                    "grid_imported": 0.0,
-                    "battery_charge": 0.0,
-                    "battery_discharge": 0.0,
-                },
-            }
-
-        totals = {
-            "pv_produced": 0.0,
-            "load_consumed": 0.0,
-            "grid_imported": 0.0,
-            "battery_charge": 0.0,
-            "battery_discharge": 0.0,
-        }
-
-        for previous, current in zip(history, history[1:]):
-            started = datetime.fromisoformat(previous["collected_at"])
-            ended = datetime.fromisoformat(current["collected_at"])
-            hours_delta = max((ended - started).total_seconds(), 0.0) / 3600.0
-            if hours_delta <= 0:
-                continue
-
-            prev_metrics = previous["metrics"]
-            curr_metrics = current["metrics"]
-
-            def integrate(key: str) -> float:
-                return ((float(prev_metrics.get(key, 0) or 0) + float(curr_metrics.get(key, 0) or 0)) / 2.0) * hours_delta / 1000.0
-
-            totals["pv_produced"] += integrate("pv_power")
-            totals["load_consumed"] += integrate("ac_output_active_power")
-            totals["grid_imported"] += integrate("grid_power")
-            totals["battery_charge"] += integrate("battery_charge_power")
-            totals["battery_discharge"] += integrate("battery_discharge_power")
-
-        return {
-            "window_hours": hours,
-            "energy_kwh": {key: round(value, 3) for key, value in totals.items()},
-        }
+        return {"window_hours": hours, "energy_kwh": self._integrate_energy(history)}
 
     def get_dashboard_summary(self) -> dict[str, Any]:
         stats = self.get_statistics()
@@ -188,18 +177,32 @@ class PollingService:
         }
 
     def _update_daily_aggregate(self) -> None:
-        history = self.get_history(hours=24)
+        now = utc_now()
+        day_start = datetime.combine(now.date(), datetime.min.time(), tzinfo=UTC)
+        history = self.db.get_recent_samples(day_start)
         if not history:
             return
-        bucket = utc_now().date().isoformat()
+        bucket = now.date().isoformat()
         pv_samples = [float(item["metrics"].get("pv_power", 0) or 0) for item in history]
         load_samples = [float(item["metrics"].get("ac_output_active_power", 0) or 0) for item in history]
         grid_samples = [float(item["metrics"].get("grid_power", 0) or 0) for item in history]
+        battery_soc_samples = [float(item["metrics"].get("battery_capacity", 0) or 0) for item in history]
+        battery_voltage_samples = [float(item["metrics"].get("battery_voltage", 0) or 0) for item in history]
+        temp_samples = [float(item["metrics"].get("heat_sink_temperature", 0) or 0) for item in history]
+        energy = self._integrate_energy(history)
         stats = {
             "pv_power_avg": round(statistics.fmean(pv_samples), 2) if pv_samples else 0.0,
             "load_power_avg": round(statistics.fmean(load_samples), 2) if load_samples else 0.0,
             "grid_power_avg": round(statistics.fmean(grid_samples), 2) if grid_samples else 0.0,
+            "battery_capacity_avg": round(statistics.fmean(battery_soc_samples), 2) if battery_soc_samples else 0.0,
+            "battery_voltage_avg": round(statistics.fmean(battery_voltage_samples), 2) if battery_voltage_samples else 0.0,
+            "heat_sink_temperature_avg": round(statistics.fmean(temp_samples), 2) if temp_samples else 0.0,
             "sample_count": len(history),
+            "pv_produced_kwh": energy["pv_produced"],
+            "load_consumed_kwh": energy["load_consumed"],
+            "grid_imported_kwh": energy["grid_imported"],
+            "battery_charge_kwh": energy["battery_charge"],
+            "battery_discharge_kwh": energy["battery_discharge"],
         }
         self.db.upsert_daily_aggregate(bucket, stats)
 
@@ -207,3 +210,81 @@ class PollingService:
         response = await asyncio.to_thread(self.client.execute_command, command)
         self.db.record_audit_event(command.actor, command.command, "success", {"payload": command.payload, "response": response})
         return response
+
+    def _integrate_energy(self, history: list[dict[str, Any]]) -> dict[str, float]:
+        totals = {
+            "pv_produced": 0.0,
+            "load_consumed": 0.0,
+            "grid_imported": 0.0,
+            "battery_charge": 0.0,
+            "battery_discharge": 0.0,
+        }
+        if len(history) < 2:
+            return totals
+        for previous, current in zip(history, history[1:]):
+            started = datetime.fromisoformat(previous["collected_at"])
+            ended = datetime.fromisoformat(current["collected_at"])
+            hours_delta = max((ended - started).total_seconds(), 0.0) / 3600.0
+            if hours_delta <= 0:
+                continue
+            prev_metrics = previous["metrics"]
+            curr_metrics = current["metrics"]
+
+            def integrate(key: str) -> float:
+                return ((float(prev_metrics.get(key, 0) or 0) + float(curr_metrics.get(key, 0) or 0)) / 2.0) * hours_delta / 1000.0
+
+            totals["pv_produced"] += integrate("pv_power")
+            totals["load_consumed"] += integrate("ac_output_active_power")
+            totals["grid_imported"] += integrate("grid_power")
+            totals["battery_charge"] += integrate("battery_charge_power")
+            totals["battery_discharge"] += integrate("battery_discharge_power")
+        return {key: round(value, 3) for key, value in totals.items()}
+
+    def _group_daily_aggregates(self, daily_rows: list[dict[str, Any]], period: str) -> list[dict[str, Any]]:
+        if period == "daily":
+            return [{"bucket": row["bucket_date"], "stats": row["stats"]} for row in daily_rows]
+
+        grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for row in daily_rows:
+            bucket_date = date.fromisoformat(row["bucket_date"])
+            if period == "weekly":
+                iso_year, iso_week, _ = bucket_date.isocalendar()
+                label = f"{iso_year}-W{iso_week:02d}"
+            elif period == "monthly":
+                label = bucket_date.strftime("%Y-%m")
+            elif period == "yearly":
+                label = bucket_date.strftime("%Y")
+            else:
+                label = row["bucket_date"]
+            grouped[label].append(row)
+
+        results = []
+        for label, rows in grouped.items():
+            results.append({
+                "bucket": label,
+                "stats": self._aggregate_bucket_stats(rows),
+            })
+        return sorted(results, key=lambda item: item["bucket"])
+
+    def _aggregate_bucket_stats(self, rows: list[dict[str, Any]]) -> dict[str, Any]:
+        if not rows:
+            return {}
+        numeric_keys = set().union(*(row["stats"].keys() for row in rows))
+        aggregated: dict[str, Any] = {}
+        for key in numeric_keys:
+            values = [float(row["stats"].get(key, 0) or 0) for row in rows]
+            if key.endswith("_kwh") or key == "sample_count":
+                aggregated[key] = round(sum(values), 3 if key.endswith("_kwh") else 0)
+            else:
+                aggregated[key] = round(statistics.fmean(values), 2) if values else 0.0
+        return aggregated
+
+    def _series_summary(self, buckets: list[dict[str, Any]], key: str) -> dict[str, float] | None:
+        values = [float(bucket["stats"].get(key, 0) or 0) for bucket in buckets if bucket.get("stats")]
+        if not values:
+            return None
+        return {
+            "min": round(min(values), 2),
+            "avg": round(statistics.fmean(values), 2),
+            "max": round(max(values), 2),
+        }

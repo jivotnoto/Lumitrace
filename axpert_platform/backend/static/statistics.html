@@ -7,56 +7,79 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <header class="hero">
-    <div>
-      <p class="eyebrow">Historic Data</p>
-      <h1>Statistics</h1>
-      <p class="subcopy">Production, consumption, grid import, and battery movement totals inspired by Solar Assistant’s historic totals workflow.</p>
-      <nav class="top-nav">
-        <a class="nav-link" href="/">Dashboard</a>
-        <a class="nav-link active" href="/static/statistics.html">Statistics</a>
-      </nav>
-    </div>
-    <div class="auth-panel">
-      <div id="statistics-summary" class="session-state">Loading statistics…</div>
-    </div>
-  </header>
-
-  <main class="layout">
-    <section class="panel">
-      <div class="panel-header">
-        <h2>Window</h2>
+  <div class="page-shell">
+    <header class="hero hero-statistics">
+      <div class="hero-copy">
+        <p class="eyebrow">Historic Analytics</p>
+        <h1>Energy Statistics</h1>
+        <p class="subcopy">Filter daily, weekly, monthly, and yearly rollups for production, consumption, grid use, battery movement, and operating averages.</p>
       </div>
-      <form id="window-form" class="inline-form">
-        <label><span>Range</span>
-          <select name="hours">
-            <option value="24">Last 24 hours</option>
-            <option value="168">Last 7 days</option>
-            <option value="720">Last 30 days</option>
-          </select>
-        </label>
-        <button type="submit">Refresh</button>
-      </form>
-    </section>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link" href="/">Dashboard</a>
+          <a class="nav-link active" href="/statistics">Statistics</a>
+          <a class="nav-link" href="/admin">Admin</a>
+        </nav>
+        <div id="statistics-summary" class="session-state">Loading statistics...</div>
+      </aside>
+    </header>
 
-    <section class="panel totals-grid" id="statistics-totals"></section>
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Filters</p>
+            <h2>Time Window</h2>
+          </div>
+          <p>Choose how the data is grouped</p>
+        </div>
+        <form id="window-form" class="filters-grid">
+          <label>
+            <span>Period</span>
+            <select name="period" id="period-select">
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </label>
+          <label>
+            <span>How many buckets</span>
+            <select name="points" id="points-select">
+              <option value="14">14</option>
+              <option value="30" selected>30</option>
+              <option value="60">60</option>
+              <option value="12">12</option>
+            </select>
+          </label>
+          <button type="submit">Refresh View</button>
+        </form>
+      </section>
 
-    <section class="panel">
-      <div class="panel-header">
-        <h2>Daily Totals</h2>
-        <p>Daily averages and sample counts</p>
-      </div>
-      <div id="daily-totals" class="table-wrap"></div>
-    </section>
+      <section class="panel totals-grid" id="statistics-totals"></section>
 
-    <section class="panel">
-      <div class="panel-header">
-        <h2>Metric Statistics</h2>
-        <p>Min / Avg / Max by measurement</p>
-      </div>
-      <div id="metric-stats" class="table-wrap"></div>
-    </section>
-  </main>
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Highlights</p>
+            <h2>Operating Averages</h2>
+          </div>
+        </div>
+        <div id="statistics-metrics" class="stats-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Grouped History</p>
+            <h2>Totals By Period</h2>
+          </div>
+          <p id="bucket-caption">Daily history</p>
+        </div>
+        <div id="bucket-table" class="table-wrap"></div>
+      </section>
+    </main>
+  </div>
 
   <script src="/static/statistics.js" defer></script>
 </body>

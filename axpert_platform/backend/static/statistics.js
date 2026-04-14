@@ -5,9 +5,7 @@ async function api(path) {
 }
 
 function titleCase(value) {
-  return value
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+  return value.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function formatEnergy(value) {
@@ -15,7 +13,7 @@ function formatEnergy(value) {
 }
 
 function renderTotals(data) {
-  const totals = data.energy_kwh || {};
+  const totals = data.totals || {};
   const load = Number(totals.load_consumed || 0);
   const pv = Number(totals.pv_produced || 0);
   const grid = Number(totals.grid_imported || 0);
@@ -44,75 +42,85 @@ function renderTotals(data) {
   ];
 
   document.getElementById("statistics-totals").innerHTML = cards.join("");
-  document.getElementById("statistics-summary").textContent = `Window: last ${data.window_hours} hours`;
+  document.getElementById("statistics-summary").textContent = `${titleCase(data.period)} view · ${data.points} buckets`;
 }
 
-function renderDaily(stats, daysToShow) {
-  const daily = (stats.daily || []).slice(-daysToShow).reverse();
-  const rows = daily.map((day) => `
+function renderMetricCards(data) {
+  const metrics = data.metrics || {};
+  document.getElementById("statistics-metrics").innerHTML = Object.entries(metrics).map(([key, value]) => `
+    <article class="stat-card">
+      <span>${titleCase(key)}</span>
+      <strong>${value.avg}</strong>
+      <small>min ${value.min} / max ${value.max}</small>
+    </article>
+  `).join("") || "<article class='stat-card'><span>No data</span><strong>n/a</strong><small>Waiting for more history</small></article>";
+}
+
+function renderBuckets(data) {
+  const rows = (data.buckets || []).slice().reverse().map((bucket) => `
     <tr>
-      <td>${day.bucket_date}</td>
-      <td>${day.stats.pv_power_avg ?? "n/a"} W</td>
-      <td>${day.stats.load_power_avg ?? "n/a"} W</td>
-      <td>${day.stats.grid_power_avg ?? "n/a"} W</td>
-      <td>${day.stats.sample_count ?? 0}</td>
+      <td>${bucket.bucket}</td>
+      <td>${Number(bucket.stats.pv_produced_kwh || 0).toFixed(2)}</td>
+      <td>${Number(bucket.stats.load_consumed_kwh || 0).toFixed(2)}</td>
+      <td>${Number(bucket.stats.grid_imported_kwh || 0).toFixed(2)}</td>
+      <td>${Number(bucket.stats.battery_charge_kwh || 0).toFixed(2)}</td>
+      <td>${Number(bucket.stats.battery_discharge_kwh || 0).toFixed(2)}</td>
+      <td>${bucket.stats.battery_capacity_avg ?? "n/a"}</td>
+      <td>${bucket.stats.heat_sink_temperature_avg ?? "n/a"}</td>
+      <td>${bucket.stats.sample_count ?? 0}</td>
     </tr>
   `).join("");
-  document.getElementById("daily-totals").innerHTML = `
+
+  document.getElementById("bucket-caption").textContent = `${titleCase(data.period)} totals`;
+  document.getElementById("bucket-table").innerHTML = `
     <table class="data-table">
-      <thead><tr><th>Date</th><th>PV Avg</th><th>Load Avg</th><th>Grid Avg</th><th>Samples</th></tr></thead>
-      <tbody>${rows || "<tr><td colspan='5'>No data</td></tr>"}</tbody>
+      <thead>
+        <tr>
+          <th>${titleCase(data.period)} bucket</th>
+          <th>PV kWh</th>
+          <th>Load kWh</th>
+          <th>Grid kWh</th>
+          <th>Charge kWh</th>
+          <th>Discharge kWh</th>
+          <th>Avg SOC %</th>
+          <th>Avg Temp C</th>
+          <th>Samples</th>
+        </tr>
+      </thead>
+      <tbody>${rows || "<tr><td colspan='9'>No data</td></tr>"}</tbody>
     </table>
   `;
 }
 
-function renderMetricStats(stats) {
-  const preferredOrder = [
-    "pv_power",
-    "ac_output_active_power",
-    "grid_power",
-    "battery_voltage",
-    "battery_capacity",
-    "battery_charging_current",
-    "battery_discharge_current",
-    "heat_sink_temperature",
-  ];
-  const metrics = stats.metrics || {};
-  const ordered = preferredOrder
-    .filter((key) => metrics[key])
-    .map((key) => [key, metrics[key]])
-    .concat(Object.entries(metrics).filter(([key]) => !preferredOrder.includes(key)));
-
-  const rows = ordered.map(([key, value]) => `
-    <tr>
-      <td>${titleCase(key)}</td>
-      <td>${value.min}</td>
-      <td>${value.avg}</td>
-      <td>${value.max}</td>
-    </tr>
-  `).join("");
-  document.getElementById("metric-stats").innerHTML = `
-    <table class="data-table">
-      <thead><tr><th>Metric</th><th>Min</th><th>Avg</th><th>Max</th></tr></thead>
-      <tbody>${rows || "<tr><td colspan='4'>No data</td></tr>"}</tbody>
-    </table>
-  `;
+function syncPointsOptions(period) {
+  const select = document.getElementById("points-select");
+  const values = {
+    daily: ["7", "14", "30", "90"],
+    weekly: ["4", "8", "12", "26", "52"],
+    monthly: ["6", "12", "24", "36"],
+    yearly: ["3", "5", "10", "15"],
+  }[period] || ["30"];
+  const current = select.value;
+  select.innerHTML = values.map((value) => `<option value="${value}">${value}</option>`).join("");
+  select.value = values.includes(current) ? current : values[0];
 }
 
-async function load(hours = 24) {
-  const [totals, stats] = await Promise.all([
-    api(`/api/v1/inverter/totals?hours=${hours}`),
-    api("/api/v1/inverter/statistics"),
-  ]);
-  renderTotals(totals);
-  renderDaily(stats, Math.max(1, Math.ceil(Number(hours) / 24)));
-  renderMetricStats(stats);
+async function load(period = "daily", points = 30) {
+  const data = await api(`/api/v1/inverter/statistics/view?period=${encodeURIComponent(period)}&points=${encodeURIComponent(points)}`);
+  renderTotals(data);
+  renderMetricCards(data);
+  renderBuckets(data);
 }
+
+document.getElementById("period-select").addEventListener("change", (event) => {
+  syncPointsOptions(event.target.value);
+});
 
 document.getElementById("window-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const hours = Number(new FormData(event.target).get("hours"));
-  await load(hours);
+  const formData = new FormData(event.target);
+  await load(String(formData.get("period")), Number(formData.get("points")));
 });
 
-load();
+syncPointsOptions("daily");
+load("daily", 14);

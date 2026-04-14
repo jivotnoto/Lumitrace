@@ -29,9 +29,7 @@ const totalLabels = {
 };
 
 function titleCase(value) {
-  return value
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+  return value.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 async function api(path, options = {}) {
@@ -116,7 +114,6 @@ function renderTotals(totals) {
   const entries = Object.entries(totals || {});
   const load = Number(totals?.load_consumed || 0);
   const pv = Number(totals?.pv_produced || 0);
-  const grid = Number(totals?.grid_imported || 0);
   const solarCoverage = load > 0 ? Math.min((pv / load) * 100, 999) : 0;
   const batteryShift = Number(totals?.battery_discharge || 0) - Number(totals?.battery_charge || 0);
 
@@ -147,7 +144,7 @@ function renderTotals(totals) {
 
 function renderStats(data) {
   const entries = Object.entries(data.metrics || {});
-  document.getElementById("stats-list").innerHTML = entries.slice(0, 12)
+  document.getElementById("stats-list").innerHTML = entries.slice(0, 10)
     .map(([key, value]) => `<dt>${titleCase(key)}</dt><dd>min ${value.min} / avg ${value.avg} / max ${value.max}</dd>`)
     .join("") || "<dt>History</dt><dd>No data yet</dd>";
 
@@ -163,28 +160,9 @@ function renderStats(data) {
   }).join("");
 }
 
-function renderUsers(users) {
-  document.getElementById("user-list").innerHTML = users.map((user) =>
-    `<li><strong>${user.username}</strong><br>${user.role}<br><small>${user.created_at}</small></li>`
-  ).join("") || "<li>Sign in as admin to load users.</li>";
-}
-
-function renderAudit(events) {
-  document.getElementById("audit-list").innerHTML = events.map((event) =>
-    `<li><strong>${event.action}</strong><br>${event.actor || "system"} · ${event.status}<br><small>${event.created_at}</small></li>`
-  ).join("") || "<li>Sign in as admin to load audit events.</li>";
-}
-
-function renderTlsStatus(status) {
-  document.getElementById("tls-status").textContent = JSON.stringify(status, null, 2);
-  document.getElementById("https-chip").textContent = state.config.https_enabled ? `HTTPS :${state.config.https_port}` : "HTTP";
-}
-
 function renderConfig(config) {
   state.config = { ...state.config, ...config };
   document.getElementById("refresh-chip").textContent = `${state.config.scan_interval}s polling`;
-  const settingsInput = document.querySelector("#settings-form input[name='scan_interval']");
-  if (settingsInput) settingsInput.value = state.config.scan_interval;
   const quickSelect = document.getElementById("quick-interval");
   if (quickSelect) quickSelect.value = String(state.config.scan_interval);
   document.getElementById("https-chip").textContent = state.config.https_enabled ? `HTTPS :${state.config.https_port}` : "HTTP";
@@ -201,7 +179,7 @@ function drawTrendChart() {
   const chart = document.getElementById("trend-chart");
   const width = 800;
   const height = 240;
-  const history = state.history.slice(-50);
+  const history = state.history.slice(-60);
   if (!history.length) {
     chart.innerHTML = "";
     return;
@@ -210,7 +188,7 @@ function drawTrendChart() {
     { key: "pv_power", color: "var(--pv)" },
     { key: "ac_output_active_power", color: "var(--load)" },
     { key: "grid_power", color: "var(--grid)" },
-    { key: "battery_charge_power", color: "var(--batt)" },
+    { key: "battery_discharge_power", color: "var(--batt)" },
   ];
   const maxValue = Math.max(1, ...history.flatMap((sample) => series.map((item) => Number(sample.metrics?.[item.key] || 0))));
   chart.innerHTML = series.map((seriesItem) => {
@@ -223,50 +201,17 @@ function drawTrendChart() {
   }).join("");
 }
 
-function groupPresets(presets) {
-  return presets.reduce((groups, preset) => {
-    groups[preset.group] = groups[preset.group] || [];
-    groups[preset.group].push(preset);
-    return groups;
-  }, {});
-}
-
-function renderPresets(presets) {
-  const groups = groupPresets(presets || []);
-  const target = document.getElementById("preset-buttons");
-  target.innerHTML = Object.entries(groups).map(([group, items]) => `
-    <section class="preset-group">
-      <h3>${group}</h3>
-      <div class="preset-group-grid">
-        ${items.map((item) => `
-          <button type="button" class="preset-button" data-command-name="${item.command_name}" data-command="${item.command}">
-            <strong>${item.label}</strong>
-            <span>${item.command}</span>
-          </button>
-        `).join("")}
-      </div>
-    </section>
-  `).join("");
-
-  target.querySelectorAll(".preset-button").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.querySelector("#control-form select[name='command_name']").value = button.dataset.commandName || "";
-      document.querySelector("#control-form input[name='command']").value = button.dataset.command || "";
-    });
-  });
-}
-
 async function refreshCurrent() {
   const snapshot = await api("/api/v1/inverter/current");
   state.history.push(snapshot);
-  if (state.history.length > 120) state.history.shift();
+  if (state.history.length > 180) state.history.shift();
   renderSummary(snapshot);
   renderAlerts(snapshot);
   drawTrendChart();
 }
 
 async function refreshStatistics() {
-  const stats = await api("/api/v1/inverter/statistics");
+  const stats = await api("/api/v1/inverter/statistics?hours=24");
   renderStats(stats);
 }
 
@@ -278,30 +223,6 @@ async function refreshTotals() {
 async function refreshConfig() {
   const status = await api("/api/v1/system/status");
   renderConfig(status);
-}
-
-async function refreshPresets() {
-  const presets = await api("/api/v1/inverter/command-presets");
-  renderPresets(presets);
-}
-
-async function refreshAdmin() {
-  try {
-    const [users, audit, tlsStatus, config] = await Promise.all([
-      api("/api/v1/admin/users"),
-      api("/api/v1/admin/audit"),
-      api("/api/v1/security/tls"),
-      api("/api/v1/config"),
-    ]);
-    renderUsers(users);
-    renderAudit(audit);
-    renderTlsStatus(tlsStatus);
-    renderConfig(config);
-  } catch {
-    renderUsers([]);
-    renderAudit([]);
-    renderTlsStatus({ detail: "Admin access required" });
-  }
 }
 
 async function refreshSession() {
@@ -319,7 +240,7 @@ function setupWebsocket() {
   socket.addEventListener("message", (event) => {
     const snapshot = JSON.parse(event.data);
     state.history.push(snapshot);
-    if (state.history.length > 120) state.history.shift();
+    if (state.history.length > 180) state.history.shift();
     renderSummary(snapshot);
     renderAlerts(snapshot);
     drawTrendChart();
@@ -333,7 +254,6 @@ async function saveScanInterval(seconds) {
     body: JSON.stringify({ scan_interval: Number(seconds) }),
   });
   renderConfig(result);
-  document.getElementById("settings-status").textContent = JSON.stringify(result, null, 2);
 }
 
 document.getElementById("login-form").addEventListener("submit", async (event) => {
@@ -342,7 +262,6 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
   try {
     const session = await api("/api/v1/auth/login", { method: "POST", body: formData });
     updateSessionState({ ...session, authenticated: true });
-    await refreshAdmin();
   } catch (error) {
     alert(`Login failed: ${error.message}`);
   }
@@ -351,35 +270,6 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
 document.getElementById("logout").addEventListener("click", async () => {
   await api("/api/v1/auth/logout", { method: "POST" });
   updateSessionState({ username: "guest", role: "guest", authenticated: false });
-  await refreshAdmin();
-});
-
-document.getElementById("generate-cert").addEventListener("click", async () => {
-  try {
-    renderTlsStatus(await api("/api/v1/security/tls/generate", { method: "POST" }));
-  } catch (error) {
-    renderTlsStatus({ error: error.message });
-  }
-});
-
-document.getElementById("tls-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const formData = new FormData(event.target);
-  try {
-    renderTlsStatus(await api("/api/v1/security/tls/import", { method: "POST", body: formData }));
-  } catch (error) {
-    renderTlsStatus({ error: error.message });
-  }
-});
-
-document.getElementById("settings-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const scanInterval = Number(new FormData(event.target).get("scan_interval"));
-  try {
-    await saveScanInterval(scanInterval);
-  } catch (error) {
-    document.getElementById("settings-status").textContent = error.message;
-  }
 });
 
 document.getElementById("quick-interval-form").addEventListener("submit", async (event) => {
@@ -388,47 +278,12 @@ document.getElementById("quick-interval-form").addEventListener("submit", async 
   try {
     await saveScanInterval(scanInterval);
   } catch (error) {
-    document.getElementById("settings-status").textContent = `Quick update failed: ${error.message}`;
-  }
-});
-
-document.getElementById("create-user-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const formData = new FormData(event.target);
-  try {
-    await api("/api/v1/admin/users", { method: "POST", body: formData });
-    event.target.reset();
-    await refreshAdmin();
-  } catch (error) {
-    alert(`Create user failed: ${error.message}`);
-  }
-});
-
-document.getElementById("control-form").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const data = new FormData(event.target);
-  try {
-    const response = await api(`/api/v1/inverter/commands/${data.get("command_name")}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ command: data.get("command"), action_secret: data.get("action_secret") }),
-    });
-    document.getElementById("command-result").textContent = JSON.stringify(response, null, 2);
-  } catch (error) {
-    document.getElementById("command-result").textContent = error.message;
+    alert(`Interval update failed: ${error.message}`);
   }
 });
 
 async function boot() {
-  await Promise.allSettled([
-    refreshSession(),
-    refreshConfig(),
-    refreshCurrent(),
-    refreshStatistics(),
-    refreshTotals(),
-    refreshPresets(),
-    refreshAdmin(),
-  ]);
+  await Promise.allSettled([refreshSession(), refreshConfig(), refreshCurrent(), refreshStatistics(), refreshTotals()]);
   setupWebsocket();
 }
 

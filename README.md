@@ -5,7 +5,8 @@ Axpert Platform is a local inverter monitoring system for Voltronic and EASUN-st
 It is designed to run on your local Linux machine, talk to the inverter over USB, and give you:
 
 - a local web dashboard with 2-second live updates
-- a separate statistics page for production, consumption, and grid totals
+- a separate statistics page with daily, weekly, monthly, and yearly filters
+- a separate admin page for user management, HTTPS, audit logs, and protected controls
 - ready-to-use Voltronic command presets for common inverter changes
 - local user management with roles
 - HTTPS support on port `8443`
@@ -106,12 +107,14 @@ Supported range:
 
 ## Dashboard Pages
 
-The web UI now has two main pages:
+The web UI now has three main pages:
 
 - `Dashboard`
-  live power, battery SOC ring, warnings, system overview, controls, users, TLS
+  live power, battery SOC ring, warnings, system overview
 - `Statistics`
-  daily / weekly / monthly-style totals and min/avg/max tables
+  daily / weekly / monthly / yearly totals and grouped history tables
+- `Admin`
+  users, protected commands, audit feed, polling interval, TLS / HTTPS
 
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
 

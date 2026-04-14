@@ -122,6 +122,16 @@ async def root() -> FileResponse:
     return FileResponse(Path(__file__).with_name("static") / "index.html")
 
 
+@app.get("/statistics")
+async def statistics_page() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("static") / "statistics.html")
+
+
+@app.get("/admin")
+async def admin_page() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("static") / "admin.html")
+
+
 @app.get("/api/v1/system/status")
 async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
     latest = state.db.get_latest_sample()
@@ -160,9 +170,23 @@ async def inverter_history(hours: int = 24, principal: Principal = Depends(princ
 
 
 @app.get("/api/v1/inverter/statistics")
-async def inverter_statistics(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
+async def inverter_statistics(hours: int = 24, principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
     _enforce_guest_read(principal)
-    return state.poller.get_statistics()
+    return state.poller.get_statistics(hours=hours)
+
+
+@app.get("/api/v1/inverter/statistics/view")
+async def inverter_statistics_view(
+    period: str = "daily",
+    points: int = 30,
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    allowed_periods = {"daily", "weekly", "monthly", "yearly"}
+    if period not in allowed_periods:
+        raise HTTPException(status_code=400, detail="Invalid statistics period")
+    return state.poller.get_statistics_view(period=period, points=points)
 
 
 @app.get("/api/v1/inverter/totals")

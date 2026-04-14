@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Axpert Platform Admin</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero hero-admin">
+      <div class="hero-copy">
+        <p class="eyebrow">Protected Operations</p>
+        <h1>Admin & User Management</h1>
+        <p class="subcopy">Manage local users, set polling speed, configure HTTPS, review audit history, and send protected inverter commands from one operator console.</p>
+      </div>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link" href="/">Dashboard</a>
+          <a class="nav-link" href="/statistics">Statistics</a>
+          <a class="nav-link active" href="/admin">Admin</a>
+        </nav>
+        <form id="login-form" class="stacked">
+          <label>
+            <span>Username</span>
+            <input name="username" placeholder="admin" required>
+          </label>
+          <label>
+            <span>Password</span>
+            <input type="password" name="password" placeholder="password" required>
+          </label>
+          <div class="button-row">
+            <button type="submit">Sign In</button>
+            <button type="button" id="logout" class="ghost-button">Sign Out</button>
+          </div>
+        </form>
+        <div id="session-state" class="session-state">Guest session</div>
+      </aside>
+    </header>
+
+    <main class="layout">
+      <section class="panel split">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Users</p>
+              <h2>User Management</h2>
+            </div>
+            <p>Admin only</p>
+          </div>
+          <form id="create-user-form" class="stacked">
+            <label><span>Username</span><input name="username" required></label>
+            <label><span>Password</span><input type="password" name="password" required></label>
+            <label><span>Role</span>
+              <select name="role">
+                <option value="viewer">Viewer</option>
+                <option value="operator">Operator</option>
+                <option value="admin">Admin</option>
+              </select>
+            </label>
+            <label><span>Action PIN</span><input name="action_pin" placeholder="optional for viewer"></label>
+            <button type="submit">Create User</button>
+          </form>
+          <ul id="user-list" class="plain-list"></ul>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Platform</p>
+              <h2>System Settings</h2>
+            </div>
+            <p>Admin only</p>
+          </div>
+          <form id="settings-form" class="stacked">
+            <label><span>Polling interval (seconds)</span><input type="number" min="1" max="60" name="scan_interval" required></label>
+            <button type="submit">Save Interval</button>
+          </form>
+          <pre id="settings-status" class="code-block"></pre>
+        </div>
+      </section>
+
+      <section class="panel split">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Security</p>
+              <h2>TLS / HTTPS</h2>
+            </div>
+            <p>Port 8443</p>
+          </div>
+          <div class="action-group">
+            <button id="generate-cert">Generate Self-Signed Certificate</button>
+          </div>
+          <form id="tls-form" class="stacked">
+            <label><span>Certificate PEM</span><input type="file" name="cert" required></label>
+            <label><span>Key PEM</span><input type="file" name="key" required></label>
+            <button type="submit">Import Certificate</button>
+          </form>
+          <pre id="tls-status" class="code-block"></pre>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Protected Controls</p>
+              <h2>Inverter Commands</h2>
+            </div>
+            <p>Operator / Admin</p>
+          </div>
+          <div id="preset-buttons" class="preset-grid"></div>
+          <form id="control-form" class="stacked">
+            <label>
+              <span>Action</span>
+              <select name="command_name">
+                <option value="set_ac_input_range">AC Input Range</option>
+                <option value="set_output_source_priority">Output Source Priority</option>
+                <option value="set_charger_source_priority">Charger Source Priority</option>
+                <option value="set_battery_type">Battery Type</option>
+              </select>
+            </label>
+            <label>
+              <span>Raw Command</span>
+              <input name="command" placeholder="PGR01" required>
+            </label>
+            <label>
+              <span>Action PIN / Password</span>
+              <input type="password" name="action_secret" required>
+            </label>
+            <button type="submit">Send Command</button>
+          </form>
+          <pre id="command-result" class="code-block"></pre>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Audit</p>
+            <h2>Event Feed</h2>
+          </div>
+          <p>Recent admin and command activity</p>
+        </div>
+        <ul id="audit-list" class="plain-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/admin.js" defer></script>
+</body>
+</html>
