@@ -111,13 +111,43 @@ DEFAULT_BMS_CONFIG = {
     "transport": "can",
     "interface_name": "can0",
     "baud_rate": 500000,
-    "protocol": "pylontech-compatible",
+    "protocol": "easun_external_can_500k",
     "battery_nodes": 1,
     "device_label": "Battery BMS",
     "poll_interval_seconds": 2,
     "status": "not_configured",
     "notes": "",
 }
+BMS_PROTOCOL_OPTIONS = [
+    {
+        "id": "easun_external_can_500k",
+        "label": "EASUN External CAN (500 kbps)",
+        "transport": "can",
+        "baud_rate": 500000,
+        "description": "Battery CAN port for inverter summary battery information at 500 kbps.",
+    },
+    {
+        "id": "easun_external_rs485_9600",
+        "label": "EASUN External RS485 (9600 bps)",
+        "transport": "rs485",
+        "baud_rate": 9600,
+        "description": "Battery external RS485 port for inverter summary battery information at 9600 bps.",
+    },
+    {
+        "id": "easun_upper_computer_port",
+        "label": "Upper Computer Service Port",
+        "transport": "service",
+        "baud_rate": 0,
+        "description": "Computer service/maintenance communication port described in the battery manual.",
+    },
+    {
+        "id": "easun_parallel_rs485_bus",
+        "label": "Parallel Battery RS485 Bus",
+        "transport": "rs485",
+        "baud_rate": 9600,
+        "description": "Parallel pack RS485 communication bus with address compatibility support.",
+    },
+]
 WRITE_COMMANDS = {
     "set_ac_input_range": ["PGR00", "PGR01"],
     "set_output_source_priority": ["POP00", "POP01", "POP02"],
@@ -428,6 +458,14 @@ async def bms_config(
     return load_json_setting(state, "bms_config", DEFAULT_BMS_CONFIG)
 
 
+@app.get("/api/v1/bms/protocols")
+async def bms_protocols(
+    principal: Principal = Depends(principal_from_request),
+) -> list[dict[str, Any]]:
+    _enforce_guest_read(principal)
+    return BMS_PROTOCOL_OPTIONS
+
+
 @app.put("/api/v1/bms/config")
 async def set_bms_config(
     payload: dict[str, Any] = Body(...),
@@ -435,6 +473,9 @@ async def set_bms_config(
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
     config = {**DEFAULT_BMS_CONFIG, **payload}
+    protocol_ids = {item["id"] for item in BMS_PROTOCOL_OPTIONS}
+    if config.get("protocol") not in protocol_ids:
+        raise HTTPException(status_code=400, detail="Unsupported BMS protocol")
     state.db.set_setting("bms_config", config)
     state.db.record_audit_event(principal.username, "set_bms_config", "success", config)
     return config
@@ -455,7 +496,7 @@ async def bms_status(
         "integration_state": "configured_pending_can_integration" if config.get("enabled") else "not_configured",
         "transport": config.get("transport", "can"),
         "interface_name": config.get("interface_name", "can0"),
-        "protocol": config.get("protocol", "pylontech-compatible"),
+        "protocol": config.get("protocol", "easun_external_can_500k"),
         "device_label": config.get("device_label", "Battery BMS"),
         "poll_interval_seconds": config.get("poll_interval_seconds", 2),
         "live_metrics": {

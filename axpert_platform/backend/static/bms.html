@@ -72,7 +72,10 @@
               <label><span>Transport</span><input name="transport" value="can"></label>
               <label><span>Interface name</span><input name="interface_name" placeholder="can0"></label>
               <label><span>Baud rate</span><input type="number" step="1" name="baud_rate"></label>
-              <label><span>Protocol</span><input name="protocol" placeholder="pylontech-compatible"></label>
+              <label>
+                <span>Protocol</span>
+                <select name="protocol" id="bms-protocol-select"></select>
+              </label>
               <label><span>Battery nodes</span><input type="number" step="1" name="battery_nodes"></label>
               <label><span>Device label</span><input name="device_label"></label>
               <label><span>Poll interval (seconds)</span><input type="number" step="1" name="poll_interval_seconds"></label>

@@ -55,6 +55,14 @@ function renderBmsConfig(config) {
   });
 }
 
+function renderProtocolOptions(protocols, selectedId) {
+  const select = document.getElementById("bms-protocol-select");
+  select.innerHTML = (protocols || []).map((item) => `
+    <option value="${item.id}">${item.label}</option>
+  `).join("");
+  if (selectedId) select.value = selectedId;
+}
+
 function renderBatteryProfile(profile) {
   const computed = profile?.computed || {};
   document.getElementById("battery-profile-cards").innerHTML = [
@@ -79,14 +87,17 @@ function renderBatteryProfile(profile) {
 }
 
 async function refreshPage() {
-  const [status, profile] = await Promise.all([
+  const [status, profile, protocols] = await Promise.all([
     api("/api/v1/bms/status"),
     api("/api/v1/battery/profile"),
+    api("/api/v1/bms/protocols"),
   ]);
   renderBmsStatus(status);
   renderBatteryProfile(profile);
   try {
-    renderBmsConfig(await api("/api/v1/bms/config"));
+    const config = await api("/api/v1/bms/config");
+    renderProtocolOptions(protocols, config.protocol);
+    renderBmsConfig(config);
   } catch (error) {
     document.getElementById("bms-config-status").textContent = error.message;
   }
