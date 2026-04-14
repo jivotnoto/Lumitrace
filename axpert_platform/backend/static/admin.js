@@ -53,10 +53,15 @@ function toValue(value) {
 function renderBatteryTemplate(profile) {
   const computed = profile?.computed || {};
   document.getElementById("battery-template-cards").innerHTML = [
+    ["Battery Model", profile.battery_model || "n/a"],
     ["Pack Nominal", `${computed.nominal_pack_voltage ?? 0} V`],
+    ["Working Range", `${profile.working_voltage_min_pack ?? 0} - ${profile.working_voltage_max_pack ?? 0} V`],
+    ["Top Balance", profile.top_balance_enabled ? `${computed.top_balance_pack_voltage ?? 0} V active` : "Disabled"],
+    ["Bottom Balance", profile.bottom_balance_enabled ? `${computed.bottom_balance_pack_voltage ?? 0} V active` : "Disabled"],
     ["Top Balance Pack", `${computed.top_balance_pack_voltage ?? 0} V`],
     ["Bottom Balance Pack", `${computed.bottom_balance_pack_voltage ?? 0} V`],
     ["Estimated Energy", `${computed.estimated_pack_energy_kwh ?? 0} kWh`],
+    ["Daily Life Profile", profile.daily_profile_enabled ? `${profile.daily_max_dod_percent}% DoD / ${computed.recommended_daily_soc_window}` : "Disabled"],
   ].map(([label, value]) => `
     <article class="stat-card">
       <span>${label}</span>
@@ -212,16 +217,25 @@ document.getElementById("battery-profile-form").addEventListener("submit", async
     "total_ah",
     "cell_count",
     "nominal_cell_voltage",
+    "working_voltage_min_pack",
+    "working_voltage_max_pack",
     "top_balance_cell_voltage",
     "bottom_balance_cell_voltage",
     "float_voltage_pack",
     "absorb_voltage_pack",
     "low_cutoff_pack",
+    "rated_charge_discharge_current",
     "max_charge_current",
     "max_discharge_current",
+    "daily_max_dod_percent",
+    "daily_reserve_soc_percent",
+    "daily_target_max_soc_percent",
   ].forEach((key) => {
     payload[key] = Number(payload[key] || 0);
   });
+  payload.top_balance_enabled = payload.top_balance_enabled === "true";
+  payload.bottom_balance_enabled = payload.bottom_balance_enabled === "true";
+  payload.daily_profile_enabled = payload.daily_profile_enabled === "true";
   try {
     const result = await api("/api/v1/battery/profile", {
       method: "PUT",

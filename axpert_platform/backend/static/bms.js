@@ -59,13 +59,16 @@ function renderBatteryProfile(profile) {
   const computed = profile?.computed || {};
   document.getElementById("battery-profile-cards").innerHTML = [
     ["Profile", profile.profile_name],
+    ["Battery Model", profile.battery_model],
     ["Chemistry", profile.chemistry],
     ["Total Capacity", `${profile.total_ah} Ah`],
     ["Cell Count", profile.cell_count],
+    ["Working Range", `${profile.working_voltage_min_pack} - ${profile.working_voltage_max_pack} V`],
     ["Nominal Pack", `${computed.nominal_pack_voltage} V`],
-    ["Top Balance Pack", `${computed.top_balance_pack_voltage} V`],
-    ["Bottom Balance Pack", `${computed.bottom_balance_pack_voltage} V`],
+    ["Top Balance", profile.top_balance_enabled ? `${computed.top_balance_pack_voltage} V` : "Disabled"],
+    ["Bottom Balance", profile.bottom_balance_enabled ? `${computed.bottom_balance_pack_voltage} V` : "Disabled"],
     ["Estimated Energy", `${computed.estimated_pack_energy_kwh} kWh`],
+    ["Daily Life Profile", profile.daily_profile_enabled ? `${profile.daily_max_dod_percent}% DoD / ${computed.recommended_daily_soc_window}` : "Disabled"],
   ].map(([label, value]) => `
     <article class="stat-card">
       <span>${label}</span>

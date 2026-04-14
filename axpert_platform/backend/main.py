@@ -35,16 +35,26 @@ ROLE_ORDER = {"guest": 0, "viewer": 1, "operator": 2, "admin": 3}
 DEFAULT_BATTERY_PROFILE = {
     "profile_name": "Main battery bank",
     "chemistry": "LiFePO4",
-    "total_ah": 280,
+    "battery_model": "51.2V 300Ah 15.36kWh",
+    "total_ah": 300,
     "cell_count": 16,
     "nominal_cell_voltage": 3.2,
+    "working_voltage_min_pack": 43.2,
+    "working_voltage_max_pack": 57.6,
     "top_balance_cell_voltage": 3.45,
+    "top_balance_enabled": False,
     "bottom_balance_cell_voltage": 2.9,
+    "bottom_balance_enabled": False,
     "float_voltage_pack": 53.4,
     "absorb_voltage_pack": 55.2,
     "low_cutoff_pack": 44.8,
-    "max_charge_current": 80,
-    "max_discharge_current": 120,
+    "rated_charge_discharge_current": 150,
+    "max_charge_current": 150,
+    "max_discharge_current": 150,
+    "daily_profile_enabled": True,
+    "daily_max_dod_percent": 80,
+    "daily_reserve_soc_percent": 20,
+    "daily_target_max_soc_percent": 100,
     "notes": "",
 }
 DEFAULT_BMS_CONFIG = {
@@ -149,6 +159,7 @@ def battery_profile_with_computed(profile: dict[str, Any]) -> dict[str, Any]:
         "bottom_balance_pack_voltage": round(cell_count * bottom_balance_cell, 2) if cell_count and bottom_balance_cell else 0.0,
         "estimated_pack_energy_kwh": round((float(profile.get("total_ah", 0) or 0) * cell_count * nominal_cell) / 1000.0, 2)
         if profile.get("total_ah") and cell_count and nominal_cell else 0.0,
+        "recommended_daily_soc_window": f"{int(profile.get('daily_reserve_soc_percent', 20) or 20)}% - {int(profile.get('daily_target_max_soc_percent', 100) or 100)}%",
     }
     return profile
 
