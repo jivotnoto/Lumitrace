@@ -40,7 +40,8 @@ body {
 }
 
 .page-shell {
-  width: min(1320px, calc(100% - 2rem));
+  width: calc(100% - 1.25rem);
+  max-width: none;
   margin: 0 auto;
   padding-bottom: 2rem;
 }
@@ -584,7 +585,7 @@ button:hover {
   }
 
   .page-shell {
-    width: min(1320px, calc(100% - 1rem));
+    width: calc(100% - 0.75rem);
   }
 
   .top-nav {
