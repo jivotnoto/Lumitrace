@@ -4,11 +4,14 @@ Axpert Platform is a local inverter monitoring system for Voltronic and EASUN-st
 
 It is designed to run on your local Linux machine, talk to the inverter over USB, and give you:
 
-- a local web dashboard
+- a local web dashboard with 2-second live updates
+- a separate statistics page for production, consumption, and grid totals
+- ready-to-use Voltronic command presets for common inverter changes
+- local user management with roles
+- HTTPS support on port `8443`
 - historical data and statistics
 - Home Assistant integration groundwork
 - protected write actions for inverter settings
-- 2-second live updates by default
 
 ## What Is Protected Right Now
 
@@ -91,10 +94,51 @@ The backend now defaults to a `2 second` polling interval.
 
 An admin user can change the polling interval from the web interface.
 
+There are now two places to do it:
+
+- the quick selector at the top of the dashboard
+- the admin system settings section
+
 Supported range:
 
 - minimum: `1` second
 - maximum: `60` seconds
+
+## Dashboard Pages
+
+The web UI now has two main pages:
+
+- `Dashboard`
+  live power, battery SOC ring, warnings, system overview, controls, users, TLS
+- `Statistics`
+  daily / weekly / monthly-style totals and min/avg/max tables
+
+The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
+
+## Ready-To-Use Commands
+
+The control page includes ready-to-use presets for common Voltronic commands.
+
+Current presets include:
+
+- AC input range
+  - `PGR00`
+  - `PGR01`
+- output source priority
+  - `POP00`
+  - `POP01`
+  - `POP02`
+- charger source priority
+  - `PCP00`
+  - `PCP01`
+  - `PCP02`
+  - `PCP03`
+- battery type
+  - `PBT00`
+  - `PBT01`
+  - `PBT02`
+
+These are exposed as quick buttons in the dashboard and can still be sent manually with the raw command field.
 
 ## First-Run Credentials
 
@@ -131,6 +175,11 @@ If TLS certificates have been generated or imported and the stack has been resta
 ```text
 https://<server-ip>:8443
 ```
+
+The Docker stack maps both:
+
+- `8000` for HTTP
+- `8443` for HTTPS
 
 ## Stop The Stack
 

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Axpert Platform Statistics</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Historic Data</p>
+      <h1>Statistics</h1>
+      <p class="subcopy">Production, consumption, grid import, and battery movement totals inspired by Solar Assistant’s historic totals workflow.</p>
+      <nav class="top-nav">
+        <a class="nav-link" href="/">Dashboard</a>
+        <a class="nav-link active" href="/static/statistics.html">Statistics</a>
+      </nav>
+    </div>
+    <div class="auth-panel">
+      <div id="statistics-summary" class="session-state">Loading statistics…</div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Window</h2>
+      </div>
+      <form id="window-form" class="inline-form">
+        <label><span>Range</span>
+          <select name="hours">
+            <option value="24">Last 24 hours</option>
+            <option value="168">Last 7 days</option>
+            <option value="720">Last 30 days</option>
+          </select>
+        </label>
+        <button type="submit">Refresh</button>
+      </form>
+    </section>
+
+    <section class="panel totals-grid" id="statistics-totals"></section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Daily Totals</h2>
+        <p>Daily averages and sample counts</p>
+      </div>
+      <div id="daily-totals" class="table-wrap"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Metric Statistics</h2>
+        <p>Min / Avg / Max by measurement</p>
+      </div>
+      <div id="metric-stats" class="table-wrap"></div>
+    </section>
+  </main>
+
+  <script src="/static/statistics.js" defer></script>
+</body>
+</html>

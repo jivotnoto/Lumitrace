@@ -36,7 +36,23 @@ WRITE_COMMANDS = {
     "set_ac_input_range": ["PGR00", "PGR01"],
     "set_output_source_priority": ["POP00", "POP01", "POP02"],
     "set_charger_source_priority": ["PCP00", "PCP01", "PCP02", "PCP03"],
+    "set_battery_type": ["PBT00", "PBT01", "PBT02"],
 }
+
+COMMAND_PRESETS = [
+    {"group": "AC Input Range", "label": "Appliance / Generator friendly", "command_name": "set_ac_input_range", "command": "PGR00"},
+    {"group": "AC Input Range", "label": "UPS / Tight grid range", "command_name": "set_ac_input_range", "command": "PGR01"},
+    {"group": "Output Priority", "label": "Utility first", "command_name": "set_output_source_priority", "command": "POP00"},
+    {"group": "Output Priority", "label": "Solar first", "command_name": "set_output_source_priority", "command": "POP01"},
+    {"group": "Output Priority", "label": "SBU priority", "command_name": "set_output_source_priority", "command": "POP02"},
+    {"group": "Charger Priority", "label": "Utility first", "command_name": "set_charger_source_priority", "command": "PCP00"},
+    {"group": "Charger Priority", "label": "Solar first", "command_name": "set_charger_source_priority", "command": "PCP01"},
+    {"group": "Charger Priority", "label": "Solar + Utility", "command_name": "set_charger_source_priority", "command": "PCP02"},
+    {"group": "Charger Priority", "label": "Solar only", "command_name": "set_charger_source_priority", "command": "PCP03"},
+    {"group": "Battery Type", "label": "AGM", "command_name": "set_battery_type", "command": "PBT00"},
+    {"group": "Battery Type", "label": "Flooded", "command_name": "set_battery_type", "command": "PBT01"},
+    {"group": "Battery Type", "label": "User / Lithium custom", "command_name": "set_battery_type", "command": "PBT02"},
+]
 
 
 @dataclass(slots=True)
@@ -149,10 +165,22 @@ async def inverter_statistics(principal: Principal = Depends(principal_from_requ
     return state.poller.get_statistics()
 
 
+@app.get("/api/v1/inverter/totals")
+async def inverter_totals(hours: int = 24, principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return state.poller.get_totals(hours=hours)
+
+
 @app.get("/api/v1/dashboard/summary")
 async def dashboard_summary(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
     _enforce_guest_read(principal)
     return state.poller.get_dashboard_summary()
+
+
+@app.get("/api/v1/inverter/command-presets")
+async def inverter_command_presets(principal: Principal = Depends(principal_from_request)) -> list[dict[str, str]]:
+    _enforce_guest_read(principal)
+    return COMMAND_PRESETS
 
 
 @app.websocket("/ws/live")

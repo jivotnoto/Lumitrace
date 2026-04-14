@@ -122,8 +122,55 @@ class PollingService:
             }
         return {"window_hours": 24, "metrics": metric_stats, "daily": self.db.get_daily_aggregates()}
 
+    def get_totals(self, hours: int = 24) -> dict[str, Any]:
+        history = self.get_history(hours=hours)
+        if len(history) < 2:
+            return {
+                "window_hours": hours,
+                "energy_kwh": {
+                    "pv_produced": 0.0,
+                    "load_consumed": 0.0,
+                    "grid_imported": 0.0,
+                    "battery_charge": 0.0,
+                    "battery_discharge": 0.0,
+                },
+            }
+
+        totals = {
+            "pv_produced": 0.0,
+            "load_consumed": 0.0,
+            "grid_imported": 0.0,
+            "battery_charge": 0.0,
+            "battery_discharge": 0.0,
+        }
+
+        for previous, current in zip(history, history[1:]):
+            started = datetime.fromisoformat(previous["collected_at"])
+            ended = datetime.fromisoformat(current["collected_at"])
+            hours_delta = max((ended - started).total_seconds(), 0.0) / 3600.0
+            if hours_delta <= 0:
+                continue
+
+            prev_metrics = previous["metrics"]
+            curr_metrics = current["metrics"]
+
+            def integrate(key: str) -> float:
+                return ((float(prev_metrics.get(key, 0) or 0) + float(curr_metrics.get(key, 0) or 0)) / 2.0) * hours_delta / 1000.0
+
+            totals["pv_produced"] += integrate("pv_power")
+            totals["load_consumed"] += integrate("ac_output_active_power")
+            totals["grid_imported"] += integrate("grid_power")
+            totals["battery_charge"] += integrate("battery_charge_power")
+            totals["battery_discharge"] += integrate("battery_discharge_power")
+
+        return {
+            "window_hours": hours,
+            "energy_kwh": {key: round(value, 3) for key, value in totals.items()},
+        }
+
     def get_dashboard_summary(self) -> dict[str, Any]:
         stats = self.get_statistics()
+        totals = self.get_totals(hours=24)
         latest = self.latest_snapshot or self.db.get_latest_sample() or {}
         metrics = latest.get("metrics", {})
         return {
@@ -137,6 +184,7 @@ class PollingService:
                 "grid_power": metrics.get("grid_power"),
                 "today_samples": stats.get("daily", [{}])[-1].get("stats", {}).get("sample_count", 0) if stats.get("daily") else 0,
             },
+            "totals": totals["energy_kwh"],
         }
 
     def _update_daily_aggregate(self) -> None:

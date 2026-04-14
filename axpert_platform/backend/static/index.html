@@ -11,12 +11,28 @@
     <div>
       <p class="eyebrow">Local Inverter Monitoring</p>
       <h1>Axpert Platform</h1>
-      <p class="subcopy">Live local inverter telemetry inspired by the strengths of Solar Assistant: fast updates, dense live data, historical stats, and role-based access.</p>
+      <p class="subcopy">A local-first dashboard with fast updates, battery detail, controls, and historical views inspired by the strongest Solar Assistant-style workflows.</p>
       <div class="hero-meta">
         <span id="refresh-chip" class="chip">2s polling</span>
         <span id="https-chip" class="chip">HTTP</span>
         <span id="stale-chip" class="chip chip-ok">Live</span>
       </div>
+      <form id="quick-interval-form" class="inline-form">
+        <label>
+          <span>Live update interval</span>
+          <select id="quick-interval" name="scan_interval">
+            <option value="2">2 seconds</option>
+            <option value="5">5 seconds</option>
+            <option value="10">10 seconds</option>
+            <option value="30">30 seconds</option>
+          </select>
+        </label>
+        <button type="submit">Apply Interval</button>
+      </form>
+      <nav class="top-nav">
+        <a class="nav-link active" href="/">Dashboard</a>
+        <a class="nav-link" href="/static/statistics.html">Statistics</a>
+      </nav>
     </div>
     <div class="auth-panel">
       <form id="login-form">
@@ -37,6 +53,7 @@
 
   <main class="layout">
     <section class="panel summary-grid" id="summary-grid"></section>
+    <section class="panel totals-grid" id="totals-grid"></section>
 
     <section class="panel split split-hero">
       <div class="battery-panel">
@@ -80,8 +97,8 @@
 
     <section class="panel">
       <div class="panel-header">
-        <h2>Statistics</h2>
-        <p>Min / Avg / Max snapshot analytics</p>
+        <h2>Statistics Snapshot</h2>
+        <p>Open the statistics page for day / week / month rollups</p>
       </div>
       <div id="stats-cards" class="stats-grid"></div>
       <dl id="stats-list" class="details-list"></dl>
@@ -153,8 +170,9 @@
       <div>
         <div class="panel-header">
           <h2>Control Surface</h2>
-          <p>Operator/Admin with action PIN or password</p>
+          <p>Solar Assistant-style quick presets for common Voltronic commands</p>
         </div>
+        <div id="preset-buttons" class="preset-grid"></div>
         <form id="control-form" class="stacked">
           <label>
             <span>Action</span>
@@ -162,6 +180,7 @@
               <option value="set_ac_input_range">AC Input Range</option>
               <option value="set_output_source_priority">Output Source Priority</option>
               <option value="set_charger_source_priority">Charger Source Priority</option>
+              <option value="set_battery_type">Battery Type</option>
             </select>
           </label>
           <label>
