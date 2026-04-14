@@ -11,7 +11,12 @@
     <div>
       <p class="eyebrow">Local Inverter Monitoring</p>
       <h1>Axpert Platform</h1>
-      <p class="subcopy">Guest read-only access, local HTTPS, Home Assistant MQTT, and a mobile-ready dashboard.</p>
+      <p class="subcopy">Live local inverter telemetry inspired by the strengths of Solar Assistant: fast updates, dense live data, historical stats, and role-based access.</p>
+      <div class="hero-meta">
+        <span id="refresh-chip" class="chip">2s polling</span>
+        <span id="https-chip" class="chip">HTTP</span>
+        <span id="stale-chip" class="chip chip-ok">Live</span>
+      </div>
     </div>
     <div class="auth-panel">
       <form id="login-form">
@@ -21,7 +26,7 @@
         </label>
         <label>
           <span>Password</span>
-          <input type="password" name="password" placeholder="admin" required>
+          <input type="password" name="password" placeholder="password" required>
         </label>
         <button type="submit">Sign In</button>
         <button type="button" id="logout">Sign Out</button>
@@ -33,17 +38,53 @@
   <main class="layout">
     <section class="panel summary-grid" id="summary-grid"></section>
 
+    <section class="panel split split-hero">
+      <div class="battery-panel">
+        <div class="panel-header">
+          <h2>Battery</h2>
+          <p id="battery-mode">Mode unknown</p>
+        </div>
+        <div class="battery-wrap">
+          <div class="battery-ring">
+            <svg viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="48" class="ring-bg"></circle>
+              <circle cx="60" cy="60" r="48" class="ring-value" id="battery-ring"></circle>
+            </svg>
+            <div class="battery-center">
+              <strong id="battery-percent">n/a</strong>
+              <span>SOC</span>
+            </div>
+          </div>
+          <dl class="details-list">
+            <dt>Voltage</dt><dd id="battery-voltage">n/a</dd>
+            <dt>Charge current</dt><dd id="battery-charge-current">n/a</dd>
+            <dt>Discharge current</dt><dd id="battery-discharge-current">n/a</dd>
+            <dt>Cutoff / Bulk / Float</dt><dd id="battery-targets">n/a</dd>
+          </dl>
+        </div>
+      </div>
+      <div>
+        <div class="panel-header">
+          <h2>Live Trends</h2>
+          <p id="sample-time">Waiting for data…</p>
+        </div>
+        <svg id="trend-chart" viewBox="0 0 800 240" preserveAspectRatio="none"></svg>
+        <div class="legend">
+          <span><i class="legend-dot pv"></i>PV</span>
+          <span><i class="legend-dot load"></i>Load</span>
+          <span><i class="legend-dot grid"></i>Grid</span>
+          <span><i class="legend-dot batt"></i>Battery Charge</span>
+        </div>
+      </div>
+    </section>
+
     <section class="panel">
       <div class="panel-header">
-        <h2>Live Trends</h2>
-        <p id="sample-time">Waiting for data…</p>
+        <h2>Statistics</h2>
+        <p>Min / Avg / Max snapshot analytics</p>
       </div>
-      <svg id="trend-chart" viewBox="0 0 800 240" preserveAspectRatio="none"></svg>
-      <div class="legend">
-        <span><i class="legend-dot pv"></i>PV</span>
-        <span><i class="legend-dot load"></i>Load</span>
-        <span><i class="legend-dot grid"></i>Grid</span>
-      </div>
+      <div id="stats-cards" class="stats-grid"></div>
+      <dl id="stats-list" class="details-list"></dl>
     </section>
 
     <section class="panel split">
@@ -55,9 +96,9 @@
       </div>
       <div>
         <div class="panel-header">
-          <h2>Statistics</h2>
+          <h2>System Overview</h2>
         </div>
-        <dl id="stats-list" class="details-list"></dl>
+        <dl id="system-list" class="details-list"></dl>
       </div>
     </section>
 
@@ -67,12 +108,34 @@
           <h2>Users</h2>
           <p>Admin only</p>
         </div>
+        <form id="create-user-form" class="stacked">
+          <label><span>Username</span><input name="username" required></label>
+          <label><span>Password</span><input type="password" name="password" required></label>
+          <label><span>Role</span>
+            <select name="role">
+              <option value="viewer">Viewer</option>
+              <option value="operator">Operator</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <label><span>Action PIN</span><input name="action_pin" placeholder="optional for viewer"></label>
+          <button type="submit">Create User</button>
+        </form>
         <ul id="user-list" class="plain-list"></ul>
       </div>
       <div>
         <div class="panel-header">
-          <h2>TLS</h2>
-          <p>Generate or import HTTPS certificates</p>
+          <h2>System Settings</h2>
+          <p>Admin only</p>
+        </div>
+        <form id="settings-form" class="stacked">
+          <label><span>Polling interval (seconds)</span><input type="number" min="1" max="60" name="scan_interval" required></label>
+          <button type="submit">Save Interval</button>
+        </form>
+        <pre id="settings-status" class="code-block"></pre>
+        <div class="panel-header compact">
+          <h2>TLS / HTTPS</h2>
+          <p>HTTPS becomes active after restart on port 8443</p>
         </div>
         <div class="action-group">
           <button id="generate-cert">Generate Self-Signed</button>

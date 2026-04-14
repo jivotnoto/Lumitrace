@@ -1,6 +1,7 @@
 const state = {
   history: [],
   session: { username: "guest", role: "guest", authenticated: false },
+  config: { scan_interval: 2, https_enabled: false, https_port: 8443 },
 };
 
 const summaryKeys = [
@@ -10,6 +11,13 @@ const summaryKeys = [
   ["battery_voltage", "Battery", "V"],
   ["battery_capacity", "Capacity", "%"],
   ["heat_sink_temperature", "Temp", "C"],
+];
+
+const statHighlights = [
+  ["pv_power", "PV Power"],
+  ["ac_output_active_power", "Load Power"],
+  ["battery_voltage", "Battery V"],
+  ["battery_capacity", "Battery %"],
 ];
 
 async function api(path, options = {}) {
@@ -34,9 +42,39 @@ function renderSummary(snapshot) {
     <article class="metric-card">
       <span>${label}</span>
       <strong>${formatMetric(metrics[key], unit)}</strong>
+      <small>${key.replaceAll("_", " ")}</small>
     </article>
   `).join("");
   document.getElementById("sample-time").textContent = snapshot?.collected_at || "Waiting for data…";
+  updateBatteryPanel(snapshot);
+  renderSystemOverview(snapshot);
+}
+
+function updateBatteryPanel(snapshot) {
+  const metrics = snapshot?.metrics || {};
+  const alerts = snapshot?.alerts || {};
+  const soc = Number(metrics.battery_capacity || 0);
+  const circumference = 301.44;
+  const offset = circumference - ((Math.max(0, Math.min(100, soc)) / 100) * circumference);
+  document.getElementById("battery-ring").style.strokeDashoffset = String(offset);
+  document.getElementById("battery-percent").textContent = Number.isFinite(soc) && soc > 0 ? `${soc}%` : "n/a";
+  document.getElementById("battery-voltage").textContent = formatMetric(metrics.battery_voltage, "V");
+  document.getElementById("battery-charge-current").textContent = formatMetric(metrics.battery_charging_current, "A");
+  document.getElementById("battery-discharge-current").textContent = formatMetric(metrics.battery_discharge_current, "A");
+  document.getElementById("battery-targets").textContent = `${formatMetric(metrics.battery_cutoff_voltage, "V")} / ${formatMetric(metrics.battery_bulk_voltage, "V")} / ${formatMetric(metrics.battery_float_voltage, "V")}`;
+  document.getElementById("battery-mode").textContent = alerts.mode ? `Mode ${alerts.mode}` : "Mode unknown";
+}
+
+function renderSystemOverview(snapshot) {
+  const metrics = snapshot?.metrics || {};
+  document.getElementById("system-list").innerHTML = `
+    <dt>Inverter Model</dt><dd>${snapshot?.static_info?.model_name || snapshot?.static_info?.model_id || "n/a"}</dd>
+    <dt>Firmware</dt><dd>${snapshot?.static_info?.firmware_version || "n/a"}</dd>
+    <dt>Machine Type</dt><dd>${metrics.machine_type || "n/a"}</dd>
+    <dt>Output Source Priority</dt><dd>${metrics.output_source_priority || "n/a"}</dd>
+    <dt>Charger Source Priority</dt><dd>${metrics.charger_source_priority || "n/a"}</dd>
+    <dt>AC Input Range</dt><dd>${metrics.ac_input_range || "n/a"}</dd>
+  `;
 }
 
 function renderAlerts(snapshot) {
@@ -44,18 +82,37 @@ function renderAlerts(snapshot) {
   document.getElementById("alert-list").innerHTML = Object.entries(alerts)
     .map(([key, value]) => `<dt>${key}</dt><dd>${value || "none"}</dd>`)
     .join("") || "<dt>status</dt><dd>no alerts</dd>";
+  const staleChip = document.getElementById("stale-chip");
+  if (snapshot?.stale) {
+    staleChip.textContent = "Stale data";
+    staleChip.className = "chip chip-danger";
+  } else {
+    staleChip.textContent = "Live";
+    staleChip.className = "chip chip-ok";
+  }
 }
 
 function renderStats(data) {
-  const entries = Object.entries(data.metrics || {}).slice(0, 10);
-  document.getElementById("stats-list").innerHTML = entries
-    .map(([key, value]) => `<dt>${key}</dt><dd>avg ${value.avg} / max ${value.max}</dd>`)
+  const entries = Object.entries(data.metrics || {});
+  document.getElementById("stats-list").innerHTML = entries.slice(0, 12)
+    .map(([key, value]) => `<dt>${key}</dt><dd>min ${value.min} / avg ${value.avg} / max ${value.max}</dd>`)
     .join("") || "<dt>history</dt><dd>No data yet</dd>";
+
+  document.getElementById("stats-cards").innerHTML = statHighlights.map(([key, label]) => {
+    const value = data.metrics?.[key];
+    return `
+      <article class="stat-card">
+        <span>${label}</span>
+        <strong>${value ? `${value.avg} avg` : "n/a"}</strong>
+        <small>${value ? `min ${value.min} / max ${value.max}` : "Waiting for history"}</small>
+      </article>
+    `;
+  }).join("");
 }
 
 function renderUsers(users) {
   document.getElementById("user-list").innerHTML = users.map((user) =>
-    `<li><strong>${user.username}</strong><br>${user.role}</li>`
+    `<li><strong>${user.username}</strong><br>${user.role}<br><small>${user.created_at}</small></li>`
   ).join("") || "<li>Sign in as admin to load users.</li>";
 }
 
@@ -67,6 +124,15 @@ function renderAudit(events) {
 
 function renderTlsStatus(status) {
   document.getElementById("tls-status").textContent = JSON.stringify(status, null, 2);
+  document.getElementById("https-chip").textContent = state.config.https_enabled ? `HTTPS :${state.config.https_port}` : "HTTP";
+}
+
+function renderConfig(config) {
+  state.config = { ...state.config, ...config };
+  document.getElementById("refresh-chip").textContent = `${state.config.scan_interval}s polling`;
+  const input = document.querySelector("#settings-form input[name='scan_interval']");
+  if (input) input.value = state.config.scan_interval;
+  document.getElementById("https-chip").textContent = state.config.https_enabled ? `HTTPS :${state.config.https_port}` : "HTTP";
 }
 
 function updateSessionState(session) {
@@ -80,7 +146,7 @@ function drawTrendChart() {
   const chart = document.getElementById("trend-chart");
   const width = 800;
   const height = 240;
-  const history = state.history.slice(-40);
+  const history = state.history.slice(-50);
   if (!history.length) {
     chart.innerHTML = "";
     return;
@@ -89,6 +155,7 @@ function drawTrendChart() {
     { key: "pv_power", color: "var(--pv)" },
     { key: "ac_output_active_power", color: "var(--load)" },
     { key: "grid_power", color: "var(--grid)" },
+    { key: "battery_charge_power", color: "var(--batt)" },
   ];
   const maxValue = Math.max(1, ...history.flatMap((sample) => series.map((item) => Number(sample.metrics?.[item.key] || 0))));
   chart.innerHTML = series.map((seriesItem) => {
@@ -115,16 +182,23 @@ async function refreshStatistics() {
   renderStats(stats);
 }
 
+async function refreshConfig() {
+  const status = await api("/api/v1/system/status");
+  renderConfig(status);
+}
+
 async function refreshAdmin() {
   try {
-    const [users, audit, tlsStatus] = await Promise.all([
+    const [users, audit, tlsStatus, config] = await Promise.all([
       api("/api/v1/admin/users"),
       api("/api/v1/admin/audit"),
       api("/api/v1/security/tls"),
+      api("/api/v1/config"),
     ]);
     renderUsers(users);
     renderAudit(audit);
     renderTlsStatus(tlsStatus);
+    renderConfig(config);
   } catch {
     renderUsers([]);
     renderAudit([]);
@@ -190,6 +264,34 @@ document.getElementById("tls-form").addEventListener("submit", async (event) => 
   }
 });
 
+document.getElementById("settings-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const scanInterval = Number(new FormData(event.target).get("scan_interval"));
+  try {
+    const result = await api("/api/v1/config/scan-interval", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scan_interval: scanInterval }),
+    });
+    renderConfig(result);
+    document.getElementById("settings-status").textContent = JSON.stringify(result, null, 2);
+  } catch (error) {
+    document.getElementById("settings-status").textContent = error.message;
+  }
+});
+
+document.getElementById("create-user-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  try {
+    await api("/api/v1/admin/users", { method: "POST", body: formData });
+    event.target.reset();
+    await refreshAdmin();
+  } catch (error) {
+    alert(`Create user failed: ${error.message}`);
+  }
+});
+
 document.getElementById("control-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = new FormData(event.target);
@@ -206,7 +308,7 @@ document.getElementById("control-form").addEventListener("submit", async (event)
 });
 
 async function boot() {
-  await Promise.allSettled([refreshSession(), refreshCurrent(), refreshStatistics(), refreshAdmin()]);
+  await Promise.allSettled([refreshSession(), refreshConfig(), refreshCurrent(), refreshStatistics(), refreshAdmin()]);
   setupWebsocket();
 }
 

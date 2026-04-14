@@ -56,7 +56,9 @@ database.ensure_default_admin(
     hash_secret(settings.bootstrap_admin_pin),
 )
 mqtt = MqttPublisher(settings)
-poller = PollingService(AxpertClient(), database, mqtt, settings.scan_interval)
+saved_scan_interval = database.get_setting("scan_interval")
+initial_scan_interval = int(saved_scan_interval) if saved_scan_interval and saved_scan_interval.isdigit() else settings.scan_interval
+poller = PollingService(AxpertClient(), database, mqtt, initial_scan_interval)
 tls = TlsManager(settings.tls_dir, settings.tls_common_name)
 
 app = FastAPI(title=settings.app_name)
@@ -111,6 +113,9 @@ async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
         "service": settings.app_name,
         "mqtt_enabled": state.mqtt.enabled,
         "guest_read_enabled": settings.allow_guest_read,
+        "scan_interval": state.poller.scan_interval,
+        "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
+        "https_port": settings.https_port,
         "latest_sample": latest,
         "last_error": state.poller.last_error,
     }
@@ -142,6 +147,12 @@ async def inverter_history(hours: int = 24, principal: Principal = Depends(princ
 async def inverter_statistics(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
     _enforce_guest_read(principal)
     return state.poller.get_statistics()
+
+
+@app.get("/api/v1/dashboard/summary")
+async def dashboard_summary(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return state.poller.get_dashboard_summary()
 
 
 @app.websocket("/ws/live")
@@ -212,6 +223,34 @@ async def admin_create_user(
     return {"status": "created"}
 
 
+@app.get("/api/v1/config")
+async def get_config(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    return {
+        "scan_interval": state.poller.scan_interval,
+        "guest_read_enabled": settings.allow_guest_read,
+        "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
+        "https_port": settings.https_port,
+    }
+
+
+@app.put("/api/v1/config/scan-interval")
+async def set_scan_interval(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    scan_interval = int(payload.get("scan_interval", state.poller.scan_interval))
+    if scan_interval < 1 or scan_interval > 60:
+        raise HTTPException(status_code=400, detail="scan_interval must be between 1 and 60 seconds")
+    state.poller.set_scan_interval(scan_interval)
+    state.db.set_setting("scan_interval", str(scan_interval))
+    state.db.record_audit_event(principal.username, "set_scan_interval", "success", {"scan_interval": scan_interval})
+    return {"status": "ok", "scan_interval": scan_interval}
+
+
 @app.get("/api/v1/admin/audit")
 async def admin_audit(
     principal: Principal = Depends(require_role("admin")),
@@ -239,7 +278,7 @@ async def tls_generate(
 ) -> dict[str, str]:
     cert_path, key_path = state.tls.ensure_self_signed()
     state.db.record_audit_event(principal.username, "tls_generate", "success", {"cert_path": str(cert_path)})
-    return {"cert_path": str(cert_path), "key_path": str(key_path)}
+    return {"cert_path": str(cert_path), "key_path": str(key_path), "restart_required": True, "https_port": settings.https_port}
 
 
 @app.post("/api/v1/security/tls/import")
@@ -251,7 +290,7 @@ async def tls_import(
 ) -> dict[str, str]:
     cert_path, key_path = state.tls.import_material(await cert.read(), await key.read())
     state.db.record_audit_event(principal.username, "tls_import", "success", {"cert_path": str(cert_path)})
-    return {"cert_path": str(cert_path), "key_path": str(key_path)}
+    return {"cert_path": str(cert_path), "key_path": str(key_path), "restart_required": True, "https_port": settings.https_port}
 
 
 @app.post("/api/v1/inverter/commands/{command_name}")

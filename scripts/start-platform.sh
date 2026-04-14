@@ -134,8 +134,13 @@ start_stack() {
   )
 
   log "Stack started"
-  log "Dashboard URL: http://localhost:8000"
-  log "If you are remote, open: http://<server-ip>:8000"
+  if [[ -f "${TLS_DIR}/server.crt" && -f "${TLS_DIR}/server.key" ]]; then
+    log "Dashboard URL: https://localhost:8443"
+    log "If you are remote, open: https://<server-ip>:8443"
+  else
+    log "Dashboard URL: http://localhost:8000"
+    log "If you are remote, open: http://<server-ip>:8000"
+  fi
   log "To follow logs: cd ${ROOT_DIR} && ${compose_cmd} logs -f"
 }
 

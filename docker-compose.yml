@@ -8,8 +8,9 @@ services:
       - .env
     ports:
       - "8000:8000"
+      - "8443:8443"
     environment:
-      AXPERT_SCAN_INTERVAL: "5"
+      AXPERT_SCAN_INTERVAL: "2"
       AXPERT_MQTT_ENABLED: "false"
       AXPERT_HTTP_REDIRECT_HTTPS: "true"
     volumes:

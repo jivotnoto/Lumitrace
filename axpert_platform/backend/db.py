@@ -201,6 +201,24 @@ class Database:
             for row in rows
         ]
 
+    def set_setting(self, key: str, value: dict[str, Any] | str | int | float | bool) -> None:
+        payload = value if isinstance(value, str) else json.dumps(value)
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO settings(key, value, updated_at)
+                VALUES(?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at
+                """,
+                (key, payload, now),
+            )
+
+    def get_setting(self, key: str) -> str | None:
+        with self.connect() as conn:
+            row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else None
+
     def record_audit_event(self, actor: str | None, action: str, status: str, details: dict[str, Any]) -> None:
         with self.connect() as conn:
             conn.execute(

@@ -35,6 +35,9 @@ class PollingService:
         if self._task is None:
             self._task = asyncio.create_task(self._run(), name="axpert-poller")
 
+    def set_scan_interval(self, seconds: int) -> None:
+        self.scan_interval = max(1, int(seconds))
+
     async def stop(self) -> None:
         if self._task is None:
             return
@@ -118,6 +121,23 @@ class PollingService:
                 "avg": round(statistics.fmean(values), 2),
             }
         return {"window_hours": 24, "metrics": metric_stats, "daily": self.db.get_daily_aggregates()}
+
+    def get_dashboard_summary(self) -> dict[str, Any]:
+        stats = self.get_statistics()
+        latest = self.latest_snapshot or self.db.get_latest_sample() or {}
+        metrics = latest.get("metrics", {})
+        return {
+            "scan_interval": self.scan_interval,
+            "latest": latest,
+            "kpis": {
+                "pv_power": metrics.get("pv_power"),
+                "load_power": metrics.get("ac_output_active_power"),
+                "battery_voltage": metrics.get("battery_voltage"),
+                "battery_capacity": metrics.get("battery_capacity"),
+                "grid_power": metrics.get("grid_power"),
+                "today_samples": stats.get("daily", [{}])[-1].get("stats", {}).get("sample_count", 0) if stats.get("daily") else 0,
+            },
+        }
 
     def _update_daily_aggregate(self) -> None:
         history = self.get_history(hours=24)

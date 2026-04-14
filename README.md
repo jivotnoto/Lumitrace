@@ -8,6 +8,7 @@ It is designed to run on your local Linux machine, talk to the inverter over USB
 - historical data and statistics
 - Home Assistant integration groundwork
 - protected write actions for inverter settings
+- 2-second live updates by default
 
 ## What Is Protected Right Now
 
@@ -26,6 +27,7 @@ Current protection model:
   - user management
   - TLS management
   - audit access
+  - polling interval configuration
 
 ## Important Security Notes
 
@@ -83,6 +85,17 @@ The script now:
 - stops the stack with `--stop`
 - shows current container state with `--status`
 
+## Update Interval
+
+The backend now defaults to a `2 second` polling interval.
+
+An admin user can change the polling interval from the web interface.
+
+Supported range:
+
+- minimum: `1` second
+- maximum: `60` seconds
+
 ## First-Run Credentials
 
 On the first run, the script creates `.env` automatically and prints:
@@ -111,6 +124,12 @@ From the local machine:
 
 ```text
 http://localhost:8000
+```
+
+If TLS certificates have been generated or imported and the stack has been restarted, HTTPS is served on:
+
+```text
+https://<server-ip>:8443
 ```
 
 ## Stop The Stack
@@ -160,6 +179,7 @@ Verified:
 - parser tests pass
 - backend smoke test passes in a Python virtual environment
 - live snapshot read works against the actual inverter
+- Dockerized live polling works from inside the container
 
 ## Useful Commands
 

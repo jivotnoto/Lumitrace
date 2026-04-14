@@ -10,7 +10,8 @@ class Settings:
     app_name: str = "Axpert Platform"
     host: str = os.getenv("AXPERT_HOST", "0.0.0.0")
     port: int = int(os.getenv("AXPERT_PORT", "8000"))
-    scan_interval: int = int(os.getenv("AXPERT_SCAN_INTERVAL", "5"))
+    https_port: int = int(os.getenv("AXPERT_HTTPS_PORT", "8443"))
+    scan_interval: int = int(os.getenv("AXPERT_SCAN_INTERVAL", "2"))
     retention_days: int = int(os.getenv("AXPERT_RETENTION_DAYS", "30"))
     data_dir: Path = Path(os.getenv("AXPERT_DATA_DIR", "./data"))
     db_path: Path = Path(os.getenv("AXPERT_DB_PATH", "./data/axpert.db"))
