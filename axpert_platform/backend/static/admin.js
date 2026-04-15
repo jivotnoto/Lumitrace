@@ -3,6 +3,9 @@ const state = {
   config: { scan_interval: 2, https_enabled: false, https_port: 8443 },
   inverterSettingOptions: {},
   currentBatterySettings: { configured: {}, live: {} },
+  batteryProfile: {},
+  bmsConfig: {},
+  tlsStatus: {},
 };
 
 function titleCase(value) {
@@ -29,6 +32,7 @@ function updateSessionState(session) {
     : "Guest";
   document.getElementById("login-form").classList.toggle("hidden", session.authenticated);
   document.getElementById("session-summary").classList.toggle("hidden", !session.authenticated);
+  renderOperationsSummary();
 }
 
 function renderUsers(users) {
@@ -44,13 +48,16 @@ function renderAudit(events) {
 }
 
 function renderTlsStatus(status) {
+  state.tlsStatus = status || {};
   document.getElementById("tls-status").textContent = JSON.stringify(status, null, 2);
+  renderOperationsSummary();
 }
 
 function renderConfig(config) {
   state.config = { ...state.config, ...config };
   const input = document.querySelector("#settings-form input[name='scan_interval']");
   if (input) input.value = state.config.scan_interval;
+  renderOperationsSummary();
 }
 
 function toValue(value) {
@@ -58,6 +65,7 @@ function toValue(value) {
 }
 
 function renderBatteryTemplate(profile) {
+  state.batteryProfile = profile || {};
   const computed = profile?.computed || {};
   document.getElementById("battery-template-cards").innerHTML = [
     ["Battery Model", profile.battery_model || "n/a"],
@@ -82,6 +90,7 @@ function renderBatteryTemplate(profile) {
     const field = form.elements.namedItem(key);
     if (field && key !== "computed") field.value = toValue(value);
   });
+  renderOperationsSummary();
 }
 
 function renderBatteryPresets(presets) {
@@ -116,19 +125,20 @@ function renderCurrentBatterySettings(payload) {
   state.currentBatterySettings = payload || { configured: {}, live: {} };
   const configured = payload?.configured || {};
   const live = payload?.live || {};
-  document.getElementById("battery-current-cards").innerHTML = Object.entries(configured).map(([key, value]) => `
+  document.getElementById("battery-current-cards").innerHTML = (Object.entries(configured).length ? Object.entries(configured) : [["status", "No inverter settings loaded"]]).map(([key, value]) => `
     <article class="stat-card">
       <span>${titleCase(key)}</span>
       <strong>${value ?? "n/a"}</strong>
     </article>
   `).join("");
-  document.getElementById("battery-live-cards").innerHTML = Object.entries(live).map(([key, value]) => `
+  document.getElementById("battery-live-cards").innerHTML = (Object.entries(live).length ? Object.entries(live) : [["status", "No live battery data loaded"]]).map(([key, value]) => `
     <article class="stat-card">
       <span>${titleCase(key)}</span>
       <strong>${value ?? "n/a"}</strong>
     </article>
   `).join("");
   syncInverterSettingsForm();
+  renderOperationsSummary();
 }
 
 function renderInverterSettingOptions(options) {
@@ -161,6 +171,63 @@ function syncInverterSettingsForm() {
       select.value = String(configured[key]);
     }
   });
+}
+
+function renderBmsConfigSummary(config) {
+  state.bmsConfig = config || {};
+  renderOperationsSummary();
+}
+
+function renderOperationsSummary() {
+  const sessionTitle = document.getElementById("ops-session-title");
+  const sessionSummary = document.getElementById("ops-session-summary");
+  const securityTitle = document.getElementById("ops-security-title");
+  const securitySummary = document.getElementById("ops-security-summary");
+  const batteryTitle = document.getElementById("ops-battery-title");
+  const batterySummary = document.getElementById("ops-battery-summary");
+  const bmsTitle = document.getElementById("ops-bms-title");
+  const bmsSummary = document.getElementById("ops-bms-summary");
+  if (!sessionTitle || !sessionSummary || !securityTitle || !securitySummary || !batteryTitle || !batterySummary || !bmsTitle || !bmsSummary) {
+    return;
+  }
+
+  if (state.session.authenticated) {
+    sessionTitle.textContent = `${state.session.username} · ${state.session.role}`;
+    sessionSummary.textContent = "Protected forms are unlocked for your role. Admin-only sections still require endpoint permission checks.";
+  } else {
+    sessionTitle.textContent = "Guest";
+    sessionSummary.textContent = "Read-only session. Sign in as admin to manage users, battery templates, TLS, and protected settings.";
+  }
+
+  const httpsEnabled = Boolean(state.config?.https_enabled);
+  securityTitle.textContent = httpsEnabled ? `HTTPS Live :${state.config?.https_port || 8443}` : "HTTP Only";
+  securitySummary.textContent = httpsEnabled
+    ? "TLS is enabled. Verify the imported or generated certificate is trusted on your LAN clients."
+    : "HTTPS is not active right now. Generate or import a certificate to expose the secure admin endpoint.";
+
+  const profile = state.batteryProfile || {};
+  const computed = profile.computed || {};
+  if (profile.profile_name) {
+    batteryTitle.textContent = profile.profile_name;
+    const profileModes = [
+      profile.top_balance_enabled ? "Top balance on" : null,
+      profile.bottom_balance_enabled ? "Bottom balance on" : null,
+      profile.daily_profile_enabled ? `${profile.daily_max_dod_percent || 0}% DoD daily` : null,
+    ].filter(Boolean).join(" · ");
+    batterySummary.textContent = `${profile.battery_model || "Battery model not set"}${profileModes ? ` · ${profileModes}` : ""}${computed.estimated_pack_energy_kwh ? ` · ${computed.estimated_pack_energy_kwh} kWh` : ""}`;
+  } else {
+    batteryTitle.textContent = "No battery profile";
+    batterySummary.textContent = "Save a battery profile to keep commissioning, balancing, and normal daily limits in one place.";
+  }
+
+  const bms = state.bmsConfig || {};
+  if (bms.protocol || bms.transport) {
+    bmsTitle.textContent = bms.protocol || "Configured";
+    bmsSummary.textContent = `${bms.transport || "transport unknown"}${bms.baud_rate ? ` · ${bms.baud_rate} baud` : ""}${bms.interface_name ? ` · ${bms.interface_name}` : ""}`;
+  } else {
+    bmsTitle.textContent = "No BMS config";
+    bmsSummary.textContent = "BMS communication parameters are not loaded yet. Configure protocol, transport, and interface on the BMS page.";
+  }
 }
 
 function groupPresets(presets) {
@@ -198,7 +265,7 @@ function renderPresets(presets) {
 
 async function refreshAdmin() {
   try {
-    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets, currentBattery, inverterSettingOptions] = await Promise.all([
+    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets, currentBattery, inverterSettingOptions, bmsConfig] = await Promise.all([
       api("/api/v1/admin/users"),
       api("/api/v1/admin/audit"),
       api("/api/v1/security/tls"),
@@ -208,6 +275,7 @@ async function refreshAdmin() {
       api("/api/v1/battery/presets"),
       api("/api/v1/battery/settings/current"),
       api("/api/v1/inverter/settings/options"),
+      api("/api/v1/bms/config"),
     ]);
     renderUsers(users);
     renderAudit(audit);
@@ -218,6 +286,7 @@ async function refreshAdmin() {
     renderBatteryPresets(batteryPresets);
     renderCurrentBatterySettings(currentBattery);
     renderInverterSettingOptions(inverterSettingOptions);
+    renderBmsConfigSummary(bmsConfig);
   } catch (error) {
     renderUsers([]);
     renderAudit([]);
@@ -226,6 +295,7 @@ async function refreshAdmin() {
     renderBatteryPresets([]);
     renderCurrentBatterySettings({ configured: {}, live: {} });
     renderInverterSettingOptions({});
+    renderBmsConfigSummary({});
     const batteryStatus = document.getElementById("battery-profile-status");
     if (batteryStatus) batteryStatus.textContent = error.message || "Admin access required";
   }

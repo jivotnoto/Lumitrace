@@ -290,6 +290,12 @@ Current field mapping notes:
 
 [`docs/entity_mapping.md`](docs/entity_mapping.md)
 
+## Solar Assistant Reference
+
+I also added a migration and parity note based on the extracted Solar Assistant image:
+
+[`docs/solar_assistant_migration.md`](docs/solar_assistant_migration.md)
+
 ## Android App
 
 The Android shell app lives in:

@@ -6,13 +6,13 @@
   <title>Axpert Platform Admin</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body class="admin-page">
   <div class="page-shell">
     <header class="hero hero-admin">
       <div class="hero-copy">
         <p class="eyebrow">Protected Operations</p>
         <h1>Admin & User Management</h1>
-        <p class="subcopy">Manage local users, set polling speed, configure HTTPS, review audit history, and send protected inverter commands from one operator console.</p>
+        <p class="subcopy">Run the inverter site like an operator console: manage local users, review battery and inverter configuration, protect control flows, and secure the local HTTPS endpoint from one place.</p>
       </div>
       <aside class="auth-panel glass-card">
         <nav class="top-nav">
@@ -49,17 +49,51 @@
     <main class="layout">
       <section class="panel">
         <nav class="sub-nav">
-          <a href="#users-section" class="sub-nav-link">Users</a>
-          <a href="#battery-section" class="sub-nav-link">Battery</a>
-          <a href="#battery-live-section" class="sub-nav-link">Current Battery Settings</a>
+          <a href="#overview-section" class="sub-nav-link">Overview</a>
+          <a href="#users-section" class="sub-nav-link">Users & Platform</a>
+          <a href="#battery-section" class="sub-nav-link">Battery Profiles</a>
+          <a href="#battery-live-section" class="sub-nav-link">Live Battery</a>
+          <a href="#inverter-battery-settings-section" class="sub-nav-link">Inverter Settings</a>
           <a href="#security-section" class="sub-nav-link">Security</a>
           <a href="#controls-section" class="sub-nav-link">Controls</a>
           <a href="#audit-section" class="sub-nav-link">Audit</a>
         </nav>
       </section>
 
+      <section class="panel" id="overview-section">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Operations Snapshot</p>
+            <h2>Admin Overview</h2>
+          </div>
+          <p>At-a-glance system posture</p>
+        </div>
+        <div class="admin-overview-grid">
+          <article class="admin-summary-card">
+            <span>Session</span>
+            <strong id="ops-session-title">Guest</strong>
+            <small id="ops-session-summary">Sign in as admin to unlock protected sections.</small>
+          </article>
+          <article class="admin-summary-card">
+            <span>Security</span>
+            <strong id="ops-security-title">HTTP Only</strong>
+            <small id="ops-security-summary">HTTPS status and local TLS posture.</small>
+          </article>
+          <article class="admin-summary-card">
+            <span>Battery Profile</span>
+            <strong id="ops-battery-title">No profile loaded</strong>
+            <small id="ops-battery-summary">Saved site battery template and balance mode.</small>
+          </article>
+          <article class="admin-summary-card">
+            <span>BMS Link</span>
+            <strong id="ops-bms-title">Not loaded</strong>
+            <small id="ops-bms-summary">Configured protocol and transport.</small>
+          </article>
+        </div>
+      </section>
+
       <section class="panel split" id="users-section">
-        <div>
+        <div class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Users</p>
@@ -68,21 +102,24 @@
             <p>Admin only</p>
           </div>
           <form id="create-user-form" class="stacked">
-            <label><span>Username</span><input name="username" required></label>
-            <label><span>Password</span><input type="password" name="password" required></label>
-            <label><span>Role</span>
-              <select name="role">
-                <option value="viewer">Viewer</option>
-                <option value="operator">Operator</option>
-                <option value="admin">Admin</option>
-              </select>
-            </label>
-            <label><span>Action PIN</span><input name="action_pin" placeholder="optional for viewer"></label>
+            <div class="form-grid two-col">
+              <label><span>Username</span><input name="username" required></label>
+              <label><span>Password</span><input type="password" name="password" required></label>
+              <label><span>Role</span>
+                <select name="role">
+                  <option value="viewer">Viewer</option>
+                  <option value="operator">Operator</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </label>
+              <label><span>Action PIN</span><input name="action_pin" placeholder="optional for viewer"></label>
+            </div>
             <button type="submit">Create User</button>
           </form>
           <ul id="user-list" class="plain-list"></ul>
         </div>
-        <div>
+
+        <div class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Platform</p>
@@ -90,106 +127,131 @@
             </div>
             <p>Admin only</p>
           </div>
+          <div class="info-banner">
+            <strong>Polling policy</strong>
+            <span>Solar Assistant-style responsiveness works best around 2 seconds. Raise the interval if your USB link or host is busy.</span>
+          </div>
           <form id="settings-form" class="stacked">
-            <label><span>Polling interval (seconds)</span><input type="number" min="1" max="60" name="scan_interval" required></label>
+            <div class="form-grid two-col">
+              <label><span>Polling interval (seconds)</span><input type="number" min="1" max="60" name="scan_interval" required></label>
+              <div class="admin-readout">
+                <span>Recommended range</span>
+                <strong>2s to 5s</strong>
+                <small>Fast enough for live power flow without hammering USB.</small>
+              </div>
+            </div>
             <button type="submit">Save Interval</button>
           </form>
           <pre id="settings-status" class="code-block"></pre>
         </div>
       </section>
 
-      <section class="panel split" id="battery-section">
-        <div>
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Profiles</p>
-              <h2>Battery Presets</h2>
-            </div>
-            <p>Quick switching</p>
+      <section class="panel" id="battery-section">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Battery Planning</p>
+            <h2>Battery Profiles & Commissioning Templates</h2>
           </div>
-          <label>
-            <span>Admin PIN / Password for profile actions</span>
-            <input type="password" id="battery-preset-secret" placeholder="required to apply presets">
-          </label>
-          <div id="battery-preset-cards" class="stats-grid"></div>
+          <p>Admin + PIN protected</p>
         </div>
-        <div>
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Battery</p>
-              <h2>Battery Profile</h2>
-            </div>
-            <p>Admin only</p>
-          </div>
-          <form id="battery-profile-form" class="stacked">
-            <div class="filters-grid two-col">
-              <label><span>Profile name</span><input name="profile_name" required></label>
-              <label><span>Chemistry</span><input name="chemistry" placeholder="LiFePO4"></label>
-              <label><span>Battery model</span><input name="battery_model" placeholder="51.2V 300Ah 15.36kWh"></label>
-              <label><span>Total battery Ah</span><input type="number" step="0.1" name="total_ah"></label>
-              <label><span>Number of cells</span><input type="number" step="1" name="cell_count"></label>
-              <label><span>Nominal cell voltage</span><input type="number" step="0.01" name="nominal_cell_voltage"></label>
-              <label><span>Working voltage min pack</span><input type="number" step="0.1" name="working_voltage_min_pack"></label>
-              <label><span>Working voltage max pack</span><input type="number" step="0.1" name="working_voltage_max_pack"></label>
+        <div class="admin-battery-grid">
+          <div class="admin-sidebar">
+            <article class="admin-section-card">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-kicker">Profiles</p>
+                  <h2>Battery Presets</h2>
+                </div>
+                <p>Quick switching</p>
+              </div>
               <label>
-                <span>Enable top balance template</span>
-                <select name="top_balance_enabled">
-                  <option value="false">Disabled</option>
-                  <option value="true">Enabled</option>
-                </select>
+                <span>Admin PIN / Password for preset actions</span>
+                <input type="password" id="battery-preset-secret" placeholder="required to apply presets">
               </label>
-              <label><span>Top balance cell voltage</span><input type="number" step="0.01" name="top_balance_cell_voltage"></label>
-              <label>
-                <span>Enable bottom balance template</span>
-                <select name="bottom_balance_enabled">
-                  <option value="false">Disabled</option>
-                  <option value="true">Enabled</option>
-                </select>
-              </label>
-              <label><span>Bottom balance cell voltage</span><input type="number" step="0.01" name="bottom_balance_cell_voltage"></label>
-              <label><span>Float pack voltage</span><input type="number" step="0.1" name="float_voltage_pack"></label>
-              <label><span>Absorb pack voltage</span><input type="number" step="0.1" name="absorb_voltage_pack"></label>
-              <label><span>Low cutoff pack voltage</span><input type="number" step="0.1" name="low_cutoff_pack"></label>
-              <label><span>Rated charge/discharge current</span><input type="number" step="1" name="rated_charge_discharge_current"></label>
-              <label><span>Max charge current</span><input type="number" step="1" name="max_charge_current"></label>
-              <label><span>Max discharge current</span><input type="number" step="1" name="max_discharge_current"></label>
-              <label>
-                <span>Enable daily life-preserving profile</span>
-                <select name="daily_profile_enabled">
-                  <option value="true">Enabled</option>
-                  <option value="false">Disabled</option>
-                </select>
-              </label>
-              <label><span>Daily max DoD percent</span><input type="number" step="1" name="daily_max_dod_percent"></label>
-              <label><span>Daily reserve SOC percent</span><input type="number" step="1" name="daily_reserve_soc_percent"></label>
-              <label><span>Daily target max SOC percent</span><input type="number" step="1" name="daily_target_max_soc_percent"></label>
-            </div>
-            <label><span>Notes</span><textarea name="notes" rows="4" placeholder="Installer notes, balancing notes, serial numbers..."></textarea></label>
-            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
-            <button type="submit">Save Battery Profile</button>
-          </form>
-          <pre id="battery-profile-status" class="code-block"></pre>
-        </div>
-        <div>
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Top Balance</p>
-              <h2>Initial Pack Template</h2>
-            </div>
-            <p>User supplied</p>
+              <div id="battery-preset-cards" class="stats-grid"></div>
+            </article>
+
+            <article class="admin-section-card">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-kicker">Commissioning</p>
+                  <h2>Initial Pack Template</h2>
+                </div>
+                <p>User supplied</p>
+              </div>
+              <div id="battery-template-cards" class="stats-grid"></div>
+              <div class="feature-callout">
+                <p class="panel-kicker">Source Of Truth</p>
+                <h2>What is local vs live?</h2>
+                <p>The battery profile here is a saved local site template. Current battery voltage, current, and inverter-reported capacity still come from live polling, while future direct CAN BMS support will supply better SOC and SOH values.</p>
+              </div>
+            </article>
           </div>
-          <div id="battery-template-cards" class="stats-grid"></div>
-          <div class="feature-callout">
-            <p class="panel-kicker">Source Of Truth</p>
-            <h2>What is local vs live?</h2>
-            <p>The battery profile here is a saved local template for your site. It is not auto-read from the inverter. Live voltage, current, and SOC still come from the inverter polling layer and from future direct BMS support.</p>
+
+          <div class="admin-main">
+            <article class="admin-section-card">
+              <div class="panel-header">
+                <div>
+                  <p class="panel-kicker">Battery</p>
+                  <h2>Battery Profile</h2>
+                </div>
+                <p>Admin only</p>
+              </div>
+              <form id="battery-profile-form" class="stacked">
+                <div class="form-grid three-col">
+                  <label><span>Profile name</span><input name="profile_name" required></label>
+                  <label><span>Chemistry</span><input name="chemistry" placeholder="LiFePO4"></label>
+                  <label><span>Battery model</span><input name="battery_model" placeholder="51.2V 300Ah 15.36kWh"></label>
+                  <label><span>Total battery Ah</span><input type="number" step="0.1" name="total_ah"></label>
+                  <label><span>Number of cells</span><input type="number" step="1" name="cell_count"></label>
+                  <label><span>Nominal cell voltage</span><input type="number" step="0.01" name="nominal_cell_voltage"></label>
+                  <label><span>Working voltage min pack</span><input type="number" step="0.1" name="working_voltage_min_pack"></label>
+                  <label><span>Working voltage max pack</span><input type="number" step="0.1" name="working_voltage_max_pack"></label>
+                  <label>
+                    <span>Enable top balance template</span>
+                    <select name="top_balance_enabled">
+                      <option value="false">Disabled</option>
+                      <option value="true">Enabled</option>
+                    </select>
+                  </label>
+                  <label><span>Top balance cell voltage</span><input type="number" step="0.01" name="top_balance_cell_voltage"></label>
+                  <label>
+                    <span>Enable bottom balance template</span>
+                    <select name="bottom_balance_enabled">
+                      <option value="false">Disabled</option>
+                      <option value="true">Enabled</option>
+                    </select>
+                  </label>
+                  <label><span>Bottom balance cell voltage</span><input type="number" step="0.01" name="bottom_balance_cell_voltage"></label>
+                  <label><span>Float pack voltage</span><input type="number" step="0.1" name="float_voltage_pack"></label>
+                  <label><span>Absorb pack voltage</span><input type="number" step="0.1" name="absorb_voltage_pack"></label>
+                  <label><span>Low cutoff pack voltage</span><input type="number" step="0.1" name="low_cutoff_pack"></label>
+                  <label><span>Rated charge/discharge current</span><input type="number" step="1" name="rated_charge_discharge_current"></label>
+                  <label><span>Max charge current</span><input type="number" step="1" name="max_charge_current"></label>
+                  <label><span>Max discharge current</span><input type="number" step="1" name="max_discharge_current"></label>
+                  <label>
+                    <span>Enable daily life-preserving profile</span>
+                    <select name="daily_profile_enabled">
+                      <option value="true">Enabled</option>
+                      <option value="false">Disabled</option>
+                    </select>
+                  </label>
+                  <label><span>Daily max DoD percent</span><input type="number" step="1" name="daily_max_dod_percent"></label>
+                  <label><span>Daily reserve SOC percent</span><input type="number" step="1" name="daily_reserve_soc_percent"></label>
+                  <label><span>Daily target max SOC percent</span><input type="number" step="1" name="daily_target_max_soc_percent"></label>
+                </div>
+                <label><span>Notes</span><textarea name="notes" rows="4" placeholder="Installer notes, balancing notes, serial numbers..."></textarea></label>
+                <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+                <button type="submit">Save Battery Profile</button>
+              </form>
+              <pre id="battery-profile-status" class="code-block"></pre>
+            </article>
           </div>
-          <p class="session-state">Fill in total Ah, cell count, and target cell voltages to keep a reusable battery commissioning template for this site.</p>
         </div>
       </section>
 
       <section class="panel split" id="battery-live-section">
-        <div>
+        <div class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Battery</p>
@@ -199,7 +261,7 @@
           </div>
           <div id="battery-current-cards" class="stats-grid"></div>
         </div>
-        <div>
+        <div class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Live Battery</p>
@@ -211,16 +273,20 @@
         </div>
       </section>
 
-      <section class="panel" id="inverter-battery-settings-section">
+      <section class="panel admin-section-card" id="inverter-battery-settings-section">
         <div class="panel-header">
           <div>
             <p class="panel-kicker">Inverter Battery Settings</p>
-            <h2>Dropdown-Based Battery Configuration</h2>
+            <h2>Dropdown-Based Inverter Configuration</h2>
           </div>
           <p>Admin + PIN protected</p>
         </div>
+        <div class="info-banner">
+          <strong>Change control</strong>
+          <span>Only modified values are sent. Dropdowns mirror the supported values we already know for your Voltronic-style inverter family.</span>
+        </div>
         <form id="inverter-settings-form" class="stacked">
-          <div class="filters-grid two-col">
+          <div class="form-grid two-col">
             <label>
               <span>Battery type</span>
               <select name="battery_type" id="battery-type-select"></select>
@@ -245,7 +311,7 @@
       </section>
 
       <section class="panel split" id="security-section">
-        <div>
+        <div class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Security</p>
@@ -263,7 +329,8 @@
           </form>
           <pre id="tls-status" class="code-block"></pre>
         </div>
-        <div id="controls-section">
+
+        <div id="controls-section" class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Protected Controls</p>
@@ -296,7 +363,7 @@
         </div>
       </section>
 
-      <section class="panel" id="audit-section">
+      <section class="panel admin-section-card" id="audit-section">
         <div class="panel-header">
           <div>
             <p class="panel-kicker">Audit</p>
