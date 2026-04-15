@@ -29,6 +29,7 @@ class Settings:
     mqtt_enable_commands: bool = os.getenv("AXPERT_MQTT_ENABLE_COMMANDS", "false").lower() == "true"
     allow_guest_read: bool = os.getenv("AXPERT_ALLOW_GUEST_READ", "true").lower() == "true"
     http_redirect_https: bool = os.getenv("AXPERT_HTTP_REDIRECT_HTTPS", "true").lower() == "true"
+    grafana_internal_url: str = os.getenv("AXPERT_GRAFANA_INTERNAL_URL", "http://grafana:3000")
     tls_common_name: str = os.getenv("AXPERT_TLS_COMMON_NAME", "axpert.local")
     bootstrap_admin_username: str = os.getenv("AXPERT_BOOTSTRAP_ADMIN_USERNAME", "admin")
     bootstrap_admin_password: str = os.getenv("AXPERT_BOOTSTRAP_ADMIN_PASSWORD", "admin")

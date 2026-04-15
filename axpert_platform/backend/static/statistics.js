@@ -20,7 +20,7 @@ let activeRequestId = 0;
 
 function configureObservabilityLinks() {
   const host = window.location.hostname || "localhost";
-  document.getElementById("grafana-link").href = `http://${host}:3001/d/volmon-overview`;
+  document.getElementById("grafana-link").href = "/grafana/d/volmon-overview";
   document.getElementById("prometheus-link").href = `http://${host}:9090`;
 }
 

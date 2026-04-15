@@ -136,19 +136,25 @@ The provided Grafana dashboard includes:
 
 The built-in Statistics page now also includes direct links to Grafana and Prometheus.
 
-### Grafana Credentials
+### Grafana Access
 
-The startup script now creates Grafana credentials in `.env` if they are missing:
+Grafana is exposed through the platform backend so it uses the same browser session as the rest of the app. Sign in to the platform first, then open:
+
+```text
+http://<server-ip>:8000/grafana/
+```
+
+If HTTPS is enabled, use:
+
+```text
+https://<server-ip>:8443/grafana/
+```
+
+The startup script still creates Grafana admin credentials in `.env` if they are missing:
 
 ```bash
 GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<generated>
-```
-
-Open Grafana on:
-
-```text
-http://<server-ip>:3001
 ```
 
 The pre-provisioned dashboard is:

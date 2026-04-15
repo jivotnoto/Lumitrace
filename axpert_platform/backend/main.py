@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import (
     Body,
     Cookie,
@@ -15,6 +16,7 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Request,
     Response,
     UploadFile,
     WebSocket,
@@ -121,6 +123,19 @@ DEFAULT_BMS_CONFIG = {
     "status": "not_configured",
     "notes": "",
 }
+HOP_BY_HOP_HEADERS = {
+    "connection",
+    "content-length",
+    "host",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+}
+
 BMS_PROTOCOL_OPTIONS = [
     {
         "id": "easun_external_can_500k",
@@ -463,7 +478,7 @@ async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
         "scan_interval": state.poller.scan_interval,
         "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
         "https_port": settings.https_port,
-        "grafana_url": "http://localhost:3001",
+        "grafana_url": "/grafana/d/volmon-overview",
         "prometheus_url": "http://localhost:9090",
         "latest_sample": latest,
         "last_error": state.poller.last_error,
@@ -478,6 +493,78 @@ async def prometheus_metrics(state: AppState = Depends(get_state)) -> Response:
 def _enforce_guest_read(principal: Principal) -> None:
     if principal.role == "guest" and not settings.allow_guest_read:
         raise HTTPException(status_code=401, detail="Authentication required")
+
+
+def _enforce_authenticated(principal: Principal) -> None:
+    if not principal.authenticated:
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+
+def _grafana_upstream_url(request: Request, path: str = "") -> str:
+    upstream_url = settings.grafana_internal_url.rstrip("/")
+    if path:
+        upstream_url = f"{upstream_url}/{path.lstrip('/')}"
+    else:
+        upstream_url = f"{upstream_url}/"
+    if request.url.query:
+        upstream_url = f"{upstream_url}?{request.url.query}"
+    return upstream_url
+
+
+def _grafana_proxy_request_headers(request: Request) -> dict[str, str]:
+    headers = {
+        key: value
+        for key, value in request.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS and key.lower() != "cookie"
+    }
+    headers["x-forwarded-host"] = request.headers.get("host", "")
+    headers["x-forwarded-proto"] = request.url.scheme
+    headers["x-forwarded-prefix"] = "/grafana"
+    if request.client:
+        headers["x-real-ip"] = request.client.host
+    return headers
+
+
+def _grafana_proxy_response_headers(upstream_response: httpx.Response) -> dict[str, str]:
+    headers = {
+        key: value
+        for key, value in upstream_response.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS
+    }
+    location = headers.get("location")
+    upstream_base = settings.grafana_internal_url.rstrip("/")
+    if location and location.startswith(upstream_base):
+        headers["location"] = location.replace(upstream_base, "/grafana", 1)
+    elif location and location.startswith("/") and not location.startswith("/grafana"):
+        headers["location"] = f"/grafana{location}"
+    return headers
+
+
+async def _proxy_grafana_request(request: Request, path: str, principal: Principal) -> Response:
+    _enforce_authenticated(principal)
+    async with httpx.AsyncClient(follow_redirects=False, timeout=60.0) as client:
+        upstream_response = await client.request(
+            request.method,
+            _grafana_upstream_url(request, path),
+            headers=_grafana_proxy_request_headers(request),
+            content=await request.body(),
+        )
+    return Response(
+        content=upstream_response.content,
+        status_code=upstream_response.status_code,
+        headers=_grafana_proxy_response_headers(upstream_response),
+        media_type=upstream_response.headers.get("content-type"),
+    )
+
+
+@app.api_route("/grafana", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
+async def grafana_proxy_root(request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
+    return await _proxy_grafana_request(request, "", principal)
+
+
+@app.api_route("/grafana/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
+async def grafana_proxy_path(path: str, request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
+    return await _proxy_grafana_request(request, path, principal)
 
 
 @app.get("/api/v1/inverter/current")

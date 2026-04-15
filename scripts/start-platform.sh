@@ -277,9 +277,11 @@ start_stack() {
   log "MQTT username: ${mqtt_user}"
   log "MQTT password: ${mqtt_password}"
   log "Prometheus URL: http://localhost:9090"
-  log "Grafana URL: http://localhost:3001"
-  log "Grafana user: $(env_value GRAFANA_ADMIN_USER)"
-  log "Grafana password: $(env_value GRAFANA_ADMIN_PASSWORD)"
+  if [[ -f "${TLS_DIR}/server.crt" && -f "${TLS_DIR}/server.key" ]]; then
+    log "Grafana URL: https://localhost:8443/grafana/"
+  else
+    log "Grafana URL: http://localhost:8000/grafana/"
+  fi
   log "To follow logs: cd ${ROOT_DIR} && ${compose_cmd} logs -f"
 }
 
