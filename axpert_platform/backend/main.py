@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import os
+import socket
 import sqlite3
 import subprocess
 from dataclasses import asdict, dataclass
@@ -43,6 +46,9 @@ from .poller import PollingService
 from .tls import TlsManager
 
 
+_LOGGER = logging.getLogger(__name__)
+
+
 ROLE_ORDER = {"guest": 0, "viewer": 1, "operator": 2, "admin": 3}
 DEFAULT_BATTERY_PROFILE = {
     "profile_name": "Main battery bank",
@@ -55,11 +61,11 @@ DEFAULT_BATTERY_PROFILE = {
     "working_voltage_max_pack": 57.6,
     "top_balance_cell_voltage": 3.45,
     "top_balance_enabled": False,
-    "bottom_balance_cell_voltage": 2.9,
-    "bottom_balance_enabled": False,
     "float_voltage_pack": 53.4,
-    "absorb_voltage_pack": 55.2,
-    "low_cutoff_pack": 44.8,
+    "absorb_voltage_pack": 53.8,
+    "low_cutoff_pack": 48.0,
+    "back_to_grid_voltage": 50.0,
+    "back_to_discharge_voltage": 53.0,
     "rated_charge_discharge_current": 150,
     "max_charge_current": 150,
     "max_discharge_current": 150,
@@ -75,10 +81,11 @@ BATTTERY_PRESET_DEFINITIONS = {
         "profile_name": "Standard Daily 80% DoD",
         "battery_model": "51.2V 300Ah 15.36kWh",
         "top_balance_enabled": False,
-        "bottom_balance_enabled": False,
         "float_voltage_pack": 53.4,
-        "absorb_voltage_pack": 55.2,
-        "low_cutoff_pack": 44.8,
+        "absorb_voltage_pack": 53.8,
+        "low_cutoff_pack": 48.0,
+        "back_to_grid_voltage": 50.0,
+        "back_to_discharge_voltage": 53.0,
         "daily_profile_enabled": True,
         "daily_max_dod_percent": 80,
         "daily_reserve_soc_percent": 20,
@@ -90,7 +97,6 @@ BATTTERY_PRESET_DEFINITIONS = {
         "profile_name": "Top Balance Profile",
         "battery_model": "51.2V 300Ah 15.36kWh",
         "top_balance_enabled": True,
-        "bottom_balance_enabled": False,
         "top_balance_cell_voltage": 3.45,
         "float_voltage_pack": 55.2,
         "absorb_voltage_pack": 55.2,
@@ -100,22 +106,6 @@ BATTTERY_PRESET_DEFINITIONS = {
         "daily_reserve_soc_percent": 80,
         "daily_target_max_soc_percent": 100,
         "notes": "Commissioning profile for supervised top balancing. Not intended for normal daily cycling.",
-    },
-    "bottom_balance": {
-        "preset_id": "bottom_balance",
-        "profile_name": "Bottom Balance Profile",
-        "battery_model": "51.2V 300Ah 15.36kWh",
-        "top_balance_enabled": False,
-        "bottom_balance_enabled": True,
-        "bottom_balance_cell_voltage": 2.95,
-        "float_voltage_pack": 52.8,
-        "absorb_voltage_pack": 53.4,
-        "low_cutoff_pack": 46.4,
-        "daily_profile_enabled": False,
-        "daily_max_dod_percent": 15,
-        "daily_reserve_soc_percent": 85,
-        "daily_target_max_soc_percent": 95,
-        "notes": "Conservative bottom-balance preparation profile to avoid deep-stressing the pack.",
     },
 }
 DEFAULT_BMS_CONFIG = {
@@ -290,10 +280,21 @@ mqtt.set_command_handler(handle_mqtt_command)
 @app.on_event("startup")
 async def startup() -> None:
     tls.ensure_self_signed()
-    
-    mqtt.reconfigure(load_saved_mqtt_config(database))
-    if mqtt.client is None and mqtt.enabled:
-        mqtt.connect()
+
+    startup_mqtt_config = effective_mqtt_config(load_saved_mqtt_config(database))
+    mqtt_error: Exception | None = None
+    for _ in range(10):
+        try:
+            mqtt.reconfigure(startup_mqtt_config)
+            if mqtt.client is None and mqtt.enabled:
+                mqtt.connect()
+            mqtt_error = None
+            break
+        except Exception as exc:
+            mqtt_error = exc
+            await asyncio.sleep(0.5)
+    if mqtt_error is not None:
+        _LOGGER.warning("MQTT startup connection failed; continuing without MQTT: %s", mqtt_error)
     await poller.start()
     await bms_ble.start()
 
@@ -367,8 +368,20 @@ def _is_likely_bms_device(name: str, service_uuids: list[str] | None) -> bool:
     return False
 
 
+_MOSQUITTO_CONF_PATH = MOSQUITTO_CONFIG_DIR / "mosquitto.conf"
+_MOSQUITTO_CONF_CONTENT = (
+    "persistence true\n"
+    "persistence_location /mosquitto/data/\n\n"
+    "listener 1883 0.0.0.0\n"
+    "listener_allow_anonymous false\n"
+    "password_file /mosquitto/config/passwd\n"
+)
+
+
 def write_managed_mqtt_password_file(username: str, password: str) -> None:
     MOSQUITTO_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    if not _MOSQUITTO_CONF_PATH.exists():
+        _MOSQUITTO_CONF_PATH.write_text(_MOSQUITTO_CONF_CONTENT)
     subprocess.run(
         ["mosquitto_passwd", "-b", "-c", str(MOSQUITTO_PASSWD_PATH), username, password],
         check=True,
@@ -376,6 +389,81 @@ def write_managed_mqtt_password_file(username: str, password: str) -> None:
         text=True,
     )
     os.chmod(MOSQUITTO_PASSWD_PATH, 0o644)
+
+
+def restart_managed_mqtt_broker() -> None:
+    docker_socket = Path("/var/run/docker.sock")
+    if docker_socket.exists():
+        request = b"POST /v1.41/containers/axpert-mosquitto/restart?t=10 HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.connect(str(docker_socket))
+            client.sendall(request)
+            chunks: list[bytes] = []
+            while True:
+                chunk = client.recv(4096)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+        response = b"".join(chunks).decode("utf8", errors="replace")
+        status_line = response.splitlines()[0] if response else ""
+        if " 204 " in status_line:
+            return
+        raise RuntimeError(f"Docker socket restart failed: {status_line or 'empty response'}")
+
+    subprocess.run(
+        ["docker", "restart", "axpert-mosquitto"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+def managed_mqtt_broker_ip() -> str | None:
+    docker_socket = Path("/var/run/docker.sock")
+    if not docker_socket.exists():
+        return None
+    request = b"GET /v1.41/containers/axpert-mosquitto/json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.connect(str(docker_socket))
+        client.sendall(request)
+        chunks: list[bytes] = []
+        while True:
+            chunk = client.recv(4096)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    response = b"".join(chunks)
+    if not response:
+        return None
+    status_line = response.splitlines()[0].decode("utf8", errors="replace")
+    if " 200 " not in status_line:
+        return None
+    header_sep = response.find(b"\r\n\r\n")
+    if header_sep == -1:
+        return None
+    try:
+        payload = json.loads(response[header_sep + 4 :].decode("utf8", errors="replace"))
+    except json.JSONDecodeError:
+        return None
+    networks = payload.get("NetworkSettings", {}).get("Networks", {})
+    for network in networks.values():
+        ip_address = str(network.get("IPAddress") or "").strip()
+        if ip_address:
+            return ip_address
+    return None
+
+
+def effective_mqtt_config(config: dict[str, Any]) -> dict[str, Any]:
+    if not managed_local_mqtt(config):
+        return config
+    if str(config.get("host") or "").strip() != "mosquitto":
+        return config
+    broker_ip = managed_mqtt_broker_ip()
+    if not broker_ip:
+        return config
+    patched = dict(config)
+    patched["host"] = broker_ip
+    return patched
 
 
 def battery_profile_with_computed(profile: dict[str, Any]) -> dict[str, Any]:
@@ -1127,7 +1215,60 @@ async def set_mqtt_config(
         "mqtt_local_broker_managed": managed_local_mqtt(next_config),
         "restart_required": restart_required,
         "status": "saved",
-        "message": "MQTT credentials saved. Restart the stack to reload the local broker." if restart_required else "MQTT settings updated and client reconnected.",
+        "message": "MQTT credentials saved. Use the Restart Stack button below to reload the local broker." if restart_required else "MQTT settings updated and client reconnected.",
+    }
+
+
+@app.post("/api/v1/system/restart-stack")
+async def restart_stack(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    require_action_secret(state, principal, str(payload.get("action_secret", "")))
+
+    mqtt_config = load_saved_mqtt_config(state.db)
+    if not managed_local_mqtt(mqtt_config):
+        raise HTTPException(status_code=400, detail="Managed local broker restart is only available when mqtt_host is 'mosquitto'")
+
+    try:
+        restart_managed_mqtt_broker()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail="Docker CLI is not available in the backend container") from exc
+    except subprocess.CalledProcessError as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to restart managed broker: {exc.stderr or exc}") from exc
+
+    reconnect_config = effective_mqtt_config(mqtt_config)
+
+    # Disconnect cleanly so the old (broken) connection doesn't interfere
+    try:
+        state.mqtt.disconnect()
+    except Exception:
+        pass
+
+    # Docker DNS for the "mosquitto" hostname can take several seconds to propagate
+    # after a container restart. Fire-and-forget: retry in the background so the
+    # HTTP response is returned immediately and DNS has time to recover.
+    async def _reconnect_after_restart() -> None:
+        for attempt in range(15):
+            await asyncio.sleep(2.0)
+            try:
+                state.mqtt.reconfigure(reconnect_config)
+                _LOGGER.info("MQTT reconnected after broker restart (attempt %d)", attempt + 1)
+                return
+            except Exception as exc:
+                _LOGGER.warning("MQTT reconnect attempt %d after broker restart failed: %s", attempt + 1, exc)
+        _LOGGER.error("MQTT failed to reconnect after broker restart after 15 attempts")
+
+    asyncio.create_task(_reconnect_after_restart())
+
+    state.db.record_audit_event(principal.username, "restart_stack", "success", {"target": "managed_local_broker"})
+    return {
+        **state.mqtt.public_config(),
+        "status": "restarted",
+        "message": "Managed local broker restarted. MQTT will reconnect automatically within ~30 seconds.",
     }
 
 

@@ -190,6 +190,16 @@
             <button type="submit">Save MQTT Settings</button>
           </form>
           <pre id="mqtt-config-status" class="code-block"></pre>
+
+          <div class="info-banner compact-banner inline-top-gap">
+            <strong>Apply local broker credential changes</strong>
+            <span>When the backend reports restart_required, use this button to restart the managed Mosquitto broker and reconnect the MQTT client.</span>
+          </div>
+          <form id="restart-stack-form" class="stacked">
+            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+            <button type="submit">Restart Stack</button>
+          </form>
+          <pre id="restart-stack-status" class="code-block"></pre>
         </article>
 
         <article class="admin-section-card">
@@ -282,17 +292,11 @@
                     </select>
                   </label>
                   <label><span>Top balance cell voltage</span><input type="number" step="0.01" name="top_balance_cell_voltage"></label>
-                  <label>
-                    <span>Enable bottom balance template</span>
-                    <select name="bottom_balance_enabled">
-                      <option value="false">Disabled</option>
-                      <option value="true">Enabled</option>
-                    </select>
-                  </label>
-                  <label><span>Bottom balance cell voltage</span><input type="number" step="0.01" name="bottom_balance_cell_voltage"></label>
                   <label><span>Float pack voltage</span><input type="number" step="0.1" name="float_voltage_pack"></label>
                   <label><span>Absorb pack voltage</span><input type="number" step="0.1" name="absorb_voltage_pack"></label>
                   <label><span>Low cutoff pack voltage</span><input type="number" step="0.1" name="low_cutoff_pack"></label>
+                  <label><span>Back to grid voltage</span><input type="number" step="0.1" name="back_to_grid_voltage"></label>
+                  <label><span>Back to discharge voltage</span><input type="number" step="0.1" name="back_to_discharge_voltage"></label>
                   <label><span>Rated charge/discharge current</span><input type="number" step="1" name="rated_charge_discharge_current"></label>
                   <label><span>Max charge current</span><input type="number" step="1" name="max_charge_current"></label>
                   <label><span>Max discharge current</span><input type="number" step="1" name="max_discharge_current"></label>

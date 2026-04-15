@@ -76,3 +76,4 @@ services:
       - ./data:/app/data
       - /dev/bus/usb:/dev/bus/usb
       - /var/run/dbus:/var/run/dbus
+      - /var/run/docker.sock:/var/run/docker.sock

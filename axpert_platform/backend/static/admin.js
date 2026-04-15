@@ -102,9 +102,12 @@ function renderBatteryTemplate(profile) {
     ["Pack Nominal", `${computed.nominal_pack_voltage ?? 0} V`],
     ["Working Range", `${profile.working_voltage_min_pack ?? 0} - ${profile.working_voltage_max_pack ?? 0} V`],
     ["Top Balance", profile.top_balance_enabled ? `${computed.top_balance_pack_voltage ?? 0} V active` : "Disabled"],
-    ["Bottom Balance", profile.bottom_balance_enabled ? `${computed.bottom_balance_pack_voltage ?? 0} V active` : "Disabled"],
     ["Top Balance Pack", `${computed.top_balance_pack_voltage ?? 0} V`],
-    ["Bottom Balance Pack", `${computed.bottom_balance_pack_voltage ?? 0} V`],
+    ["Bulk", `${profile.absorb_voltage_pack ?? 0} V`],
+    ["Float", `${profile.float_voltage_pack ?? 0} V`],
+    ["Cutoff", `${profile.low_cutoff_pack ?? 0} V`],
+    ["Back To Grid", `${profile.back_to_grid_voltage ?? 0} V`],
+    ["Back To Discharge", `${profile.back_to_discharge_voltage ?? 0} V`],
     ["Estimated Energy", `${computed.estimated_pack_energy_kwh ?? 0} kWh`],
     ["Daily Life Profile", profile.daily_profile_enabled ? `${profile.daily_max_dod_percent}% DoD / ${computed.recommended_daily_soc_window}` : "Disabled"],
   ].map(([label, value]) => `
@@ -125,10 +128,14 @@ function renderBatteryTemplate(profile) {
 
 function renderBatteryPresets(presets) {
   const container = document.getElementById("battery-preset-cards");
+  const presetLabel = {
+    standard_80_dod: "Standard 80% DoD",
+    top_balance: "Top Balance",
+  };
   container.innerHTML = (presets || []).map((preset) => `
     <article class="stat-card preset-profile-card">
       <span>${preset.profile_name}</span>
-      <strong>${preset.preset_id === "standard_80_dod" ? "Standard 80% DoD" : preset.preset_id === "top_balance" ? "Top Balance" : "Bottom Balance"}</strong>
+      <strong>${presetLabel[preset.preset_id] || titleCase(preset.preset_id)}</strong>
       <small>${preset.notes || ""}</small>
       <button type="button" class="apply-preset-button" data-preset-id="${preset.preset_id}">Apply Profile</button>
     </article>
@@ -245,7 +252,6 @@ function renderOperationsSummary() {
     batteryTitle.textContent = profile.profile_name;
     const profileModes = [
       profile.top_balance_enabled ? "Top balance on" : null,
-      profile.bottom_balance_enabled ? "Bottom balance on" : null,
       profile.daily_profile_enabled ? `${profile.daily_max_dod_percent || 0}% DoD daily` : null,
     ].filter(Boolean).join(" · ");
     batterySummary.textContent = `${profile.battery_model || "Battery model not set"}${profileModes ? ` · ${profileModes}` : ""}${computed.estimated_pack_energy_kwh ? ` · ${computed.estimated_pack_energy_kwh} kWh` : ""}`;
@@ -407,6 +413,24 @@ document.getElementById("mqtt-config-form").addEventListener("submit", async (ev
   }
 });
 
+document.getElementById("restart-stack-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const payload = Object.fromEntries(formData.entries());
+  try {
+    const result = await api("/api/v1/system/restart-stack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    renderConfig(result);
+    document.getElementById("restart-stack-status").textContent = JSON.stringify(result, null, 2);
+    event.target.reset();
+  } catch (error) {
+    document.getElementById("restart-stack-status").textContent = error.message;
+  }
+});
+
 document.getElementById("generate-cert").addEventListener("click", async () => {
   try {
     renderTlsStatus(await api("/api/v1/security/tls/generate", { method: "POST" }));
@@ -465,10 +489,11 @@ document.getElementById("battery-profile-form").addEventListener("submit", async
     "working_voltage_min_pack",
     "working_voltage_max_pack",
     "top_balance_cell_voltage",
-    "bottom_balance_cell_voltage",
     "float_voltage_pack",
     "absorb_voltage_pack",
     "low_cutoff_pack",
+    "back_to_grid_voltage",
+    "back_to_discharge_voltage",
     "rated_charge_discharge_current",
     "max_charge_current",
     "max_discharge_current",
@@ -479,7 +504,6 @@ document.getElementById("battery-profile-form").addEventListener("submit", async
     payload[key] = Number(payload[key] || 0);
   });
   payload.top_balance_enabled = payload.top_balance_enabled === "true";
-  payload.bottom_balance_enabled = payload.bottom_balance_enabled === "true";
   payload.daily_profile_enabled = payload.daily_profile_enabled === "true";
   try {
     const result = await api("/api/v1/battery/profile", {
