@@ -33,6 +33,7 @@ Current protection model:
   - TLS management
   - audit access
   - polling interval configuration
+  - password and action PIN rotation
 
 ## Important Security Notes
 
@@ -212,6 +213,22 @@ The Docker stack maps both:
 
 - `8000` for HTTP
 - `8443` for HTTPS
+
+Important:
+
+- generating or importing certificates prepares HTTPS material
+- the application must be restarted once so the HTTPS listener comes up on `8443`
+- after restart, use `https://<server-ip>:8443`
+
+## Change Password Or PIN
+
+The Admin page now includes an account security card where a signed-in user can:
+
+- change the login password
+- change the action PIN
+- rotate both in one step
+
+You can authenticate that change using your current password or your current action PIN.
 
 ## Stop The Stack
 

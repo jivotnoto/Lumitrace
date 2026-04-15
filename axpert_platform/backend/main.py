@@ -626,6 +626,51 @@ async def admin_create_user(
     return {"status": "created"}
 
 
+@app.put("/api/v1/account/secrets")
+async def update_account_secrets(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("viewer")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    user = state.db.get_user_by_username(principal.username)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unknown user")
+
+    current_secret = str(payload.get("current_secret", ""))
+    if not (verify_secret(current_secret, user.get("password_hash")) or verify_secret(current_secret, user.get("action_pin_hash"))):
+        state.db.record_audit_event(principal.username, "update_account_secrets", "failure", {"reason": "current_secret_invalid"})
+        raise HTTPException(status_code=401, detail="Current password or PIN is invalid")
+
+    new_password = str(payload.get("new_password", "")).strip()
+    new_action_pin = str(payload.get("new_action_pin", "")).strip()
+    if not new_password and not new_action_pin:
+        raise HTTPException(status_code=400, detail="Provide a new password or a new action PIN")
+    if new_action_pin and (len(new_action_pin) < 4 or len(new_action_pin) > 12):
+        raise HTTPException(status_code=400, detail="Action PIN must be between 4 and 12 characters")
+    if new_password and len(new_password) < 8:
+        raise HTTPException(status_code=400, detail="New password must be at least 8 characters long")
+
+    state.db.update_user_secrets(
+        principal.username,
+        password_hash=hash_secret(new_password) if new_password else None,
+        pin_hash=hash_secret(new_action_pin) if new_action_pin else None,
+    )
+    state.db.record_audit_event(
+        principal.username,
+        "update_account_secrets",
+        "success",
+        {
+            "password_changed": bool(new_password),
+            "action_pin_changed": bool(new_action_pin),
+        },
+    )
+    return {
+        "status": "updated",
+        "password_changed": bool(new_password),
+        "action_pin_changed": bool(new_action_pin),
+    }
+
+
 @app.get("/api/v1/config")
 async def get_config(
     principal: Principal = Depends(require_role("admin")),

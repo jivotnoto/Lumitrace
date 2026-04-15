@@ -12,7 +12,7 @@
       <div class="hero-copy">
         <p class="eyebrow">Protected Operations</p>
         <h1>Admin & User Management</h1>
-        <p class="subcopy">Run the inverter site like an operator console: manage local users, review battery and inverter configuration, protect control flows, and secure the local HTTPS endpoint from one place.</p>
+        <p class="subcopy">Control local users, battery templates, inverter settings, and HTTPS from one cleaner operations workspace.</p>
       </div>
       <aside class="auth-panel glass-card">
         <nav class="top-nav">
@@ -50,9 +50,8 @@
       <section class="panel">
         <nav class="sub-nav">
           <a href="#overview-section" class="sub-nav-link">Overview</a>
-          <a href="#users-section" class="sub-nav-link">Users & Platform</a>
-          <a href="#battery-section" class="sub-nav-link">Battery Profiles</a>
-          <a href="#battery-live-section" class="sub-nav-link">Live Battery</a>
+          <a href="#users-section" class="sub-nav-link">Users & Account</a>
+          <a href="#battery-section" class="sub-nav-link">Battery</a>
           <a href="#inverter-battery-settings-section" class="sub-nav-link">Inverter Settings</a>
           <a href="#security-section" class="sub-nav-link">Security</a>
           <a href="#controls-section" class="sub-nav-link">Controls</a>
@@ -66,7 +65,7 @@
             <p class="panel-kicker">Operations Snapshot</p>
             <h2>Admin Overview</h2>
           </div>
-          <p>At-a-glance system posture</p>
+          <p>Current system posture</p>
         </div>
         <div class="admin-overview-grid">
           <article class="admin-summary-card">
@@ -77,7 +76,7 @@
           <article class="admin-summary-card">
             <span>Security</span>
             <strong id="ops-security-title">HTTP Only</strong>
-            <small id="ops-security-summary">HTTPS status and local TLS posture.</small>
+            <small id="ops-security-summary">HTTPS status and TLS posture.</small>
           </article>
           <article class="admin-summary-card">
             <span>Battery Profile</span>
@@ -92,8 +91,8 @@
         </div>
       </section>
 
-      <section class="panel split" id="users-section">
-        <div class="admin-section-card">
+      <section class="panel admin-triple-grid" id="users-section">
+        <article class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Users</p>
@@ -117,9 +116,9 @@
             <button type="submit">Create User</button>
           </form>
           <ul id="user-list" class="plain-list"></ul>
-        </div>
+        </article>
 
-        <div class="admin-section-card">
+        <article class="admin-section-card">
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Platform</p>
@@ -129,7 +128,7 @@
           </div>
           <div class="info-banner">
             <strong>Polling policy</strong>
-            <span>Solar Assistant-style responsiveness works best around 2 seconds. Raise the interval if your USB link or host is busy.</span>
+            <span>Solar Assistant-like responsiveness feels best around 2 seconds. Raise it when the host is under load.</span>
           </div>
           <form id="settings-form" class="stacked">
             <div class="form-grid two-col">
@@ -137,25 +136,46 @@
               <div class="admin-readout">
                 <span>Recommended range</span>
                 <strong>2s to 5s</strong>
-                <small>Fast enough for live power flow without hammering USB.</small>
+                <small>Fast enough for live flow without hammering the USB link.</small>
               </div>
             </div>
             <button type="submit">Save Interval</button>
           </form>
           <pre id="settings-status" class="code-block"></pre>
-        </div>
+        </article>
+
+        <article class="admin-section-card">
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Account</p>
+              <h2>Password & Action PIN</h2>
+            </div>
+            <p>Authenticated user</p>
+          </div>
+          <div class="info-banner">
+            <strong>Secret rotation</strong>
+            <span>Use your current password or current action PIN to change the login password, the action PIN, or both.</span>
+          </div>
+          <form id="account-secrets-form" class="stacked">
+            <label><span>Current password or PIN</span><input type="password" name="current_secret" required></label>
+            <label><span>New password</span><input type="password" name="new_password" placeholder="leave blank to keep current password"></label>
+            <label><span>New action PIN</span><input type="password" name="new_action_pin" placeholder="leave blank to keep current PIN"></label>
+            <button type="submit">Update Secrets</button>
+          </form>
+          <pre id="account-secrets-status" class="code-block"></pre>
+        </article>
       </section>
 
       <section class="panel" id="battery-section">
         <div class="panel-header">
           <div>
             <p class="panel-kicker">Battery Planning</p>
-            <h2>Battery Profiles & Commissioning Templates</h2>
+            <h2>Battery Profiles, Commissioning, And Live Battery Context</h2>
           </div>
           <p>Admin + PIN protected</p>
         </div>
         <div class="admin-battery-grid">
-          <div class="admin-sidebar">
+          <aside class="admin-sidebar">
             <article class="admin-section-card">
               <div class="panel-header">
                 <div>
@@ -174,19 +194,18 @@
             <article class="admin-section-card">
               <div class="panel-header">
                 <div>
-                  <p class="panel-kicker">Commissioning</p>
-                  <h2>Initial Pack Template</h2>
+                  <p class="panel-kicker">Pack Summary</p>
+                  <h2>Commissioning Template</h2>
                 </div>
-                <p>User supplied</p>
+                <p>Local profile math</p>
               </div>
               <div id="battery-template-cards" class="stats-grid"></div>
-              <div class="feature-callout">
-                <p class="panel-kicker">Source Of Truth</p>
-                <h2>What is local vs live?</h2>
-                <p>The battery profile here is a saved local site template. Current battery voltage, current, and inverter-reported capacity still come from live polling, while future direct CAN BMS support will supply better SOC and SOH values.</p>
+              <div class="info-banner compact-banner">
+                <strong>Local vs live</strong>
+                <span>This template is your saved site profile. The live cards on the right come from current inverter polling.</span>
               </div>
             </article>
-          </div>
+          </aside>
 
           <div class="admin-main">
             <article class="admin-section-card">
@@ -246,30 +265,31 @@
               </form>
               <pre id="battery-profile-status" class="code-block"></pre>
             </article>
-          </div>
-        </div>
-      </section>
 
-      <section class="panel split" id="battery-live-section">
-        <div class="admin-section-card">
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Battery</p>
-              <h2>Current Inverter Battery Settings</h2>
+            <div class="admin-inline-metrics-grid">
+              <article class="admin-section-card">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">Battery</p>
+                    <h2>Current Inverter Battery Settings</h2>
+                  </div>
+                  <p>Queried from system</p>
+                </div>
+                <div id="battery-current-cards" class="stats-grid"></div>
+              </article>
+
+              <article class="admin-section-card">
+                <div class="panel-header">
+                  <div>
+                    <p class="panel-kicker">Live Battery</p>
+                    <h2>Current Measured Values</h2>
+                  </div>
+                  <p>Live poll</p>
+                </div>
+                <div id="battery-live-cards" class="stats-grid"></div>
+              </article>
             </div>
-            <p>Queried from system</p>
           </div>
-          <div id="battery-current-cards" class="stats-grid"></div>
-        </div>
-        <div class="admin-section-card">
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Live Battery</p>
-              <h2>Current Measured Values</h2>
-            </div>
-            <p>Live poll</p>
-          </div>
-          <div id="battery-live-cards" class="stats-grid"></div>
         </div>
       </section>
 
@@ -283,7 +303,7 @@
         </div>
         <div class="info-banner">
           <strong>Change control</strong>
-          <span>Only modified values are sent. Dropdowns mirror the supported values we already know for your Voltronic-style inverter family.</span>
+          <span>Only changed values are sent. These dropdowns mirror the supported settings we currently expose for your Voltronic-style inverter family.</span>
         </div>
         <form id="inverter-settings-form" class="stacked">
           <div class="form-grid two-col">
@@ -318,6 +338,10 @@
               <h2>TLS / HTTPS</h2>
             </div>
             <p>Port 8443</p>
+          </div>
+          <div class="info-banner">
+            <strong>HTTPS activation</strong>
+            <span>Generating or importing a certificate prepares HTTPS. The app listener must be restarted afterwards so port 8443 comes up with TLS.</span>
           </div>
           <div class="action-group">
             <button id="generate-cert">Generate Self-Signed Certificate</button>

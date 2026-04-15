@@ -144,6 +144,33 @@ class Database:
                 (username, password_hash, role, pin_hash, now, now),
             )
 
+    def update_user_secrets(
+        self,
+        username: str,
+        *,
+        password_hash: str | None = None,
+        pin_hash: str | None = None,
+    ) -> None:
+        if password_hash is None and pin_hash is None:
+            return
+        now = utc_now().isoformat()
+        assignments: list[str] = []
+        values: list[Any] = []
+        if password_hash is not None:
+            assignments.append("password_hash = ?")
+            values.append(password_hash)
+        if pin_hash is not None:
+            assignments.append("action_pin_hash = ?")
+            values.append(pin_hash)
+        assignments.append("updated_at = ?")
+        values.append(now)
+        values.append(username)
+        with self.connect() as conn:
+            conn.execute(
+                f"UPDATE users SET {', '.join(assignments)} WHERE username = ?",
+                values,
+            )
+
     def store_sample(self, collected_at: str, metrics: dict[str, Any], alerts: dict[str, Any], stale: bool) -> None:
         with self.connect() as conn:
             conn.execute(

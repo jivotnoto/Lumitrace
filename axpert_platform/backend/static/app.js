@@ -2,6 +2,8 @@ const state = {
   history: [],
   session: { username: "guest", role: "guest", authenticated: false },
   config: { scan_interval: 2, https_enabled: false, https_port: 8443 },
+  systemStatus: { last_error: null },
+  latestSnapshot: null,
 };
 
 const summaryKeys = [
@@ -32,6 +34,14 @@ function titleCase(value) {
   return value.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
+function looksActiveAlert(value) {
+  if (value === undefined || value === null) return false;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  const text = String(value).trim().toLowerCase();
+  return !["", "0", "00", "none", "normal", "ok", "false"].includes(text);
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, { credentials: "same-origin", ...options });
   if (!response.ok) {
@@ -53,6 +63,7 @@ function formatEnergy(value) {
 }
 
 function renderSummary(snapshot) {
+  state.latestSnapshot = snapshot;
   const container = document.getElementById("summary-grid");
   const metrics = snapshot?.metrics || {};
   container.innerHTML = summaryKeys.map(([key, label, unit]) => `
@@ -65,6 +76,7 @@ function renderSummary(snapshot) {
   document.getElementById("sample-time").textContent = snapshot?.collected_at || "Waiting for data...";
   updateBatteryPanel(snapshot);
   renderSystemOverview(snapshot);
+  renderNotifications();
 }
 
 function updateBatteryPanel(snapshot) {
@@ -97,9 +109,10 @@ function renderSystemOverview(snapshot) {
 
 function renderAlerts(snapshot) {
   const alerts = snapshot?.alerts || {};
-  document.getElementById("alert-list").innerHTML = Object.entries(alerts)
-    .map(([key, value]) => `<dt>${titleCase(key)}</dt><dd>${value || "none"}</dd>`)
-    .join("") || "<dt>Status</dt><dd>No alerts</dd>";
+  const activeAlerts = Object.entries(alerts).filter(([, value]) => looksActiveAlert(value));
+  document.getElementById("alert-list").innerHTML = activeAlerts.length
+    ? activeAlerts.map(([key, value]) => `<dt>${titleCase(key)}</dt><dd>${value}</dd>`).join("")
+    : "<dt>Status</dt><dd>No active warnings</dd>";
   const staleChip = document.getElementById("stale-chip");
   if (snapshot?.stale) {
     staleChip.textContent = "Stale data";
@@ -108,6 +121,7 @@ function renderAlerts(snapshot) {
     staleChip.textContent = "Live";
     staleChip.className = "chip chip-ok";
   }
+  renderNotifications();
 }
 
 function renderTotals(totals) {
@@ -161,11 +175,13 @@ function renderStats(data) {
 }
 
 function renderConfig(config) {
+  state.systemStatus = { ...state.systemStatus, ...config };
   state.config = { ...state.config, ...config };
   document.getElementById("refresh-chip").textContent = `${state.config.scan_interval}s polling`;
   const quickSelect = document.getElementById("quick-interval");
   if (quickSelect) quickSelect.value = String(state.config.scan_interval);
   document.getElementById("https-chip").textContent = state.config.https_enabled ? `HTTPS :${state.config.https_port}` : "HTTP";
+  renderNotifications();
 }
 
 function updateSessionState(session) {
@@ -173,6 +189,53 @@ function updateSessionState(session) {
   document.getElementById("session-state").textContent = session.authenticated
     ? `Signed in as ${session.username} (${session.role})`
     : "Guest session";
+}
+
+function renderNotifications() {
+  const snapshot = state.latestSnapshot || {};
+  const alerts = Object.entries(snapshot?.alerts || {}).filter(([, value]) => looksActiveAlert(value));
+  const notifications = [];
+  if (state.systemStatus?.last_error) {
+    notifications.push({
+      title: "Backend polling error",
+      detail: state.systemStatus.last_error,
+      kind: "error",
+    });
+  }
+  if (snapshot?.stale) {
+    notifications.push({
+      title: "Live data is stale",
+      detail: "The dashboard is showing the last known sample because polling did not refresh cleanly.",
+      kind: "error",
+    });
+  }
+  alerts.forEach(([key, value]) => {
+    notifications.push({
+      title: titleCase(key),
+      detail: String(value),
+      kind: "alert",
+    });
+  });
+
+  const count = notifications.length;
+  const countEl = document.getElementById("notification-count");
+  const button = document.getElementById("notification-toggle");
+  const list = document.getElementById("notification-list");
+  countEl.textContent = String(count);
+  button.classList.toggle("is-alerting", count > 0);
+  list.innerHTML = count
+    ? notifications.map((item) => `
+      <article class="notification-item ${item.kind}">
+        <strong>${item.title}</strong>
+        <small>${item.detail}</small>
+      </article>
+    `).join("")
+    : `
+      <article class="notification-empty">
+        <strong>No active alerts</strong>
+        <small>The inverter, polling loop, and dashboard are currently quiet.</small>
+      </article>
+    `;
 }
 
 function drawTrendChart() {
@@ -282,9 +345,24 @@ document.getElementById("quick-interval-form").addEventListener("submit", async 
   }
 });
 
+document.getElementById("notification-toggle").addEventListener("click", () => {
+  document.getElementById("notification-panel").classList.toggle("hidden");
+});
+
+document.addEventListener("click", (event) => {
+  const area = document.querySelector(".notification-area");
+  const panel = document.getElementById("notification-panel");
+  if (area && panel && !area.contains(event.target)) {
+    panel.classList.add("hidden");
+  }
+});
+
 async function boot() {
   await Promise.allSettled([refreshSession(), refreshConfig(), refreshCurrent(), refreshStatistics(), refreshTotals()]);
   setupWebsocket();
+  window.setInterval(() => {
+    refreshConfig().catch(() => undefined);
+  }, 10000);
 }
 
 boot();

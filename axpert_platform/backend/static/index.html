@@ -38,6 +38,21 @@
           <a class="nav-link" href="/bms">BMS</a>
           <a class="nav-link" href="/admin">Admin</a>
         </nav>
+        <div class="notification-area">
+          <button type="button" id="notification-toggle" class="notification-button">
+            <span class="notification-label">
+              <svg class="bell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M15 18H5l2-2v-5a5 5 0 0 1 10 0v5l2 2h-4"></path>
+                <path d="M10 21a2 2 0 0 0 4 0"></path>
+              </svg>
+              Alerts
+            </span>
+            <span id="notification-count" class="notification-count">0</span>
+          </button>
+          <div id="notification-panel" class="notification-panel hidden">
+            <div id="notification-list" class="notification-list"></div>
+          </div>
+        </div>
         <form id="login-form" class="stacked">
           <label>
             <span>Username</span>
@@ -147,7 +162,7 @@
           <div class="panel-header">
             <div>
               <p class="panel-kicker">Status</p>
-              <h2>Warnings & Flags</h2>
+              <h2>Active Warnings</h2>
             </div>
           </div>
           <dl id="alert-list" class="details-list"></dl>

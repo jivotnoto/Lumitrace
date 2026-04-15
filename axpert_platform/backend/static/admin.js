@@ -202,7 +202,7 @@ function renderOperationsSummary() {
   const httpsEnabled = Boolean(state.config?.https_enabled);
   securityTitle.textContent = httpsEnabled ? `HTTPS Live :${state.config?.https_port || 8443}` : "HTTP Only";
   securitySummary.textContent = httpsEnabled
-    ? "TLS is enabled. Verify the imported or generated certificate is trusted on your LAN clients."
+    ? "TLS material is present. Use the HTTPS URL on your LAN clients and trust the certificate if it is self-signed."
     : "HTTPS is not active right now. Generate or import a certificate to expose the secure admin endpoint.";
 
   const profile = state.batteryProfile || {};
@@ -377,6 +377,23 @@ document.getElementById("create-user-form").addEventListener("submit", async (ev
     await refreshAdmin();
   } catch (error) {
     alert(`Create user failed: ${error.message}`);
+  }
+});
+
+document.getElementById("account-secrets-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const payload = Object.fromEntries(formData.entries());
+  try {
+    const result = await api("/api/v1/account/secrets", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    document.getElementById("account-secrets-status").textContent = JSON.stringify(result, null, 2);
+    event.target.reset();
+  } catch (error) {
+    document.getElementById("account-secrets-status").textContent = error.message;
   }
 });
 
