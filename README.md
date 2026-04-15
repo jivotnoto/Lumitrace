@@ -266,6 +266,8 @@ Important:
 - current live battery values still come from inverter polling
 - direct BMS frame decoding is not implemented yet in this build
 - host-side Bluetooth LE discovery is available for selecting a candidate battery device
+- when Bluetooth transport is selected, the backend now attempts live BLE polling and exposes decoded battery voltage/current/SOC when supported
+- current BLE decoding support targets standard battery-level characteristics and initial JBD basic-info response parsing
 
 ### Bluetooth Host Requirements
 

@@ -41,13 +41,18 @@ function renderBmsStatus(status) {
     ["Battery Voltage", live.battery_voltage !== undefined ? `${live.battery_voltage} V` : "n/a"],
     ["Charge Current", live.battery_charging_current !== undefined ? `${live.battery_charging_current} A` : "n/a"],
     ["Discharge Current", live.battery_discharge_current !== undefined ? `${live.battery_discharge_current} A` : "n/a"],
+    ["Bluetooth Poll Time", status.bluetooth_live_collected_at || "n/a"],
   ].map(([label, value]) => `
     <article class="stat-card">
       <span>${label}</span>
       <strong>${value ?? "n/a"}</strong>
     </article>
   `).join("");
-  document.getElementById("bms-status-message").textContent = status.message || "";
+  const statusLines = [status.message || ""];
+  if (status.bluetooth_last_error) {
+    statusLines.push(`Last BLE error: ${status.bluetooth_last_error}`);
+  }
+  document.getElementById("bms-status-message").textContent = statusLines.filter(Boolean).join("\n");
 }
 
 function renderBmsConfig(config) {

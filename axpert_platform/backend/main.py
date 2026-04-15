@@ -33,6 +33,7 @@ from fastapi.staticfiles import StaticFiles
 from axpert_platform.core import AxpertClient, CommandRequest
 
 from .auth import Principal, hash_secret, verify_secret
+from .bms_ble import BmsBluetoothService
 from .config import settings
 from .db import Database
 from .metrics import AppMetrics, CONTENT_TYPE_LATEST
@@ -233,6 +234,7 @@ MOSQUITTO_PASSWD_PATH = MOSQUITTO_CONFIG_DIR / "passwd"
 class AppState:
     db: Database
     poller: PollingService
+    bms_ble: BmsBluetoothService
     mqtt: MqttPublisher
     metrics: AppMetrics
     tls: TlsManager
@@ -251,6 +253,7 @@ metrics = AppMetrics()
 saved_scan_interval = database.get_setting("scan_interval")
 initial_scan_interval = int(saved_scan_interval) if saved_scan_interval and saved_scan_interval.isdigit() else settings.scan_interval
 poller = PollingService(AxpertClient(), database, mqtt, metrics, initial_scan_interval)
+bms_ble = BmsBluetoothService(database)
 tls = TlsManager(settings.tls_dir, settings.tls_common_name)
 
 app = FastAPI(title=settings.app_name)
@@ -289,16 +292,18 @@ async def startup() -> None:
     if mqtt.client is None and mqtt.enabled:
         mqtt.connect()
     await poller.start()
+    await bms_ble.start()
 
 
 @app.on_event("shutdown")
 async def shutdown() -> None:
+    await bms_ble.stop()
     await poller.stop()
     mqtt.disconnect()
 
 
 def get_state() -> AppState:
-    return AppState(db=database, poller=poller, mqtt=mqtt, metrics=metrics, tls=tls)
+    return AppState(db=database, poller=poller, bms_ble=bms_ble, mqtt=mqtt, metrics=metrics, tls=tls)
 
 
 def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dict[str, Any]:
@@ -819,18 +824,30 @@ async def bms_status(
     _enforce_guest_read(principal)
     config = load_json_setting(state, "bms_config", DEFAULT_BMS_CONFIG)
     transport = str(config.get("transport", "can") or "can")
+    bluetooth_live = state.bms_ble.latest_payload if transport == "bluetooth" else None
     if not config.get("enabled"):
         integration_state = "not_configured"
         message = "BMS integration is disabled. Configure CAN/RS485/Service/Bluetooth settings to prepare for direct BMS decoding."
     elif transport == "bluetooth":
-        integration_state = "configured_pending_bluetooth_integration"
-        message = "Bluetooth transport is configured. Discovery and device selection are available; live BMS decoding will be added in a follow-up step."
+        if bluetooth_live and bluetooth_live.get("metrics"):
+            integration_state = "bluetooth_live"
+            message = "Bluetooth BMS telemetry is live. Values below are currently sourced from the selected BLE battery device."
+        else:
+            integration_state = "configured_pending_bluetooth_integration"
+            if state.bms_ble.last_error:
+                message = f"Bluetooth BMS is configured but polling failed: {state.bms_ble.last_error}"
+            else:
+                message = "Bluetooth BMS is configured and polling is in progress. Live metrics will appear after successful decode."
     else:
         integration_state = "configured_pending_can_integration"
         message = "Transport configuration is stored and ready for future direct BMS decoding. Current live values come from inverter polling until direct BMS support is added."
     profile = battery_profile_with_computed(load_json_setting(state, "battery_profile", DEFAULT_BATTERY_PROFILE))
     latest = state.poller.latest_snapshot or state.db.get_latest_sample() or {}
     metrics = latest.get("metrics", {})
+    if bluetooth_live and isinstance(bluetooth_live.get("metrics"), dict):
+        merged_metrics = {**metrics, **bluetooth_live["metrics"]}
+    else:
+        merged_metrics = metrics
     return {
         "configured": bool(config.get("enabled")),
         "integration_state": integration_state,
@@ -844,13 +861,15 @@ async def bms_status(
         "poll_interval_seconds": config.get("poll_interval_seconds", 2),
         "soc_from_can": None,
         "soh_from_can": None,
-        "soc_soh_source": "pending_direct_can_decode",
+        "soc_soh_source": "bluetooth_live" if bluetooth_live else "pending_direct_transport_decode",
+        "bluetooth_live_collected_at": bluetooth_live.get("collected_at") if bluetooth_live else None,
+        "bluetooth_last_error": state.bms_ble.last_error if transport == "bluetooth" else None,
         "live_metrics": {
-            "battery_voltage": metrics.get("battery_voltage"),
-            "battery_capacity": metrics.get("battery_capacity"),
-            "battery_charging_current": metrics.get("battery_charging_current"),
-            "battery_discharge_current": metrics.get("battery_discharge_current"),
-            "heat_sink_temperature": metrics.get("heat_sink_temperature"),
+            "battery_voltage": merged_metrics.get("battery_voltage"),
+            "battery_capacity": merged_metrics.get("battery_capacity"),
+            "battery_charging_current": merged_metrics.get("battery_charging_current"),
+            "battery_discharge_current": merged_metrics.get("battery_discharge_current"),
+            "heat_sink_temperature": merged_metrics.get("heat_sink_temperature"),
         },
         "battery_profile": profile,
         "message": message,
