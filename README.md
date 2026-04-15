@@ -52,6 +52,8 @@ That means:
 
 Home Assistant support is now built into the backend through MQTT discovery.
 
+The Docker stack now also includes a local Mosquitto broker on port `1883`, so discovery works out of the box on `volmon`.
+
 What gets published:
 
 - live inverter sensors
@@ -68,11 +70,11 @@ Important:
 
 ### MQTT Environment Variables
 
-Add or update these in `/root/volmon-work/.env`:
+These are stored in `/root/volmon-work/.env` and auto-created by `scripts/start-platform.sh`:
 
 ```bash
 AXPERT_MQTT_ENABLED=true
-AXPERT_MQTT_HOST=<mqtt-broker-ip>
+AXPERT_MQTT_HOST=mosquitto
 AXPERT_MQTT_PORT=1883
 AXPERT_MQTT_USERNAME=
 AXPERT_MQTT_PASSWORD=
@@ -91,6 +93,8 @@ AXPERT_MQTT_ENABLE_COMMANDS=true
 ```
 
 Leave that disabled if you only want monitoring.
+
+Use the same MQTT username and password from `/root/volmon-work/.env` when adding the broker in Home Assistant.
 
 ### Home Assistant Pairing
 

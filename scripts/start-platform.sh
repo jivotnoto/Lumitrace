@@ -5,6 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR="${ROOT_DIR}/data"
 TLS_DIR="${DATA_DIR}/tls"
 ENV_FILE="${ROOT_DIR}/.env"
+MOSQUITTO_DIR="${ROOT_DIR}/mosquitto"
+MOSQUITTO_PASSWD_FILE="${MOSQUITTO_DIR}/passwd"
 USB_VENDOR_ID="${USB_VENDOR_ID:-0665}"
 USB_PRODUCT_ID="${USB_PRODUCT_ID:-5161}"
 
@@ -54,29 +56,108 @@ print(f"{secrets.randbelow(1000000):06d}")
 PY
 }
 
+ensure_env_key() {
+  local key="$1"
+  local value="$2"
+  if grep -q "^${key}=" "${ENV_FILE}" 2>/dev/null; then
+    return
+  fi
+  printf '%s=%s\n' "${key}" "${value}" >>"${ENV_FILE}"
+}
+
+set_env_key() {
+  local key="$1"
+  local value="$2"
+  if grep -q "^${key}=" "${ENV_FILE}" 2>/dev/null; then
+    python3 - "${ENV_FILE}" "${key}" "${value}" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+key = sys.argv[2]
+value = sys.argv[3]
+lines = path.read_text().splitlines()
+updated = []
+replaced = False
+for line in lines:
+    if line.startswith(f"{key}="):
+        updated.append(f"{key}={value}")
+        replaced = True
+    else:
+        updated.append(line)
+if not replaced:
+    updated.append(f"{key}={value}")
+path.write_text("\n".join(updated) + "\n")
+PY
+    return
+  fi
+  printf '%s=%s\n' "${key}" "${value}" >>"${ENV_FILE}"
+}
+
+env_value() {
+  local key="$1"
+  grep "^${key}=" "${ENV_FILE}" | tail -n 1 | cut -d'=' -f2-
+}
+
 ensure_env_file() {
   if [[ -f "${ENV_FILE}" ]]; then
     log "Using existing .env file: ${ENV_FILE}"
-    return
-  fi
+  else
+    local password pin
+    password="$(random_secret)"
+    pin="$(random_pin)"
 
-  local password pin
-  password="$(random_secret)"
-  pin="$(random_pin)"
-
-  cat >"${ENV_FILE}" <<EOF
+    cat >"${ENV_FILE}" <<EOF
 AXPERT_ALLOW_GUEST_READ=true
 AXPERT_BOOTSTRAP_ADMIN_USERNAME=admin
 AXPERT_BOOTSTRAP_ADMIN_PASSWORD=${password}
 AXPERT_BOOTSTRAP_ADMIN_PIN=${pin}
 EOF
 
-  chmod 600 "${ENV_FILE}"
-  log "Created .env with bootstrap credentials"
-  log "Admin username: admin"
-  log "Admin password: ${password}"
-  log "Admin action PIN: ${pin}"
-  log "Save these now. They are stored in ${ENV_FILE}"
+    chmod 600 "${ENV_FILE}"
+    log "Created .env with bootstrap credentials"
+    log "Admin username: admin"
+    log "Admin password: ${password}"
+    log "Admin action PIN: ${pin}"
+    log "Save these now. They are stored in ${ENV_FILE}"
+  fi
+
+  ensure_env_key "AXPERT_MQTT_ENABLED" "true"
+  ensure_env_key "AXPERT_MQTT_HOST" "mosquitto"
+  ensure_env_key "AXPERT_MQTT_PORT" "1883"
+  ensure_env_key "AXPERT_MQTT_PREFIX" "axpert_platform"
+  ensure_env_key "AXPERT_MQTT_CLIENT_ID" "axpert-platform"
+  ensure_env_key "AXPERT_MQTT_DEVICE_NAME" "Axpert Platform"
+  ensure_env_key "AXPERT_MQTT_DISCOVERY_ENABLED" "true"
+  ensure_env_key "AXPERT_MQTT_DISCOVERY_PREFIX" "homeassistant"
+  ensure_env_key "AXPERT_MQTT_ENABLE_COMMANDS" "false"
+  ensure_env_key "AXPERT_MQTT_USERNAME" "axpert"
+  if [[ -z "$(env_value AXPERT_MQTT_PASSWORD)" ]]; then
+    set_env_key "AXPERT_MQTT_PASSWORD" "$(random_secret)"
+  fi
+}
+
+ensure_mosquitto_password_file() {
+  mkdir -p "${MOSQUITTO_DIR}"
+  local username password
+  username="$(env_value AXPERT_MQTT_USERNAME)"
+  password="$(env_value AXPERT_MQTT_PASSWORD)"
+
+  if [[ -z "${username}" || -z "${password}" ]]; then
+    fail "MQTT credentials are missing in ${ENV_FILE}"
+  fi
+
+  if [[ -f "${MOSQUITTO_PASSWD_FILE}" ]]; then
+    chmod 644 "${MOSQUITTO_PASSWD_FILE}"
+    return
+  fi
+
+  log "Creating Mosquitto password file"
+  docker run --rm \
+    -v "${MOSQUITTO_DIR}:/mosquitto/config" \
+    eclipse-mosquitto:2 \
+    sh -c "rm -f /mosquitto/config/passwd && mosquitto_passwd -b -c /mosquitto/config/passwd '${username}' '${password}'" >/dev/null
+  chmod 644 "${MOSQUITTO_PASSWD_FILE}"
 }
 
 show_usb_status() {
@@ -123,6 +204,7 @@ start_stack() {
 
   mkdir -p "${DATA_DIR}" "${TLS_DIR}"
   ensure_env_file
+  ensure_mosquitto_password_file
 
   log "Project root: ${ROOT_DIR}"
   show_usb_status
@@ -141,6 +223,9 @@ start_stack() {
     log "Dashboard URL: http://localhost:8000"
     log "If you are remote, open: http://<server-ip>:8000"
   fi
+  log "MQTT broker: tcp://localhost:1883"
+  log "MQTT username: $(env_value AXPERT_MQTT_USERNAME)"
+  log "MQTT password: $(env_value AXPERT_MQTT_PASSWORD)"
   log "To follow logs: cd ${ROOT_DIR} && ${compose_cmd} logs -f"
 }
 
