@@ -251,10 +251,11 @@ You can now store:
 - max charge and discharge current
 - battery notes and commissioning notes
 
-The BMS page also stores CAN communication settings such as:
+The BMS page stores transport communication settings such as:
 
 - interface name like `can0`
 - baud rate
+- Bluetooth adapter/address selection
 - protocol label
 - node count
 - poll interval
@@ -263,7 +264,16 @@ Important:
 
 - the BMS page is real and usable for configuration and planning now
 - current live battery values still come from inverter polling
-- direct CAN BMS decoding is not implemented yet in this build
+- direct BMS frame decoding is not implemented yet in this build
+- host-side Bluetooth LE discovery is available for selecting a candidate battery device
+
+### Bluetooth Host Requirements
+
+For Bluetooth scanning from the backend container:
+
+- host Linux must expose a working BlueZ adapter (for example `hci0`)
+- Docker must allow backend access to `/var/run/dbus` and network capabilities
+- scans are initiated from the BMS page and run on the host adapter, not on the Android app
 
 ## Ready-To-Use Commands
 
@@ -440,3 +450,5 @@ Current target:
 
 - Android 10 and newer
 - local HTTPS/web dashboard access from phone
+- dedicated in-app server settings screen
+- durable WebView session cookies with manual "Clear Session" control

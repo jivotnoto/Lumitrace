@@ -55,7 +55,7 @@
         <div>
           <div class="panel-header">
             <div>
-              <p class="panel-kicker">CAN Config</p>
+              <p class="panel-kicker">Transport Config</p>
               <h2>BMS Communication Settings</h2>
             </div>
             <p>Admin only</p>
@@ -69,9 +69,20 @@
                   <option value="false">Disabled</option>
                 </select>
               </label>
-              <label><span>Transport</span><input name="transport" value="can"></label>
-              <label><span>Interface name</span><input name="interface_name" placeholder="can0"></label>
-              <label><span>Baud rate</span><input type="number" step="1" name="baud_rate"></label>
+              <label>
+                <span>Transport</span>
+                <select name="transport" id="bms-transport-select">
+                  <option value="can">CAN</option>
+                  <option value="rs485">RS485</option>
+                  <option value="service">Service</option>
+                  <option value="bluetooth">Bluetooth LE</option>
+                </select>
+              </label>
+              <label class="transport-field transport-can transport-rs485 transport-service"><span>Interface name</span><input name="interface_name" placeholder="can0"></label>
+              <label class="transport-field transport-can transport-rs485"><span>Baud rate</span><input type="number" step="1" name="baud_rate"></label>
+              <label class="transport-field transport-bluetooth"><span>Bluetooth adapter</span><input name="bluetooth_adapter" placeholder="hci0"></label>
+              <label class="transport-field transport-bluetooth"><span>Bluetooth address</span><input name="bluetooth_address" placeholder="AA:BB:CC:DD:EE:FF"></label>
+              <label class="transport-field transport-bluetooth"><span>Bluetooth name</span><input name="bluetooth_name" placeholder="Optional display name"></label>
               <label>
                 <span>Protocol</span>
                 <select name="protocol" id="bms-protocol-select"></select>
@@ -85,6 +96,32 @@
             <button type="submit">Save BMS Config</button>
           </form>
           <pre id="bms-config-status" class="code-block"></pre>
+          <div id="bluetooth-discovery-panel" class="transport-field transport-bluetooth inline-top-gap">
+            <div class="panel-header">
+              <div>
+                <p class="panel-kicker">Bluetooth Discovery</p>
+                <h3>Nearby BLE Devices</h3>
+              </div>
+              <button type="button" id="discover-bms" class="ghost-button">Scan (6s)</button>
+            </div>
+            <div id="bluetooth-discovery-status" class="session-state">Scan to list nearby BLE devices from the host adapter.</div>
+            <div class="table-wrap inline-top-gap">
+              <table class="data-table" id="bluetooth-device-table">
+                <thead>
+                  <tr>
+                    <th>Device</th>
+                    <th>Address</th>
+                    <th>RSSI</th>
+                    <th>Likely BMS</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="bluetooth-device-rows">
+                  <tr><td colspan="5">No scan data yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
         <div>
           <div class="panel-header">

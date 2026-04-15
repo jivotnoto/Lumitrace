@@ -898,3 +898,27 @@ button:hover {
   background: rgba(16, 31, 54, 0.8);
   transform: translateY(-1px);
 }
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(103, 244, 211, 0.9);
+  outline-offset: 2px;
+}
+
+.code-block {
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.data-table tbody tr:nth-child(even) {
+  background: rgba(255,255,255,0.015);
+}
+
+.data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}

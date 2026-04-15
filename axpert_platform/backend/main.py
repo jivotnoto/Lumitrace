@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+try:
+    from bleak import BleakScanner
+except Exception:
+    BleakScanner = None
+
 from fastapi import (
     Body,
     Cookie,
@@ -117,6 +122,9 @@ DEFAULT_BMS_CONFIG = {
     "interface_name": "can0",
     "baud_rate": 500000,
     "protocol": "easun_external_can_500k",
+    "bluetooth_adapter": "hci0",
+    "bluetooth_address": "",
+    "bluetooth_name": "",
     "battery_nodes": 1,
     "device_label": "Battery BMS",
     "poll_interval_seconds": 2,
@@ -164,6 +172,13 @@ BMS_PROTOCOL_OPTIONS = [
         "transport": "rs485",
         "baud_rate": 9600,
         "description": "Parallel pack RS485 communication bus with address compatibility support.",
+    },
+    {
+        "id": "jbd_ble_generic",
+        "label": "JBD BLE (generic)",
+        "transport": "bluetooth",
+        "baud_rate": 0,
+        "description": "Bluetooth LE transport for JBD-style battery modules (host-side Linux adapter).",
     },
 ]
 WRITE_COMMANDS = {
@@ -330,6 +345,18 @@ def load_saved_mqtt_config(db: Database) -> dict[str, Any]:
 
 def managed_local_mqtt(config: dict[str, Any]) -> bool:
     return str(config.get("host") or "").strip() == "mosquitto"
+
+
+def _is_likely_bms_device(name: str, service_uuids: list[str] | None) -> bool:
+    normalized_name = name.lower()
+    if any(token in normalized_name for token in ["bms", "battery", "jbd", "jk", "daly", "seplos", "pylon"]):
+        return True
+    known_services = {"0000ffe0-0000-1000-8000-00805f9b34fb", "0000fff0-0000-1000-8000-00805f9b34fb"}
+    if service_uuids:
+        for service_uuid in service_uuids:
+            if service_uuid.lower() in known_services:
+                return True
+    return False
 
 
 def write_managed_mqtt_password_file(username: str, password: str) -> None:
@@ -712,12 +739,76 @@ async def set_bms_config(
     require_action_secret(state, principal, str(payload.get("action_secret", "")))
     config = {**DEFAULT_BMS_CONFIG, **payload}
     config.pop("action_secret", None)
-    protocol_ids = {item["id"] for item in BMS_PROTOCOL_OPTIONS}
-    if config.get("protocol") not in protocol_ids:
+    protocol_map = {item["id"]: item for item in BMS_PROTOCOL_OPTIONS}
+    protocol_id = config.get("protocol")
+    if protocol_id not in protocol_map:
         raise HTTPException(status_code=400, detail="Unsupported BMS protocol")
+    selected_transport = str(config.get("transport") or "").strip().lower()
+    if selected_transport not in {"can", "rs485", "service", "bluetooth"}:
+        raise HTTPException(status_code=400, detail="Unsupported BMS transport")
+    protocol_transport = str(protocol_map[protocol_id].get("transport") or "").strip().lower()
+    if selected_transport != protocol_transport:
+        raise HTTPException(status_code=400, detail="Protocol does not match selected transport")
+    if selected_transport == "bluetooth":
+        config["interface_name"] = ""
+        config["baud_rate"] = 0
+    if selected_transport != "bluetooth":
+        config["bluetooth_adapter"] = ""
+        config["bluetooth_address"] = ""
+        config["bluetooth_name"] = ""
     state.db.set_setting("bms_config", config)
     state.db.record_audit_event(principal.username, "set_bms_config", "success", config)
     return config
+
+
+@app.get("/api/v1/bms/bluetooth/discover")
+async def bms_bluetooth_discover(
+    timeout_seconds: int = 6,
+    principal: Principal = Depends(require_role("admin")),
+) -> dict[str, Any]:
+    if BleakScanner is None:
+        raise HTTPException(status_code=503, detail="Bluetooth scanner not available (install bleak and BlueZ runtime dependencies)")
+    scan_timeout = max(3, min(timeout_seconds, 20))
+    try:
+        discovered_devices = await BleakScanner.discover(timeout=scan_timeout, return_adv=True)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Bluetooth discovery failed: {exc}") from exc
+
+    devices: list[dict[str, Any]] = []
+    if isinstance(discovered_devices, dict):
+        iterator: list[tuple[Any, Any]] = list(discovered_devices.items())
+    else:
+        iterator = [(getattr(device, "address", ""), (device, None)) for device in discovered_devices]
+
+    for address, payload in iterator:
+        if isinstance(payload, tuple):
+            device = payload[0]
+            advertisement = payload[1]
+        else:
+            device = payload
+            advertisement = None
+        service_uuids = [str(item) for item in ((advertisement.service_uuids or []) if advertisement else [])]
+        name = str(getattr(device, "name", None) or (advertisement.local_name if advertisement else None) or "Unknown")
+        manufacturer_data = {
+            hex(int(k)): str(v.hex())
+            for k, v in ((advertisement.manufacturer_data or {}).items() if advertisement else [])
+        }
+        devices.append(
+            {
+                "address": str(address or getattr(device, "address", "")).upper(),
+                "name": name,
+                "rssi": advertisement.rssi if advertisement else None,
+                "service_uuids": service_uuids,
+                "manufacturer_data": manufacturer_data,
+                "is_likely_bms": _is_likely_bms_device(name, service_uuids),
+            }
+        )
+    devices.sort(key=lambda item: (not item.get("is_likely_bms", False), -(item.get("rssi") or -999)))
+    return {
+        "scanned_seconds": scan_timeout,
+        "devices": devices,
+        "message": "Bluetooth scan complete. Devices flagged as likely BMS are ranked first.",
+    }
 
 
 @app.get("/api/v1/bms/status")
@@ -727,14 +818,27 @@ async def bms_status(
 ) -> dict[str, Any]:
     _enforce_guest_read(principal)
     config = load_json_setting(state, "bms_config", DEFAULT_BMS_CONFIG)
+    transport = str(config.get("transport", "can") or "can")
+    if not config.get("enabled"):
+        integration_state = "not_configured"
+        message = "BMS integration is disabled. Configure CAN/RS485/Service/Bluetooth settings to prepare for direct BMS decoding."
+    elif transport == "bluetooth":
+        integration_state = "configured_pending_bluetooth_integration"
+        message = "Bluetooth transport is configured. Discovery and device selection are available; live BMS decoding will be added in a follow-up step."
+    else:
+        integration_state = "configured_pending_can_integration"
+        message = "Transport configuration is stored and ready for future direct BMS decoding. Current live values come from inverter polling until direct BMS support is added."
     profile = battery_profile_with_computed(load_json_setting(state, "battery_profile", DEFAULT_BATTERY_PROFILE))
     latest = state.poller.latest_snapshot or state.db.get_latest_sample() or {}
     metrics = latest.get("metrics", {})
     return {
         "configured": bool(config.get("enabled")),
-        "integration_state": "configured_pending_can_integration" if config.get("enabled") else "not_configured",
-        "transport": config.get("transport", "can"),
+        "integration_state": integration_state,
+        "transport": transport,
         "interface_name": config.get("interface_name", "can0"),
+        "bluetooth_adapter": config.get("bluetooth_adapter", "hci0"),
+        "bluetooth_address": config.get("bluetooth_address", ""),
+        "bluetooth_name": config.get("bluetooth_name", ""),
         "protocol": config.get("protocol", "easun_external_can_500k"),
         "device_label": config.get("device_label", "Battery BMS"),
         "poll_interval_seconds": config.get("poll_interval_seconds", 2),
@@ -749,7 +853,7 @@ async def bms_status(
             "heat_sink_temperature": metrics.get("heat_sink_temperature"),
         },
         "battery_profile": profile,
-        "message": "CAN transport configuration is stored and ready for future live BMS decoding. Current live values come from inverter polling until direct BMS support is added.",
+        "message": message,
     }
 
 

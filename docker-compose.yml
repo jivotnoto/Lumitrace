@@ -48,6 +48,9 @@ services:
     container_name: axpert-platform
     restart: unless-stopped
     privileged: true
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
     depends_on:
       - mosquitto
     env_file:
@@ -72,3 +75,4 @@ services:
     volumes:
       - ./data:/app/data
       - /dev/bus/usb:/dev/bus/usb
+      - /var/run/dbus:/var/run/dbus

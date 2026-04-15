@@ -1,6 +1,7 @@
 const state = {
   session: { username: "guest", role: "guest", authenticated: false },
   protocols: [],
+  selectedTransport: "can",
 };
 
 function titleCase(value) {
@@ -35,6 +36,7 @@ function renderBmsStatus(status) {
     ["Transport", status.transport],
     ["Protocol", status.protocol],
     ["Interface", status.interface_name],
+    ["Bluetooth Device", status.bluetooth_name || status.bluetooth_address || "n/a"],
     ["Battery SOC", live.battery_capacity !== undefined ? `${live.battery_capacity} %` : "n/a"],
     ["Battery Voltage", live.battery_voltage !== undefined ? `${live.battery_voltage} V` : "n/a"],
     ["Charge Current", live.battery_charging_current !== undefined ? `${live.battery_charging_current} A` : "n/a"],
@@ -54,6 +56,7 @@ function renderBmsConfig(config) {
     const field = form.elements.namedItem(key);
     if (field) field.value = typeof value === "boolean" ? String(value) : toValue(value);
   });
+  updateTransportFields(form.elements.namedItem("transport")?.value || "can");
 }
 
 function renderProtocolOptions(protocols, selectedId) {
@@ -70,9 +73,42 @@ function applyProtocolDefaults(protocolId) {
   if (!selected) return;
   const form = document.getElementById("bms-config-form");
   form.elements.namedItem("transport").value = selected.transport || "";
+  updateTransportFields(selected.transport || "can");
   if (Number(selected.baud_rate || 0) > 0) {
     form.elements.namedItem("baud_rate").value = String(selected.baud_rate);
   }
+}
+
+function updateTransportFields(transport) {
+  state.selectedTransport = transport;
+  document.querySelectorAll(".transport-field").forEach((element) => {
+    element.classList.add("hidden");
+    if (element.classList.contains(`transport-${transport}`)) {
+      element.classList.remove("hidden");
+    }
+  });
+  const protocolSelect = document.getElementById("bms-protocol-select");
+  const matching = state.protocols.filter((item) => item.transport === transport);
+  if (!matching.some((item) => item.id === protocolSelect.value) && matching.length > 0) {
+    protocolSelect.value = matching[0].id;
+  }
+}
+
+function renderBluetoothDevices(devices) {
+  const tableRows = document.getElementById("bluetooth-device-rows");
+  if (!devices || devices.length === 0) {
+    tableRows.innerHTML = `<tr><td colspan="5">No BLE devices found during the scan window.</td></tr>`;
+    return;
+  }
+  tableRows.innerHTML = devices.map((item) => `
+    <tr>
+      <td>${item.name || "Unknown"}</td>
+      <td>${item.address || "n/a"}</td>
+      <td>${item.rssi ?? "n/a"}</td>
+      <td>${item.is_likely_bms ? "Yes" : "No"}</td>
+      <td><button type="button" class="ghost-button use-bt-device" data-address="${item.address || ""}" data-name="${item.name || ""}">Use</button></td>
+    </tr>
+  `).join("");
 }
 
 function renderBatteryProfile(profile) {
@@ -145,6 +181,41 @@ document.getElementById("bms-protocol-select").addEventListener("change", (event
   applyProtocolDefaults(event.target.value);
 });
 
+document.getElementById("bms-transport-select").addEventListener("change", (event) => {
+  updateTransportFields(event.target.value);
+  const matching = state.protocols.find((item) => item.transport === event.target.value);
+  if (matching) {
+    document.getElementById("bms-protocol-select").value = matching.id;
+    applyProtocolDefaults(matching.id);
+  }
+});
+
+document.getElementById("discover-bms").addEventListener("click", async () => {
+  const status = document.getElementById("bluetooth-discovery-status");
+  status.textContent = "Scanning for nearby BLE devices...";
+  try {
+    const result = await api("/api/v1/bms/bluetooth/discover?timeout_seconds=6");
+    renderBluetoothDevices(result.devices || []);
+    status.textContent = result.message || "Scan complete.";
+  } catch (error) {
+    status.textContent = `Discovery failed: ${error.message}`;
+  }
+});
+
+document.getElementById("bluetooth-device-rows").addEventListener("click", (event) => {
+  const button = event.target.closest(".use-bt-device");
+  if (!button) return;
+  const form = document.getElementById("bms-config-form");
+  form.elements.namedItem("transport").value = "bluetooth";
+  updateTransportFields("bluetooth");
+  form.elements.namedItem("bluetooth_address").value = button.dataset.address || "";
+  form.elements.namedItem("bluetooth_name").value = button.dataset.name || "";
+  const btProtocol = state.protocols.find((item) => item.transport === "bluetooth");
+  if (btProtocol) {
+    form.elements.namedItem("protocol").value = btProtocol.id;
+  }
+});
+
 document.getElementById("bms-config-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const payload = Object.fromEntries(new FormData(event.target).entries());
@@ -152,6 +223,7 @@ document.getElementById("bms-config-form").addEventListener("submit", async (eve
   ["baud_rate", "battery_nodes", "poll_interval_seconds"].forEach((key) => {
     payload[key] = Number(payload[key] || 0);
   });
+  payload.transport = String(payload.transport || "can").toLowerCase();
   try {
     const result = await api("/api/v1/bms/config", {
       method: "PUT",

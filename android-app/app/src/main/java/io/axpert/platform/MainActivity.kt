@@ -3,36 +3,47 @@ package io.axpert.platform
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.graphics.Bitmap
+import android.content.Intent
 import android.os.Bundle
-import android.text.InputType
+import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.EditText
-import android.widget.LinearLayout
+import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
-import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
-    private data class PendingLogin(val username: String, val password: String)
-
     private lateinit var webView: WebView
-    private var pendingLogin: PendingLogin? = null
+    private lateinit var serverStatusText: TextView
+    private lateinit var cookieManager: CookieManager
     private var activeServerUrl: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        webView = WebView(this)
-        setContentView(webView)
+        setContentView(R.layout.activity_main)
+
+        webView = findViewById(R.id.main_webview)
+        serverStatusText = findViewById(R.id.server_status_text)
+        cookieManager = CookieManager.getInstance()
+
+        findViewById<Button>(R.id.open_settings_button).setOnClickListener {
+            openSettings()
+        }
+        findViewById<Button>(R.id.clear_session_button).setOnClickListener {
+            clearSessionCookies()
+        }
 
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+        cookieManager.setAcceptCookie(true)
+        cookieManager.setAcceptThirdPartyCookies(webView, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, true)
         }
@@ -44,12 +55,6 @@ class MainActivity : AppCompatActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
 
-            override fun onPageFinished(view: WebView?, url: String?) {
-                val credentials = pendingLogin ?: return
-                pendingLogin = null
-                submitLogin(credentials)
-            }
-
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                 if (request?.isForMainFrame == true) {
                     Toast.makeText(
@@ -57,7 +62,7 @@ class MainActivity : AppCompatActivity() {
                         error?.description ?: "Unable to load the server.",
                         Toast.LENGTH_LONG,
                     ).show()
-                    showSetupDialog(force = false)
+                    openSettings()
                 }
             }
 
@@ -71,132 +76,46 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val serverUrl = intent.getStringExtra("server_url") ?: loadSavedServerUrl()
+        loadConfiguredServer()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val serverUrl = loadSavedServerUrl(this)
         if (serverUrl.isNullOrBlank()) {
-            showSetupDialog(force = true)
+            openSettings()
         } else {
-            loadServer(serverUrl, pendingLogin = null)
-        }
-    }
-
-    private fun loadSavedServerUrl(): String? =
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).getString(KEY_SERVER_URL, null)
-
-    private fun loadSavedUsername(): String =
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE).getString(KEY_USERNAME, "") ?: ""
-
-    private fun saveServerConfig(serverUrl: String, username: String) {
-        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-            .edit()
-            .putString(KEY_SERVER_URL, serverUrl)
-            .putString(KEY_USERNAME, username)
-            .apply()
-    }
-
-    private fun showSetupDialog(force: Boolean) {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val padding = (24 * resources.displayMetrics.density).toInt()
-            setPadding(padding, padding / 2, padding, 0)
-        }
-        val serverField = EditText(this).apply {
-            hint = "https://axpert.local:8443/"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(activeServerUrl ?: loadSavedServerUrl().orEmpty())
-        }
-        val usernameField = EditText(this).apply {
-            hint = "Username"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PERSON_NAME
-            setText(loadSavedUsername())
-        }
-        val passwordField = EditText(this).apply {
-            hint = "Password"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        container.addView(serverField)
-        container.addView(usernameField)
-        container.addView(passwordField)
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Connect to server")
-            .setMessage("Enter the inverter platform address. Username and password are optional, but if you provide them the app will sign in after the first page load.")
-            .setView(container)
-            .setPositiveButton("Save", null)
-            .apply {
-                if (!force) {
-                    setNegativeButton("Cancel", null)
-                }
-            }
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val normalizedUrl = normalizeServerUrl(serverField.text.toString())
-                if (normalizedUrl == null) {
-                    serverField.error = "Enter a valid host or URL"
-                    return@setOnClickListener
-                }
-
-                val username = usernameField.text.toString().trim()
-                val password = passwordField.text.toString()
-                saveServerConfig(normalizedUrl, username)
-                loadServer(
-                    normalizedUrl,
-                    pendingLogin = if (username.isNotBlank() && password.isNotBlank()) {
-                        PendingLogin(username, password)
-                    } else {
-                        null
-                    },
-                )
-                dialog.dismiss()
+            if (serverUrl != activeServerUrl) {
+                loadServer(serverUrl)
             }
         }
-
-        dialog.setCancelable(!force)
-        dialog.show()
     }
 
-    private fun normalizeServerUrl(rawValue: String): String? {
-        val trimmed = rawValue.trim()
-        if (trimmed.isBlank()) {
-            return null
+    private fun loadConfiguredServer() {
+        val serverUrl = loadSavedServerUrl(this)
+        if (serverUrl.isNullOrBlank()) {
+            openSettings()
+            return
         }
-        val withScheme = when {
-            trimmed.startsWith("http://", ignoreCase = true) -> trimmed
-            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
-            trimmed.contains(":8000") -> "http://$trimmed"
-            else -> "https://$trimmed"
-        }
-        return withScheme.trimEnd('/') + "/"
+        loadServer(serverUrl)
     }
 
-    private fun loadServer(serverUrl: String, pendingLogin: PendingLogin?) {
+    private fun loadServer(serverUrl: String) {
         activeServerUrl = serverUrl
-        this.pendingLogin = pendingLogin
+        serverStatusText.text = "Server: $serverUrl"
         webView.loadUrl(serverUrl)
     }
 
-    private fun submitLogin(credentials: PendingLogin) {
-        val loginScript = """
-            (function() {
-              const form = document.getElementById('login-form');
-              const username = form ? form.querySelector('input[name="username"]') : null;
-              const password = form ? form.querySelector('input[name="password"]') : null;
-              if (!form || !username || !password) {
-                return 'missing-form';
-              }
-              username.value = ${JSONObject.quote(credentials.username)};
-              password.value = ${JSONObject.quote(credentials.password)};
-              form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-              return 'submitted';
-            })();
-        """.trimIndent()
-        webView.evaluateJavascript(loginScript, null)
+    private fun clearSessionCookies() {
+        cookieManager.removeAllCookies { _ ->
+            cookieManager.flush()
+            webView.clearHistory()
+            Toast.makeText(this, "Session cookies cleared", Toast.LENGTH_SHORT).show()
+            activeServerUrl?.let { webView.loadUrl(it) }
+        }
     }
 
-    companion object {
-        private const val PREFERENCES_NAME = "axpert_platform_prefs"
-        private const val KEY_SERVER_URL = "server_url"
-        private const val KEY_USERNAME = "username"
+    private fun openSettings() {
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 }
