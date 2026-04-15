@@ -11,6 +11,7 @@ It is designed to run on your local Linux machine, talk to the inverter over USB
 - ready-to-use Voltronic command presets for common inverter changes
 - full Home Assistant MQTT discovery for sensors, diagnostics, lifetime energy totals, and optional select controls
 - admin-panel management for the MQTT broker username, password, and discovery settings
+- Prometheus collection and a pre-provisioned Grafana dashboard for long-term observability
 - local user management with roles
 - HTTPS support on port `8443`
 - historical data and statistics
@@ -115,6 +116,46 @@ cd /root/volmon-work
 4. In Home Assistant, look for the `Axpert Platform` device under MQTT-discovered devices.
 
 The discovered entities include live power, voltage, current, battery, inverter mode, warnings, stale state, and total energy counters.
+
+## Grafana And Prometheus
+
+The stack now includes:
+
+- `Prometheus` on port `9090` for time-series collection
+- `Grafana` on port `3001` for dashboards
+
+Prometheus scrapes the backend every `2 seconds` from the `/metrics` endpoint, so Grafana can show live and historical charts without depending only on the app database.
+
+The provided Grafana dashboard includes:
+
+- PV, load, grid, battery, and temperature stat panels
+- live power-flow trend charts
+- battery and temperature trend charts
+- lifetime energy totals
+- backend state and stale-data indicators
+
+The built-in Statistics page now also includes direct links to Grafana and Prometheus.
+
+### Grafana Credentials
+
+The startup script now creates Grafana credentials in `.env` if they are missing:
+
+```bash
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=<generated>
+```
+
+Open Grafana on:
+
+```text
+http://<server-ip>:3001
+```
+
+The pre-provisioned dashboard is:
+
+```text
+Volmon / Volmon Inverter Overview
+```
 
 ## Why The Old Startup Failed
 

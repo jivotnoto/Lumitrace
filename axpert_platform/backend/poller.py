@@ -11,6 +11,7 @@ from axpert_platform.core.client import AxpertClient
 from axpert_platform.core.models import CommandRequest, InverterSnapshot
 
 from .db import Database
+from .metrics import AppMetrics
 from .mqtt import MqttPublisher
 
 _LOGGER = logging.getLogger(__name__)
@@ -21,10 +22,11 @@ def utc_now() -> datetime:
 
 
 class PollingService:
-    def __init__(self, client: AxpertClient, db: Database, mqtt: MqttPublisher, scan_interval: int):
+    def __init__(self, client: AxpertClient, db: Database, mqtt: MqttPublisher, metrics: AppMetrics, scan_interval: int):
         self.client = client
         self.db = db
         self.mqtt = mqtt
+        self.metrics = metrics
         self.scan_interval = scan_interval
         self.latest_snapshot: dict[str, Any] | None = None
         self.last_error: str | None = None
@@ -69,6 +71,14 @@ class PollingService:
                 }
                 self.mqtt.publish_home_assistant_discovery()
                 self.mqtt.publish_snapshot(payload, lifetime_totals, system_status)
+                self.metrics.record_poll_success()
+                self.metrics.update(
+                    payload,
+                    lifetime_totals,
+                    scan_interval=self.scan_interval,
+                    mqtt_connected=self.mqtt.public_config().get("mqtt_connected", False),
+                    last_error=self.last_error,
+                )
                 await self._broadcast(payload)
             except Exception as exc:
                 self.last_error = str(exc)
@@ -88,6 +98,14 @@ class PollingService:
                 }
                 self.mqtt.publish_home_assistant_discovery()
                 self.mqtt.publish_snapshot(stale_payload, lifetime_totals, system_status)
+                self.metrics.record_poll_failure()
+                self.metrics.update(
+                    stale_payload,
+                    lifetime_totals,
+                    scan_interval=self.scan_interval,
+                    mqtt_connected=self.mqtt.public_config().get("mqtt_connected", False),
+                    last_error=self.last_error,
+                )
                 await self._broadcast(stale_payload)
             await asyncio.sleep(self.scan_interval)
 

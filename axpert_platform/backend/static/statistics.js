@@ -4,6 +4,12 @@ async function api(path) {
   return response.json();
 }
 
+function configureObservabilityLinks() {
+  const host = window.location.hostname || "localhost";
+  document.getElementById("grafana-link").href = `http://${host}:3001/d/volmon-overview`;
+  document.getElementById("prometheus-link").href = `http://${host}:9090`;
+}
+
 function titleCase(value) {
   return value.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
@@ -145,4 +151,5 @@ document.getElementById("window-form").addEventListener("submit", async (event) 
 });
 
 syncPointsOptions("daily");
+configureObservabilityLinks();
 load("daily", 14);

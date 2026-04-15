@@ -9,6 +9,38 @@ services:
       - ./data/mosquitto-config:/mosquitto/config
       - ./data/mosquitto:/mosquitto/data
 
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: axpert-prometheus
+    restart: unless-stopped
+    user: "0:0"
+    depends_on:
+      - axpert-platform
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./data/prometheus:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    container_name: axpert-grafana
+    restart: unless-stopped
+    user: "0:0"
+    depends_on:
+      - prometheus
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-admin}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s:%(http_port)s/"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./data/grafana:/var/lib/grafana
+
   axpert-platform:
     build: .
     container_name: axpert-platform

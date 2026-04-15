@@ -28,6 +28,7 @@ from axpert_platform.core import AxpertClient, CommandRequest
 from .auth import Principal, hash_secret, verify_secret
 from .config import settings
 from .db import Database
+from .metrics import AppMetrics, CONTENT_TYPE_LATEST
 from .mqtt import MqttPublisher
 from .poller import PollingService
 from .tls import TlsManager
@@ -203,6 +204,7 @@ class AppState:
     db: Database
     poller: PollingService
     mqtt: MqttPublisher
+    metrics: AppMetrics
     tls: TlsManager
 
 
@@ -215,9 +217,10 @@ database.ensure_default_admin(
     hash_secret(settings.bootstrap_admin_pin),
 )
 mqtt = MqttPublisher(settings, INVERTER_SETTING_OPTIONS)
+metrics = AppMetrics()
 saved_scan_interval = database.get_setting("scan_interval")
 initial_scan_interval = int(saved_scan_interval) if saved_scan_interval and saved_scan_interval.isdigit() else settings.scan_interval
-poller = PollingService(AxpertClient(), database, mqtt, initial_scan_interval)
+poller = PollingService(AxpertClient(), database, mqtt, metrics, initial_scan_interval)
 tls = TlsManager(settings.tls_dir, settings.tls_common_name)
 
 app = FastAPI(title=settings.app_name)
@@ -265,7 +268,7 @@ async def shutdown() -> None:
 
 
 def get_state() -> AppState:
-    return AppState(db=database, poller=poller, mqtt=mqtt, tls=tls)
+    return AppState(db=database, poller=poller, mqtt=mqtt, metrics=metrics, tls=tls)
 
 
 def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dict[str, Any]:
@@ -455,13 +458,21 @@ async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
     return {
         "service": settings.app_name,
         "mqtt_enabled": state.mqtt.enabled,
+        "mqtt_connected": state.mqtt.public_config()["mqtt_connected"],
         "guest_read_enabled": settings.allow_guest_read,
         "scan_interval": state.poller.scan_interval,
         "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
         "https_port": settings.https_port,
+        "grafana_url": "http://localhost:3001",
+        "prometheus_url": "http://localhost:9090",
         "latest_sample": latest,
         "last_error": state.poller.last_error,
     }
+
+
+@app.get("/metrics")
+async def prometheus_metrics(state: AppState = Depends(get_state)) -> Response:
+    return Response(content=state.metrics.render(), media_type=CONTENT_TYPE_LATEST)
 
 
 def _enforce_guest_read(principal: Principal) -> None:

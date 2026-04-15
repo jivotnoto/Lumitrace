@@ -162,6 +162,10 @@ EOF
   ensure_env_key "AXPERT_MQTT_DISCOVERY_PREFIX" "homeassistant"
   ensure_env_key "AXPERT_MQTT_ENABLE_COMMANDS" "false"
   ensure_env_key "AXPERT_MQTT_USERNAME" "axpert"
+  ensure_env_key "GRAFANA_ADMIN_USER" "admin"
+  if [[ -z "$(env_value GRAFANA_ADMIN_PASSWORD)" ]]; then
+    set_env_key "GRAFANA_ADMIN_PASSWORD" "$(random_secret)"
+  fi
   if [[ -z "$(env_value AXPERT_MQTT_PASSWORD)" ]]; then
     set_env_key "AXPERT_MQTT_PASSWORD" "$(random_secret)"
   fi
@@ -239,7 +243,7 @@ start_stack() {
   local compose_cmd
   compose_cmd="$(detect_compose)"
 
-  mkdir -p "${DATA_DIR}" "${TLS_DIR}"
+  mkdir -p "${DATA_DIR}" "${TLS_DIR}" "${DATA_DIR}/prometheus" "${DATA_DIR}/grafana"
   ensure_env_file
   ensure_mosquitto_password_file
 
@@ -272,6 +276,10 @@ start_stack() {
   log "MQTT broker: tcp://localhost:1883"
   log "MQTT username: ${mqtt_user}"
   log "MQTT password: ${mqtt_password}"
+  log "Prometheus URL: http://localhost:9090"
+  log "Grafana URL: http://localhost:3001"
+  log "Grafana user: $(env_value GRAFANA_ADMIN_USER)"
+  log "Grafana password: $(env_value GRAFANA_ADMIN_PASSWORD)"
   log "To follow logs: cd ${ROOT_DIR} && ${compose_cmd} logs -f"
 }
 
