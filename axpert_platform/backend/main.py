@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -941,7 +942,11 @@ async def admin_create_user(
 ) -> dict[str, str]:
     if role not in ROLE_ORDER or role == "guest":
         raise HTTPException(status_code=400, detail="Invalid role")
-    state.db.create_user(username, hash_secret(password), role, hash_secret(action_pin) if action_pin else None)
+    try:
+        state.db.create_user(username, hash_secret(password), role, hash_secret(action_pin) if action_pin else None)
+    except sqlite3.IntegrityError as exc:
+        state.db.record_audit_event(principal.username, "create_user", "failure", {"username": username, "reason": "duplicate_username"})
+        raise HTTPException(status_code=409, detail="Username already exists") from exc
     state.db.record_audit_event(principal.username, "create_user", "success", {"username": username, "role": role})
     return {"status": "created"}
 
