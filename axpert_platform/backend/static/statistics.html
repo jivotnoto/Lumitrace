@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Axpert Platform Statistics</title>
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div class="page-shell">
@@ -24,12 +25,13 @@
         <div id="statistics-summary" class="session-state">Loading statistics...</div>
         <div class="button-row external-tools">
           <a id="grafana-link" class="ghost-link" href="/grafana/d/volmon-overview" target="_blank" rel="noreferrer">Open Grafana</a>
-          <a id="prometheus-link" class="ghost-link" href="http://localhost:9090" target="_blank" rel="noreferrer">Open Prometheus</a>
+          <a id="prometheus-link" class="ghost-link" href="/prometheus/" target="_blank" rel="noreferrer">Open Prometheus</a>
         </div>
       </aside>
     </header>
 
     <main class="layout">
+      <!-- ── Filters ─────────────────────────────────────── -->
       <section class="panel">
         <div class="panel-header">
           <div>
@@ -38,7 +40,7 @@
           </div>
           <p>Choose how the data is grouped</p>
         </div>
-        <form id="window-form" class="filters-grid">
+        <form id="window-form" class="filters-grid filters-grid-4col">
           <label>
             <span>Period</span>
             <select name="period" id="period-select">
@@ -49,7 +51,7 @@
             </select>
           </label>
           <label>
-            <span>How many buckets</span>
+            <span>Buckets</span>
             <select name="points" id="points-select">
               <option value="14">14</option>
               <option value="30" selected>30</option>
@@ -57,12 +59,39 @@
               <option value="12">12</option>
             </select>
           </label>
-          <button type="submit">Refresh View</button>
+          <label>
+            <span>Chart metric</span>
+            <select id="chart-metric-select">
+              <option value="energy" selected>Energy (kWh)</option>
+              <option value="soc">Battery SOC %</option>
+              <option value="temp">Heat Sink Temp</option>
+            </select>
+          </label>
+          <div class="filter-actions">
+            <button type="submit">Refresh</button>
+            <button type="button" id="export-csv-btn" class="ghost-button">Export CSV</button>
+          </div>
         </form>
       </section>
 
+      <!-- ── Totals cards ────────────────────────────────── -->
       <section class="panel totals-grid" id="statistics-totals"></section>
 
+      <!-- ── Energy chart ────────────────────────────────── -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Visual Trend</p>
+            <h2 id="chart-title">Energy Over Time</h2>
+          </div>
+          <div class="chart-legend" id="chart-legend"></div>
+        </div>
+        <div class="chart-container">
+          <canvas id="stats-chart"></canvas>
+        </div>
+      </section>
+
+      <!-- ── BMS health ──────────────────────────────────── -->
       <section class="panel">
         <div class="panel-header">
           <div>
@@ -74,6 +103,7 @@
         <div id="bms-health-cards" class="stats-grid"></div>
       </section>
 
+      <!-- ── Operating averages ──────────────────────────── -->
       <section class="panel">
         <div class="panel-header">
           <div>
@@ -84,15 +114,20 @@
         <div id="statistics-metrics" class="stats-grid"></div>
       </section>
 
+      <!-- ── Bucket table ────────────────────────────────── -->
       <section class="panel">
         <div class="panel-header">
           <div>
             <p class="panel-kicker">Grouped History</p>
             <h2>Totals By Period</h2>
           </div>
-          <p id="bucket-caption">Daily history</p>
+          <div class="table-controls">
+            <input type="text" id="table-search" placeholder="Search buckets..." class="table-search-input">
+            <p id="bucket-caption">Daily history</p>
+          </div>
         </div>
         <div id="bucket-table" class="table-wrap"></div>
+        <div id="table-pagination" class="table-pagination"></div>
       </section>
     </main>
   </div>

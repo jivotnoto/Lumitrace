@@ -1,0 +1,250 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "uid": "volmon-energy",
+  "title": "Energy Totals & History",
+  "description": "Lifetime energy production, consumption, grid usage, and daily totals. Solar coverage and self-sufficiency tracking.",
+  "tags": ["solar", "axpert", "energy", "history"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": { "from": "now-7d", "to": "now" },
+  "timepicker": {
+    "refresh_intervals": ["10s", "30s", "1m", "5m"],
+    "time_options": ["1h", "6h", "12h", "24h", "2d", "7d", "30d", "90d", "6M", "1y"]
+  },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1, "type": "row", "title": "⚡ Lifetime Energy Totals", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 2, "type": "stat",
+      "title": "PV Produced (total)",
+      "gridPos": { "h": 5, "w": 5, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "#ffb224" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ffb224", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"pv_produced\"}", "legendFormat": "PV", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "stat",
+      "title": "Load Consumed (total)",
+      "gridPos": { "h": 5, "w": 5, "x": 5, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "#49a6ff" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#49a6ff", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"load_consumed\"}", "legendFormat": "Load", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "stat",
+      "title": "Grid Imported (total)",
+      "gridPos": { "h": 5, "w": 5, "x": 10, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "#ff5f7e" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff5f7e", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"grid_imported\"}", "legendFormat": "Grid", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "stat",
+      "title": "Solar Coverage",
+      "description": "PV produced / Load consumed",
+      "gridPos": { "h": 5, "w": 4, "x": 15, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "decimals": 1, "min": 0, "max": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "orange", "value": 0.3 },
+            { "color": "yellow", "value": 0.6 },
+            { "color": "green", "value": 0.8 }
+          ] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"pv_produced\"} / axpert_energy_total_kwh{kind=\"load_consumed\"}", "legendFormat": "Coverage", "refId": "A" }]
+    },
+    {
+      "id": 6, "type": "stat",
+      "title": "Self Sufficiency",
+      "description": "(Load − Grid) / Load",
+      "gridPos": { "h": 5, "w": 5, "x": 19, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "decimals": 1, "min": 0, "max": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "orange", "value": 0.4 },
+            { "color": "yellow", "value": 0.7 },
+            { "color": "green", "value": 0.85 }
+          ] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "clamp_min((axpert_energy_total_kwh{kind=\"load_consumed\"} - axpert_energy_total_kwh{kind=\"grid_imported\"}) / axpert_energy_total_kwh{kind=\"load_consumed\"}, 0)", "legendFormat": "Sufficiency", "refId": "A" }]
+    },
+    {
+      "id": 10, "type": "row", "title": "📊 Energy Over Time", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 11, "type": "timeseries",
+      "title": "Cumulative Energy Totals",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 7 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "kwatth", "custom": { "fillOpacity": 8, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "PV Produced" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }] },
+          { "matcher": { "id": "byName", "options": "Load Consumed" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#49a6ff" } }] },
+          { "matcher": { "id": "byName", "options": "Grid Imported" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff5f7e" } }] },
+          { "matcher": { "id": "byName", "options": "Batt Charged" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#20d17c" } }] },
+          { "matcher": { "id": "byName", "options": "Batt Discharged" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff8a3d" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "table", "placement": "right", "calcs": ["min", "max", "last", "diff"] } },
+      "targets": [
+        { "expr": "axpert_energy_total_kwh{kind=\"pv_produced\"}", "legendFormat": "PV Produced", "refId": "A" },
+        { "expr": "axpert_energy_total_kwh{kind=\"load_consumed\"}", "legendFormat": "Load Consumed", "refId": "B" },
+        { "expr": "axpert_energy_total_kwh{kind=\"grid_imported\"}", "legendFormat": "Grid Imported", "refId": "C" },
+        { "expr": "axpert_energy_total_kwh{kind=\"battery_charge\"}", "legendFormat": "Batt Charged", "refId": "D" },
+        { "expr": "axpert_energy_total_kwh{kind=\"battery_discharge\"}", "legendFormat": "Batt Discharged", "refId": "E" }
+      ]
+    },
+    {
+      "id": 20, "type": "row", "title": "☀️ Daily Production Analysis", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 16 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 21, "type": "timeseries",
+      "title": "Daily PV Production (increase/day)",
+      "description": "How much PV energy is generated each day",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "custom": { "fillOpacity": 40, "lineWidth": 1, "spanNulls": true, "gradientMode": "scheme", "drawStyle": "bars", "barAlignment": 0, "stacking": { "mode": "none" } },
+          "color": { "mode": "fixed", "fixedColor": "#ffb224" }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [{ "expr": "increase(axpert_energy_total_kwh{kind=\"pv_produced\"}[1d])", "legendFormat": "PV kWh/day", "refId": "A", "interval": "1d" }]
+    },
+    {
+      "id": 22, "type": "timeseries",
+      "title": "Daily Load Consumption (increase/day)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "custom": { "fillOpacity": 40, "lineWidth": 1, "spanNulls": true, "gradientMode": "scheme", "drawStyle": "bars", "barAlignment": 0 },
+          "color": { "mode": "fixed", "fixedColor": "#49a6ff" }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [{ "expr": "increase(axpert_energy_total_kwh{kind=\"load_consumed\"}[1d])", "legendFormat": "Load kWh/day", "refId": "A", "interval": "1d" }]
+    },
+    {
+      "id": 23, "type": "timeseries",
+      "title": "Daily Grid Import",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "custom": { "fillOpacity": 40, "lineWidth": 1, "spanNulls": true, "gradientMode": "scheme", "drawStyle": "bars" },
+          "color": { "mode": "fixed", "fixedColor": "#ff5f7e" }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [{ "expr": "increase(axpert_energy_total_kwh{kind=\"grid_imported\"}[1d])", "legendFormat": "Grid kWh/day", "refId": "A", "interval": "1d" }]
+    },
+    {
+      "id": 24, "type": "timeseries",
+      "title": "Daily Battery Cycles",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "kwatth", "custom": { "fillOpacity": 30, "lineWidth": 1, "spanNulls": true, "gradientMode": "scheme", "drawStyle": "bars" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Charged" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#20d17c" } }] },
+          { "matcher": { "id": "byName", "options": "Discharged" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff8a3d" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "increase(axpert_energy_total_kwh{kind=\"battery_charge\"}[1d])", "legendFormat": "Charged", "refId": "A", "interval": "1d" },
+        { "expr": "increase(axpert_energy_total_kwh{kind=\"battery_discharge\"}[1d])", "legendFormat": "Discharged", "refId": "B", "interval": "1d" }
+      ]
+    },
+    {
+      "id": 30, "type": "row", "title": "🔍 Power Comparison", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 33 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 31, "type": "timeseries",
+      "title": "All Power Sources — Stacked",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 34 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "custom": { "fillOpacity": 50, "lineWidth": 1, "spanNulls": true, "gradientMode": "opacity", "stacking": { "mode": "normal", "group": "A" } } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "PV" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }] },
+          { "matcher": { "id": "byName", "options": "Grid" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff5f7e" } }] },
+          { "matcher": { "id": "byName", "options": "Battery Discharge" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff8a3d" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "table", "placement": "right", "calcs": ["min", "mean", "max", "lastNotNull"] } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid", "refId": "B" },
+        { "expr": "axpert_inverter_metric{metric=\"battery_discharge_power\"}", "legendFormat": "Battery Discharge", "refId": "C" }
+      ]
+    },
+    {
+      "id": 32, "type": "timeseries",
+      "title": "Solar Coverage Ratio Over Time",
+      "description": "PV Power / Load Power — values above 1 mean surplus solar",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 43 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit", "decimals": 0,
+          "custom": { "fillOpacity": 15, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity", "thresholdsStyle": { "mode": "line" } },
+          "color": { "mode": "fixed", "fixedColor": "#14c6b7" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "green", "value": 1 }
+          ] }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_power\"} / clamp_min(axpert_inverter_metric{metric=\"ac_output_active_power\"}, 1)", "legendFormat": "PV / Load", "refId": "A" }]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}

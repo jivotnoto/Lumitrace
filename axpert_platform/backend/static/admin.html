@@ -11,8 +11,8 @@
     <header class="hero hero-admin">
       <div class="hero-copy">
         <p class="eyebrow">Protected Operations</p>
-        <h1>Admin & User Management</h1>
-        <p class="subcopy">Control local users, battery templates, inverter settings, and HTTPS from one cleaner operations workspace.</p>
+        <h1>Admin Panel</h1>
+        <p class="subcopy">Inverter configuration, battery profiles, user management, MQTT, and security — all in one place.</p>
       </div>
       <aside class="auth-panel glass-card">
         <nav class="top-nav">
@@ -21,430 +21,300 @@
           <a class="nav-link" href="/bms">BMS</a>
           <a class="nav-link active" href="/admin">Admin</a>
         </nav>
-        <form id="login-form" class="stacked auth-form">
-          <label>
-            <span>Username</span>
-            <input name="username" placeholder="admin" required>
-          </label>
-          <label>
-            <span>Password</span>
-            <input type="password" name="password" placeholder="password" required>
-          </label>
-          <div class="button-row">
+        <div id="auth-area">
+          <form id="login-form" class="login-inline">
+            <input name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
             <button type="submit">Sign In</button>
-            <button type="button" id="logout" class="ghost-button">Sign Out</button>
+          </form>
+          <div id="session-summary" class="session-bar hidden">
+            <span id="session-user-label" class="session-identity">Guest</span>
+            <button type="button" id="logout-compact" class="ghost-button-sm">Sign Out</button>
           </div>
-        </form>
-        <div id="session-state" class="session-state">Guest session</div>
-        <div id="session-summary" class="session-summary hidden">
-          <div>
-            <span class="panel-kicker">Session</span>
-            <strong id="session-user-label">Signed in</strong>
-          </div>
-          <button type="button" id="logout-compact" class="ghost-button">Sign Out</button>
         </div>
       </aside>
     </header>
 
     <main class="layout">
+      <!-- ── Sub Navigation ──────────────────────── -->
       <section class="panel">
         <nav class="sub-nav">
           <a href="#overview-section" class="sub-nav-link">Overview</a>
-          <a href="#users-section" class="sub-nav-link">Users & Account</a>
+          <a href="#inverter-section" class="sub-nav-link">Inverter</a>
           <a href="#battery-section" class="sub-nav-link">Battery</a>
-          <a href="#inverter-battery-settings-section" class="sub-nav-link">Inverter Settings</a>
+          <a href="#users-section" class="sub-nav-link">Users</a>
+          <a href="#mqtt-section" class="sub-nav-link">MQTT</a>
           <a href="#security-section" class="sub-nav-link">Security</a>
-          <a href="#controls-section" class="sub-nav-link">Controls</a>
           <a href="#audit-section" class="sub-nav-link">Audit</a>
         </nav>
       </section>
 
+      <!-- ── Overview ────────────────────────────── -->
       <section class="panel" id="overview-section">
         <div class="panel-header">
-          <div>
-            <p class="panel-kicker">Operations Snapshot</p>
-            <h2>Admin Overview</h2>
-          </div>
-          <p>Current system posture</p>
+          <div><p class="panel-kicker">Operations Snapshot</p><h2>System Overview</h2></div>
         </div>
         <div class="admin-overview-grid">
           <article class="admin-summary-card">
             <span>Session</span>
             <strong id="ops-session-title">Guest</strong>
-            <small id="ops-session-summary">Sign in as admin to unlock protected sections.</small>
+            <small id="ops-session-summary">Sign in to unlock protected sections.</small>
           </article>
           <article class="admin-summary-card">
             <span>Security</span>
             <strong id="ops-security-title">HTTP Only</strong>
-            <small id="ops-security-summary">HTTPS status and TLS posture.</small>
+            <small id="ops-security-summary">HTTPS status.</small>
           </article>
           <article class="admin-summary-card">
             <span>Battery Profile</span>
-            <strong id="ops-battery-title">No profile loaded</strong>
-            <small id="ops-battery-summary">Saved site battery template and balance mode.</small>
+            <strong id="ops-battery-title">No profile</strong>
+            <small id="ops-battery-summary">Battery template status.</small>
           </article>
           <article class="admin-summary-card">
             <span>BMS Link</span>
             <strong id="ops-bms-title">Not loaded</strong>
-            <small id="ops-bms-summary">Configured protocol and transport.</small>
+            <small id="ops-bms-summary">BMS protocol and transport.</small>
           </article>
         </div>
       </section>
 
-      <section class="panel admin-triple-grid" id="users-section">
-        <article class="admin-section-card">
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Users</p>
-              <h2>User Management</h2>
-            </div>
-            <p>Admin only</p>
-          </div>
-          <form id="create-user-form" class="stacked">
-            <div class="form-grid two-col">
-              <label><span>Username</span><input name="username" required></label>
-              <label><span>Password</span><input type="password" name="password" required></label>
-              <label><span>Role</span>
-                <select name="role">
-                  <option value="viewer">Viewer</option>
-                  <option value="operator">Operator</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </label>
-              <label><span>Action PIN</span><input name="action_pin" placeholder="optional for viewer"></label>
-            </div>
-            <button type="submit">Create User</button>
-          </form>
-          <ul id="user-list" class="plain-list"></ul>
-        </article>
-
-        <article class="admin-section-card">
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Platform</p>
-              <h2>System Settings</h2>
-            </div>
-            <p>Admin only</p>
-          </div>
-          <div class="info-banner">
-            <strong>Polling policy</strong>
-            <span>Solar Assistant-like responsiveness feels best around 2 seconds. Raise it when the host is under load.</span>
-          </div>
-          <form id="settings-form" class="stacked">
-            <div class="form-grid two-col">
-              <label><span>Polling interval (seconds)</span><input type="number" min="1" max="60" name="scan_interval" required></label>
-              <div class="admin-readout">
-                <span>Recommended range</span>
-                <strong>2s to 5s</strong>
-                <small>Fast enough for live flow without hammering the USB link.</small>
+      <!-- ── Inverter Settings ───────────────────── -->
+      <section class="panel" id="inverter-section">
+        <div class="panel-header">
+          <div><p class="panel-kicker">Inverter Configuration</p><h2>Operating Mode & Priorities</h2></div>
+          <p>Admin + PIN protected</p>
+        </div>
+        <div class="admin-split">
+          <!-- Dropdown settings -->
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Mode & Priority Settings</h3>
+            <form id="inverter-settings-form" class="stacked">
+              <div class="form-grid two-col">
+                <label><span>Output source priority</span><select name="output_source_priority" id="output-source-priority-select"></select></label>
+                <label><span>Charger source priority</span><select name="charger_source_priority" id="charger-source-priority-select"></select></label>
+                <label><span>Battery type</span><select name="battery_type" id="battery-type-select"></select></label>
+                <label><span>AC input range</span><select name="ac_input_range" id="ac-input-range-select"></select></label>
               </div>
-            </div>
-            <button type="submit">Save Interval</button>
-          </form>
-          <pre id="settings-status" class="code-block"></pre>
+              <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+              <button type="submit">Apply Settings</button>
+            </form>
+            <pre id="inverter-settings-status" class="code-block"></pre>
+          </article>
 
-          <div class="panel-header inline-top-gap">
-            <div>
-              <p class="panel-kicker">Home Assistant MQTT</p>
-              <h2>Broker & Discovery</h2>
-            </div>
-            <p>Admin + PIN protected</p>
-          </div>
-          <div class="info-banner compact-banner">
-            <strong>Local broker support</strong>
-            <span>Change the MQTT username and password here. When the local Mosquitto broker credentials are rotated, the page will tell you if a stack restart is needed.</span>
-          </div>
-          <form id="mqtt-config-form" class="stacked">
-            <div class="form-grid two-col">
-              <label>
-                <span>MQTT enabled</span>
-                <select name="mqtt_enabled">
-                  <option value="true">Enabled</option>
-                  <option value="false">Disabled</option>
-                </select>
-              </label>
-              <label><span>Broker host</span><input name="mqtt_host" placeholder="mosquitto" required></label>
-              <label><span>Broker port</span><input type="number" min="1" max="65535" name="mqtt_port" required></label>
-              <label><span>Username</span><input name="mqtt_username" required></label>
-              <label><span>New password</span><input type="password" name="mqtt_password" placeholder="leave blank to keep current password"></label>
-              <label><span>Topic prefix</span><input name="mqtt_topic_prefix" required></label>
-              <label><span>Discovery prefix</span><input name="mqtt_discovery_prefix" required></label>
-              <label><span>Client ID</span><input name="mqtt_client_id" required></label>
-              <label><span>Device name</span><input name="mqtt_device_name" required></label>
-              <label>
-                <span>MQTT discovery</span>
-                <select name="mqtt_discovery_enabled">
-                  <option value="true">Enabled</option>
-                  <option value="false">Disabled</option>
-                </select>
-              </label>
-              <label>
-                <span>Enable MQTT control topics</span>
-                <select name="mqtt_enable_commands">
-                  <option value="false">Disabled</option>
-                  <option value="true">Enabled</option>
-                </select>
-              </label>
-            </div>
-            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
-            <button type="submit">Save MQTT Settings</button>
-          </form>
-          <pre id="mqtt-config-status" class="code-block"></pre>
+          <!-- Voltage & Current settings -->
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Voltage & Current Limits</h3>
+            <form id="inverter-numeric-form" class="stacked">
+              <div class="form-grid two-col" id="numeric-settings-grid">
+                <!-- Populated by JS from /api/v1/inverter/settings/numeric -->
+              </div>
+              <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+              <button type="submit">Apply Voltage / Current</button>
+            </form>
+            <pre id="inverter-numeric-status" class="code-block"></pre>
+          </article>
+        </div>
 
-          <div class="info-banner compact-banner inline-top-gap">
-            <strong>Apply local broker credential changes</strong>
-            <span>When the backend reports restart_required, use this button to restart the managed Mosquitto broker and reconnect the MQTT client.</span>
-          </div>
-          <form id="restart-stack-form" class="stacked">
-            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
-            <button type="submit">Restart Stack</button>
-          </form>
-          <pre id="restart-stack-status" class="code-block"></pre>
-        </article>
-
-        <article class="admin-section-card">
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Account</p>
-              <h2>Password & Action PIN</h2>
-            </div>
-            <p>Authenticated user</p>
-          </div>
-          <div class="info-banner">
-            <strong>Secret rotation</strong>
-            <span>Use your current password or current action PIN to change the login password, the action PIN, or both.</span>
-          </div>
-          <form id="account-secrets-form" class="stacked">
-            <label><span>Current password or PIN</span><input type="password" name="current_secret" required></label>
-            <label><span>New password</span><input type="password" name="new_password" placeholder="leave blank to keep current password"></label>
-            <label><span>New action PIN</span><input type="password" name="new_action_pin" placeholder="leave blank to keep current PIN"></label>
-            <button type="submit">Update Secrets</button>
-          </form>
-          <pre id="account-secrets-status" class="code-block"></pre>
-        </article>
+        <!-- Current inverter readings -->
+        <div class="admin-split inline-top-gap">
+          <article class="admin-section-card">
+            <div class="panel-header"><div><p class="panel-kicker">Configured</p><h3>Inverter Battery Settings</h3></div></div>
+            <div id="battery-current-cards" class="stats-grid compact-stats"></div>
+          </article>
+          <article class="admin-section-card">
+            <div class="panel-header"><div><p class="panel-kicker">Live</p><h3>Measured Values</h3></div></div>
+            <div id="battery-live-cards" class="stats-grid compact-stats"></div>
+          </article>
+        </div>
       </section>
 
+      <!-- ── Battery Profile ─────────────────────── -->
       <section class="panel" id="battery-section">
         <div class="panel-header">
-          <div>
-            <p class="panel-kicker">Battery Planning</p>
-            <h2>Battery Profiles, Commissioning, And Live Battery Context</h2>
-          </div>
+          <div><p class="panel-kicker">Battery Planning</p><h2>Profile & Commissioning</h2></div>
           <p>Admin + PIN protected</p>
         </div>
         <div class="admin-battery-grid">
           <aside class="admin-sidebar">
             <article class="admin-section-card">
-              <div class="panel-header">
-                <div>
-                  <p class="panel-kicker">Profiles</p>
-                  <h2>Battery Presets</h2>
-                </div>
-                <p>Quick switching</p>
-              </div>
-              <label>
-                <span>Admin PIN / Password for preset actions</span>
-                <input type="password" id="battery-preset-secret" placeholder="required to apply presets">
-              </label>
+              <h3 class="section-subtitle">Quick Presets</h3>
+              <label><span>Admin PIN for presets</span><input type="password" id="battery-preset-secret" placeholder="required"></label>
               <div id="battery-preset-cards" class="stats-grid"></div>
             </article>
-
             <article class="admin-section-card">
-              <div class="panel-header">
-                <div>
-                  <p class="panel-kicker">Pack Summary</p>
-                  <h2>Commissioning Template</h2>
-                </div>
-                <p>Local profile math</p>
-              </div>
+              <h3 class="section-subtitle">Template Summary</h3>
               <div id="battery-template-cards" class="stats-grid"></div>
-              <div class="info-banner compact-banner">
-                <strong>Local vs live</strong>
-                <span>This template is your saved site profile. The live cards on the right come from current inverter polling.</span>
-              </div>
             </article>
           </aside>
 
           <div class="admin-main">
             <article class="admin-section-card">
-              <div class="panel-header">
-                <div>
-                  <p class="panel-kicker">Battery</p>
-                  <h2>Battery Profile</h2>
-                </div>
-                <p>Admin only</p>
-              </div>
+              <h3 class="section-subtitle">Battery Profile Editor</h3>
               <form id="battery-profile-form" class="stacked">
                 <div class="form-grid three-col">
                   <label><span>Profile name</span><input name="profile_name" required></label>
                   <label><span>Chemistry</span><input name="chemistry" placeholder="LiFePO4"></label>
-                  <label><span>Battery model</span><input name="battery_model" placeholder="51.2V 300Ah 15.36kWh"></label>
-                  <label><span>Total battery Ah</span><input type="number" step="0.1" name="total_ah"></label>
-                  <label><span>Number of cells</span><input type="number" step="1" name="cell_count"></label>
-                  <label><span>Nominal cell voltage</span><input type="number" step="0.01" name="nominal_cell_voltage"></label>
-                  <label><span>Working voltage min pack</span><input type="number" step="0.1" name="working_voltage_min_pack"></label>
-                  <label><span>Working voltage max pack</span><input type="number" step="0.1" name="working_voltage_max_pack"></label>
-                  <label>
-                    <span>Enable top balance template</span>
-                    <select name="top_balance_enabled">
-                      <option value="false">Disabled</option>
-                      <option value="true">Enabled</option>
-                    </select>
-                  </label>
-                  <label><span>Top balance cell voltage</span><input type="number" step="0.01" name="top_balance_cell_voltage"></label>
-                  <label><span>Float pack voltage</span><input type="number" step="0.1" name="float_voltage_pack"></label>
-                  <label><span>Absorb pack voltage</span><input type="number" step="0.1" name="absorb_voltage_pack"></label>
-                  <label><span>Low cutoff pack voltage</span><input type="number" step="0.1" name="low_cutoff_pack"></label>
-                  <label><span>Back to grid voltage</span><input type="number" step="0.1" name="back_to_grid_voltage"></label>
-                  <label><span>Back to discharge voltage</span><input type="number" step="0.1" name="back_to_discharge_voltage"></label>
-                  <label><span>Rated charge/discharge current</span><input type="number" step="1" name="rated_charge_discharge_current"></label>
-                  <label><span>Max charge current</span><input type="number" step="1" name="max_charge_current"></label>
-                  <label><span>Max discharge current</span><input type="number" step="1" name="max_discharge_current"></label>
-                  <label>
-                    <span>Enable daily life-preserving profile</span>
-                    <select name="daily_profile_enabled">
-                      <option value="true">Enabled</option>
-                      <option value="false">Disabled</option>
-                    </select>
-                  </label>
-                  <label><span>Daily max DoD percent</span><input type="number" step="1" name="daily_max_dod_percent"></label>
-                  <label><span>Daily reserve SOC percent</span><input type="number" step="1" name="daily_reserve_soc_percent"></label>
-                  <label><span>Daily target max SOC percent</span><input type="number" step="1" name="daily_target_max_soc_percent"></label>
+                  <label><span>Battery model</span><input name="battery_model" placeholder="51.2V 300Ah"></label>
+                  <label><span>Total Ah</span><input type="number" step="0.1" name="total_ah"></label>
+                  <label><span>Cell count</span><input type="number" step="1" name="cell_count"></label>
+                  <label><span>Nominal cell V</span><input type="number" step="0.01" name="nominal_cell_voltage"></label>
+                  <label><span>Min pack V</span><input type="number" step="0.1" name="working_voltage_min_pack"></label>
+                  <label><span>Max pack V</span><input type="number" step="0.1" name="working_voltage_max_pack"></label>
+                  <label><span>Top balance</span><select name="top_balance_enabled"><option value="false">Disabled</option><option value="true">Enabled</option></select></label>
+                  <label><span>Top balance cell V</span><input type="number" step="0.01" name="top_balance_cell_voltage"></label>
+                  <label><span>Float pack V</span><input type="number" step="0.1" name="float_voltage_pack"></label>
+                  <label><span>Absorb pack V</span><input type="number" step="0.1" name="absorb_voltage_pack"></label>
+                  <label><span>Cutoff pack V</span><input type="number" step="0.1" name="low_cutoff_pack"></label>
+                  <label><span>Back-to-grid V</span><input type="number" step="0.1" name="back_to_grid_voltage"></label>
+                  <label><span>Back-to-discharge V</span><input type="number" step="0.1" name="back_to_discharge_voltage"></label>
+                  <label><span>Rated charge/discharge A</span><input type="number" step="1" name="rated_charge_discharge_current"></label>
+                  <label><span>Max charge A</span><input type="number" step="1" name="max_charge_current"></label>
+                  <label><span>Max discharge A</span><input type="number" step="1" name="max_discharge_current"></label>
+                  <label><span>Daily profile</span><select name="daily_profile_enabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+                  <label><span>Max DoD %</span><input type="number" step="1" name="daily_max_dod_percent"></label>
+                  <label><span>Reserve SOC %</span><input type="number" step="1" name="daily_reserve_soc_percent"></label>
+                  <label><span>Target max SOC %</span><input type="number" step="1" name="daily_target_max_soc_percent"></label>
                 </div>
-                <label><span>Notes</span><textarea name="notes" rows="4" placeholder="Installer notes, balancing notes, serial numbers..."></textarea></label>
-                <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+                <label><span>Notes</span><textarea name="notes" rows="3" placeholder="Installer notes, serial numbers..."></textarea></label>
+                <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
                 <button type="submit">Save Battery Profile</button>
               </form>
               <pre id="battery-profile-status" class="code-block"></pre>
             </article>
-
-            <div class="admin-inline-metrics-grid">
-              <article class="admin-section-card">
-                <div class="panel-header">
-                  <div>
-                    <p class="panel-kicker">Battery</p>
-                    <h2>Current Inverter Battery Settings</h2>
-                  </div>
-                  <p>Queried from system</p>
-                </div>
-                <div id="battery-current-cards" class="stats-grid"></div>
-              </article>
-
-              <article class="admin-section-card">
-                <div class="panel-header">
-                  <div>
-                    <p class="panel-kicker">Live Battery</p>
-                    <h2>Current Measured Values</h2>
-                  </div>
-                  <p>Live poll</p>
-                </div>
-                <div id="battery-live-cards" class="stats-grid"></div>
-              </article>
-            </div>
           </div>
         </div>
       </section>
 
-      <section class="panel admin-section-card" id="inverter-battery-settings-section">
+      <!-- ── Users & Account ─────────────────────── -->
+      <section class="panel" id="users-section">
         <div class="panel-header">
-          <div>
-            <p class="panel-kicker">Inverter Battery Settings</p>
-            <h2>Dropdown-Based Inverter Configuration</h2>
-          </div>
+          <div><p class="panel-kicker">Access Control</p><h2>Users & Account</h2></div>
+        </div>
+        <div class="admin-split">
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Create User</h3>
+            <form id="create-user-form" class="stacked">
+              <div class="form-grid two-col">
+                <label><span>Username</span><input name="username" required></label>
+                <label><span>Password</span><input type="password" name="password" required></label>
+                <label><span>Role</span><select name="role"><option value="viewer">Viewer</option><option value="operator">Operator</option><option value="admin">Admin</option></select></label>
+                <label><span>Action PIN</span><input name="action_pin" placeholder="optional for viewer"></label>
+              </div>
+              <button type="submit">Create User</button>
+            </form>
+            <ul id="user-list" class="plain-list"></ul>
+          </article>
+
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Change Password & PIN</h3>
+            <form id="account-secrets-form" class="stacked">
+              <div class="form-grid two-col">
+                <label><span>Current password or PIN</span><input type="password" name="current_secret" required></label>
+                <label><span>New password</span><input type="password" name="new_password" placeholder="leave blank to keep"></label>
+                <label><span>New action PIN</span><input type="password" name="new_action_pin" placeholder="leave blank to keep"></label>
+              </div>
+              <button type="submit">Update Secrets</button>
+            </form>
+            <pre id="account-secrets-status" class="code-block"></pre>
+
+            <div class="inline-top-gap">
+              <h3 class="section-subtitle">System Settings</h3>
+              <form id="settings-form" class="stacked">
+                <div class="form-grid two-col">
+                  <label><span>Polling interval (s)</span><input type="number" min="1" max="60" name="scan_interval" required></label>
+                  <div class="admin-readout"><span>Recommended</span><strong>2s – 5s</strong></div>
+                </div>
+                <button type="submit">Save Interval</button>
+              </form>
+              <pre id="settings-status" class="code-block"></pre>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ── MQTT ────────────────────────────────── -->
+      <section class="panel" id="mqtt-section">
+        <div class="panel-header">
+          <div><p class="panel-kicker">Home Assistant</p><h2>MQTT Broker & Discovery</h2></div>
           <p>Admin + PIN protected</p>
         </div>
-        <div class="info-banner">
-          <strong>Change control</strong>
-          <span>Only changed values are sent. These dropdowns mirror the supported settings we currently expose for your Voltronic-style inverter family.</span>
-        </div>
-        <form id="inverter-settings-form" class="stacked">
-          <div class="form-grid two-col">
-            <label>
-              <span>Battery type</span>
-              <select name="battery_type" id="battery-type-select"></select>
-            </label>
-            <label>
-              <span>AC input range</span>
-              <select name="ac_input_range" id="ac-input-range-select"></select>
-            </label>
-            <label>
-              <span>Output source priority</span>
-              <select name="output_source_priority" id="output-source-priority-select"></select>
-            </label>
-            <label>
-              <span>Charger source priority</span>
-              <select name="charger_source_priority" id="charger-source-priority-select"></select>
-            </label>
-          </div>
-          <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
-          <button type="submit">Apply Inverter Settings</button>
-        </form>
-        <pre id="inverter-settings-status" class="code-block"></pre>
-      </section>
+        <div class="admin-split">
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Broker Configuration</h3>
+            <form id="mqtt-config-form" class="stacked">
+              <div class="form-grid three-col">
+                <label><span>MQTT enabled</span><select name="mqtt_enabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+                <label><span>Broker host</span><input name="mqtt_host" placeholder="mosquitto" required></label>
+                <label><span>Port</span><input type="number" min="1" max="65535" name="mqtt_port" required></label>
+                <label><span>Username</span><input name="mqtt_username" required></label>
+                <label><span>New password</span><input type="password" name="mqtt_password" placeholder="leave blank to keep"></label>
+                <label><span>Topic prefix</span><input name="mqtt_topic_prefix" required></label>
+                <label><span>Discovery prefix</span><input name="mqtt_discovery_prefix" required></label>
+                <label><span>Client ID</span><input name="mqtt_client_id" required></label>
+                <label><span>Device name</span><input name="mqtt_device_name" required></label>
+                <label><span>Discovery</span><select name="mqtt_discovery_enabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+                <label><span>Control topics</span><select name="mqtt_enable_commands"><option value="false">Disabled</option><option value="true">Enabled</option></select></label>
+              </div>
+              <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+              <button type="submit">Save MQTT Settings</button>
+            </form>
+            <pre id="mqtt-config-status" class="code-block"></pre>
+          </article>
 
-      <section class="panel split" id="security-section">
-        <div class="admin-section-card">
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Security</p>
-              <h2>TLS / HTTPS</h2>
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Restart Managed Broker</h3>
+            <div class="info-banner compact-banner">
+              <strong>Credential changes</strong>
+              <span>After changing MQTT credentials, use this to restart the local Mosquitto broker and reconnect.</span>
             </div>
-            <p>Port 8443</p>
-          </div>
-          <div class="info-banner">
-            <strong>HTTPS activation</strong>
-            <span>Generating or importing a certificate prepares HTTPS. The app listener must be restarted afterwards so port 8443 comes up with TLS.</span>
-          </div>
-          <div class="action-group">
-            <button id="generate-cert">Generate Self-Signed Certificate</button>
-          </div>
-          <form id="tls-form" class="stacked">
-            <label><span>Certificate PEM</span><input type="file" name="cert" required></label>
-            <label><span>Key PEM</span><input type="file" name="key" required></label>
-            <button type="submit">Import Certificate</button>
-          </form>
-          <pre id="tls-status" class="code-block"></pre>
-        </div>
-
-        <div id="controls-section" class="admin-section-card">
-          <div class="panel-header">
-            <div>
-              <p class="panel-kicker">Protected Controls</p>
-              <h2>Inverter Commands</h2>
-            </div>
-            <p>Operator / Admin</p>
-          </div>
-          <div id="preset-buttons" class="preset-grid"></div>
-          <form id="control-form" class="stacked">
-            <label>
-              <span>Action</span>
-              <select name="command_name">
-                <option value="set_ac_input_range">AC Input Range</option>
-                <option value="set_output_source_priority">Output Source Priority</option>
-                <option value="set_charger_source_priority">Charger Source Priority</option>
-                <option value="set_battery_type">Battery Type</option>
-              </select>
-            </label>
-            <label>
-              <span>Raw Command</span>
-              <input name="command" placeholder="PGR01" required>
-            </label>
-            <label>
-              <span>Action PIN / Password</span>
-              <input type="password" name="action_secret" required>
-            </label>
-            <button type="submit">Send Command</button>
-          </form>
-          <pre id="command-result" class="code-block"></pre>
+            <form id="restart-stack-form" class="stacked">
+              <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+              <button type="submit">Restart Stack</button>
+            </form>
+            <pre id="restart-stack-status" class="code-block"></pre>
+          </article>
         </div>
       </section>
 
+      <!-- ── Security & Controls ─────────────────── -->
+      <section class="panel" id="security-section">
+        <div class="panel-header">
+          <div><p class="panel-kicker">Security & Commands</p><h2>TLS & Inverter Controls</h2></div>
+        </div>
+        <div class="admin-split">
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">TLS / HTTPS</h3>
+            <div class="action-group"><button id="generate-cert">Generate Self-Signed Certificate</button></div>
+            <form id="tls-form" class="stacked">
+              <div class="form-grid two-col">
+                <label><span>Certificate PEM</span><input type="file" name="cert" required></label>
+                <label><span>Key PEM</span><input type="file" name="key" required></label>
+              </div>
+              <button type="submit">Import Certificate</button>
+            </form>
+            <pre id="tls-status" class="code-block"></pre>
+          </article>
+
+          <article id="controls-section" class="admin-section-card">
+            <h3 class="section-subtitle">Raw Inverter Commands</h3>
+            <div id="preset-buttons" class="preset-grid"></div>
+            <form id="control-form" class="stacked">
+              <div class="form-grid three-col">
+                <label><span>Action</span><select name="command_name"><option value="set_ac_input_range">AC Input Range</option><option value="set_output_source_priority">Output Source Priority</option><option value="set_charger_source_priority">Charger Source Priority</option><option value="set_battery_type">Battery Type</option></select></label>
+                <label><span>Raw Command</span><input name="command" placeholder="PGR01" required></label>
+                <label><span>Action PIN</span><input type="password" name="action_secret" required></label>
+              </div>
+              <button type="submit">Send Command</button>
+            </form>
+            <pre id="command-result" class="code-block"></pre>
+          </article>
+        </div>
+      </section>
+
+      <!-- ── Audit ───────────────────────────────── -->
       <section class="panel admin-section-card" id="audit-section">
         <div class="panel-header">
-          <div>
-            <p class="panel-kicker">Audit</p>
-            <h2>Event Feed</h2>
-          </div>
+          <div><p class="panel-kicker">Audit</p><h2>Event Feed</h2></div>
           <p>Recent admin and command activity</p>
         </div>
         <ul id="audit-list" class="plain-list"></ul>

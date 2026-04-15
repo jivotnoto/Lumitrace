@@ -54,21 +54,15 @@
             <div id="notification-list" class="notification-list"></div>
           </div>
         </div>
-        <form id="login-form" class="stacked">
-          <label>
-            <span>Username</span>
-            <input name="username" placeholder="admin" required>
-          </label>
-          <label>
-            <span>Password</span>
-            <input type="password" name="password" placeholder="password" required>
-          </label>
-          <div class="button-row">
-            <button type="submit">Sign In</button>
-            <button type="button" id="logout" class="ghost-button">Sign Out</button>
-          </div>
+        <form id="login-form" class="login-inline">
+          <input name="username" placeholder="Username" required>
+          <input type="password" name="password" placeholder="Password" required>
+          <button type="submit">Sign In</button>
         </form>
-        <div id="session-state" class="session-state">Guest session</div>
+        <div id="session-summary" class="session-bar hidden">
+          <span id="session-user-label" class="session-label">Guest</span>
+          <button type="button" id="logout-compact" class="ghost-button-sm">Sign Out</button>
+        </div>
       </aside>
     </header>
 

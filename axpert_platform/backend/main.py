@@ -180,6 +180,15 @@ WRITE_COMMANDS = {
     "set_battery_type": ["PBT00", "PBT01", "PBT02"],
 }
 
+# Numeric write commands: prefix + formatted value
+NUMERIC_WRITE_COMMANDS: dict[str, dict[str, Any]] = {
+    "set_battery_bulk_voltage": {"prefix": "PCVV", "min": 42.0, "max": 58.4, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
+    "set_battery_float_voltage": {"prefix": "PBFT", "min": 42.0, "max": 58.4, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
+    "set_battery_cutoff_voltage": {"prefix": "PSDV", "min": 40.0, "max": 54.0, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
+    "set_max_charging_current": {"prefix": "MNCHGC", "min": 0, "max": 120, "step": 10, "format": "{:03d}", "unit": "A"},
+    "set_max_utility_charging_current": {"prefix": "MUCHGC", "min": 0, "max": 60, "step": 10, "format": "{:03d}", "unit": "A"},
+}
+
 COMMAND_PRESETS = [
     {"group": "AC Input Range", "label": "Appliance / Generator friendly", "command_name": "set_ac_input_range", "command": "PGR00"},
     {"group": "AC Input Range", "label": "UPS / Tight grid range", "command_name": "set_ac_input_range", "command": "PGR01"},
@@ -602,7 +611,7 @@ async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
         "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
         "https_port": settings.https_port,
         "grafana_url": "/grafana/d/volmon-overview",
-        "prometheus_url": "http://localhost:9090",
+        "prometheus_url": "/prometheus/",
         "latest_sample": latest,
         "last_error": state.poller.last_error,
     }
@@ -625,6 +634,8 @@ def _enforce_authenticated(principal: Principal) -> None:
 
 def _grafana_upstream_url(request: Request, path: str = "") -> str:
     upstream_url = settings.grafana_internal_url.rstrip("/")
+    # Grafana serves from /grafana/ sub-path; map our /grafana/<path> to upstream /grafana/<path>
+    upstream_url = f"{upstream_url}/grafana"
     if path:
         upstream_url = f"{upstream_url}/{path.lstrip('/')}"
     else:
@@ -638,7 +649,7 @@ def _grafana_proxy_request_headers(request: Request) -> dict[str, str]:
     headers = {
         key: value
         for key, value in request.headers.items()
-        if key.lower() not in HOP_BY_HOP_HEADERS and key.lower() != "cookie"
+        if key.lower() not in HOP_BY_HOP_HEADERS
     }
     headers["x-forwarded-host"] = request.headers.get("host", "")
     headers["x-forwarded-proto"] = request.url.scheme
@@ -654,12 +665,12 @@ def _grafana_proxy_response_headers(upstream_response: httpx.Response) -> dict[s
         for key, value in upstream_response.headers.items()
         if key.lower() not in HOP_BY_HOP_HEADERS
     }
+    # Grafana already uses /grafana/ sub-path so Location headers are correct as-is.
+    # Only rewrite internal container URLs if present.
     location = headers.get("location")
     upstream_base = settings.grafana_internal_url.rstrip("/")
     if location and location.startswith(upstream_base):
-        headers["location"] = location.replace(upstream_base, "/grafana", 1)
-    elif location and location.startswith("/") and not location.startswith("/grafana"):
-        headers["location"] = f"/grafana{location}"
+        headers["location"] = location.replace(upstream_base, "", 1)
     return headers
 
 
@@ -688,6 +699,60 @@ async def grafana_proxy_root(request: Request, principal: Principal = Depends(pr
 @app.api_route("/grafana/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
 async def grafana_proxy_path(path: str, request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
     return await _proxy_grafana_request(request, path, principal)
+
+
+# ── Prometheus reverse proxy ──────────────────────────────────────
+
+def _prometheus_upstream_url(request: Request, path: str = "") -> str:
+    upstream = settings.prometheus_internal_url.rstrip("/")
+    if path:
+        upstream = f"{upstream}/{path.lstrip('/')}"
+    else:
+        upstream = f"{upstream}/"
+    if request.url.query:
+        upstream = f"{upstream}?{request.url.query}"
+    return upstream
+
+
+async def _proxy_prometheus_request(request: Request, path: str, principal: Principal) -> Response:
+    _enforce_authenticated(principal)
+    headers = {
+        key: value
+        for key, value in request.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS and key.lower() != "cookie"
+    }
+    headers["x-forwarded-host"] = request.headers.get("host", "")
+    headers["x-forwarded-proto"] = request.url.scheme
+    if request.client:
+        headers["x-real-ip"] = request.client.host
+    async with httpx.AsyncClient(follow_redirects=False, timeout=60.0) as client:
+        upstream_response = await client.request(
+            request.method,
+            _prometheus_upstream_url(request, path),
+            headers=headers,
+            content=await request.body(),
+        )
+    resp_headers = {
+        key: value
+        for key, value in upstream_response.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS
+    }
+    return Response(
+        content=upstream_response.content,
+        status_code=upstream_response.status_code,
+        headers=resp_headers,
+        media_type=upstream_response.headers.get("content-type"),
+    )
+
+
+@app.api_route("/prometheus", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
+async def prometheus_proxy_root(request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
+    return await _proxy_prometheus_request(request, "", principal)
+
+
+@app.api_route("/prometheus/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
+async def prometheus_proxy_path(path: str, request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
+    return await _proxy_prometheus_request(request, path, principal)
 
 
 @app.get("/api/v1/inverter/current")
@@ -778,6 +843,14 @@ async def inverter_setting_options(
 ) -> dict[str, Any]:
     _enforce_guest_read(principal)
     return INVERTER_SETTING_OPTIONS
+
+
+@app.get("/api/v1/inverter/settings/numeric")
+async def inverter_numeric_options(
+    principal: Principal = Depends(principal_from_request),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return {key: {"min": spec["min"], "max": spec["max"], "step": spec["step"], "unit": spec["unit"]} for key, spec in NUMERIC_WRITE_COMMANDS.items()}
 
 
 @app.put("/api/v1/battery/profile")
@@ -1346,7 +1419,21 @@ async def inverter_command(
 
     allowed = WRITE_COMMANDS.get(command_name)
     raw_command = payload.get("command")
-    if not allowed or raw_command not in allowed:
+
+    # Check numeric commands
+    numeric_spec = NUMERIC_WRITE_COMMANDS.get(command_name)
+    if numeric_spec:
+        try:
+            value = float(payload.get("value", raw_command or ""))
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid numeric value")
+        if value < numeric_spec["min"] or value > numeric_spec["max"]:
+            raise HTTPException(status_code=400, detail=f"Value out of range [{numeric_spec['min']}..{numeric_spec['max']}]")
+        if isinstance(numeric_spec["min"], int):
+            value = int(value)
+        formatted = numeric_spec["format"].format(value)
+        raw_command = f"{numeric_spec['prefix']}{formatted}"
+    elif not allowed or raw_command not in allowed:
         state.db.record_audit_event(principal.username, "command_blocked", "failure", {"command": command_name, "payload": payload})
         raise HTTPException(status_code=400, detail="Unsupported command")
 

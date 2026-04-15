@@ -922,3 +922,370 @@ textarea:focus-visible {
   top: 0;
   z-index: 1;
 }
+
+/* ── Chart container ───────────────────────────────────────────── */
+.chart-container {
+  position: relative;
+  width: 100%;
+  height: 340px;
+  margin-top: 0.5rem;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* ── 4-col filter grid ─────────────────────────────────────────── */
+.filters-grid-4col {
+  grid-template-columns: repeat(2, minmax(140px, 1fr)) minmax(160px, 1fr) auto;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: end;
+}
+
+.filter-actions button {
+  white-space: nowrap;
+}
+
+/* ── Table search ──────────────────────────────────────────────── */
+.table-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.table-search-input {
+  width: 220px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid rgba(154,192,230,0.15);
+  background: rgba(5,17,31,0.9);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.table-search-input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* ── Numeric cells ─────────────────────────────────────────────── */
+.num-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Pagination ────────────────────────────────────────────────── */
+.table-pagination {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 1rem;
+  flex-wrap: wrap;
+}
+
+.page-btn {
+  width: auto;
+  min-width: 2.4rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(154,192,230,0.15);
+  background: rgba(11,20,35,0.7);
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.page-btn:hover:not(.disabled) {
+  background: rgba(20,40,70,0.9);
+  border-color: rgba(120,190,255,0.4);
+}
+
+.page-btn.active {
+  background: linear-gradient(135deg, var(--accent), #ffb34d);
+  color: #081018;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.page-btn.disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ── Metric range labels ───────────────────────────────────────── */
+.metric-range-label {
+  color: var(--muted);
+  font-size: 0.82em;
+  opacity: 0.8;
+}
+
+.metric-range-sep {
+  margin: 0 0.25em;
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+@media (max-width: 980px) {
+  .filters-grid-4col {
+    grid-template-columns: 1fr;
+  }
+  .filter-actions {
+    flex-direction: column;
+  }
+  .table-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .table-search-input {
+    width: 100%;
+  }
+  .chart-container {
+    height: 260px;
+  }
+}
+
+/* ── Admin compact layout ──────────────────────────────────────── */
+.login-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.login-inline input {
+  flex: 1 1 120px;
+  min-width: 100px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(154,192,230,0.15);
+  background: rgba(5,17,31,0.9);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.login-inline button {
+  flex-shrink: 0;
+}
+
+.session-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 1rem;
+  border-radius: 14px;
+  background: rgba(11,28,48,0.7);
+  border: 1px solid rgba(136,183,224,0.12);
+  font-size: 0.88rem;
+}
+
+.session-bar .session-label {
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+.session-bar .session-identity {
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+.compact-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.5rem;
+}
+
+.ghost-button-sm {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255,102,124,0.35);
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.ghost-button-sm:hover {
+  background: rgba(255,102,124,0.12);
+  border-color: var(--danger);
+}
+
+/* Sub-navigation */
+.admin-subnav {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0.75rem 0;
+  flex-wrap: wrap;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: rgba(9,22,40,0.6);
+  border: 1px solid var(--border);
+}
+
+.admin-subnav a {
+  padding: 0.4rem 0.9rem;
+  border-radius: 10px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: color 0.15s, background 0.15s;
+}
+
+.admin-subnav a:hover,
+.admin-subnav a.active {
+  color: var(--text);
+  background: rgba(20,40,70,0.7);
+}
+
+/* Section subtitles */
+.section-subtitle {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--accent-2);
+  letter-spacing: 0.06em;
+}
+
+/* Two-column split for admin panels */
+.admin-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 860px) {
+  .admin-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Compact stat cards */
+.compact-stat {
+  padding: 0.6rem 0.85rem;
+}
+
+.compact-stat span {
+  font-size: 0.72rem;
+}
+
+.compact-stat strong {
+  font-size: 1rem;
+}
+
+/* Compact form fields */
+.compact-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.compact-field span,
+.compact-field label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.compact-field input,
+.compact-field select {
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid rgba(154,192,230,0.15);
+  background: rgba(5,17,31,0.9);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+/* Numeric settings grid */
+.numeric-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.75rem;
+}
+
+.numeric-settings-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.numeric-settings-grid input {
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(154,192,230,0.15);
+  background: rgba(5,17,31,0.9);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+/* Pill for roles */
+.role-pill {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(20,198,183,0.15);
+  color: var(--accent-2);
+}
+
+/* Preset group grid */
+.preset-group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.preset-group h3 {
+  font-size: 0.85rem;
+  margin: 0.75rem 0 0.25rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Overview operations grid */
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.75rem;
+}
+
+.ops-card {
+  padding: 0.7rem 1rem;
+  border-radius: 14px;
+  background: rgba(11,28,48,0.55);
+  border: 1px solid var(--border);
+}
+
+.ops-card h4 {
+  margin: 0 0 0.2rem;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.ops-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.hidden { display: none !important; }

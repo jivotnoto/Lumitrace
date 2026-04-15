@@ -24,9 +24,18 @@ async function api(path, options = {}) {
 
 function updateSessionState(session) {
   state.session = session;
-  document.getElementById("session-state").textContent = session.authenticated
-    ? `Signed in as ${session.username} (${session.role})`
-    : "Guest session";
+  const loginForm = document.getElementById("login-form");
+  const summary = document.getElementById("session-summary");
+  const label = document.getElementById("session-user-label");
+  if (session.authenticated) {
+    loginForm.classList.add("hidden");
+    summary.classList.remove("hidden");
+    label.textContent = `${session.username} · ${session.role}`;
+  } else {
+    loginForm.classList.remove("hidden");
+    summary.classList.add("hidden");
+    label.textContent = "Guest";
+  }
 }
 
 function renderBmsStatus(status) {
@@ -177,7 +186,7 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
   }
 });
 
-document.getElementById("logout").addEventListener("click", async () => {
+document.getElementById("logout-compact").addEventListener("click", async () => {
   await api("/api/v1/auth/logout", { method: "POST" });
   updateSessionState({ username: "guest", role: "guest", authenticated: false });
 });
