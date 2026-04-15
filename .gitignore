@@ -2,6 +2,11 @@ __pycache__/
 *.pyc
 .venv/
 .env
+android-app/.gradle/
+android-app/.idea/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
 data/
 upstream/
 volmon-work/
