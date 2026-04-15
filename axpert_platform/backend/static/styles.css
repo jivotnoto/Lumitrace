@@ -337,6 +337,15 @@ h3 { font-size: 1rem; }
   color: var(--muted);
 }
 
+.metric-card-wide {
+  grid-column: 1 / -1;
+}
+
+.stat-card-muted,
+.metric-card-wide {
+  background: linear-gradient(180deg, rgba(18, 31, 48, 0.96), rgba(8, 22, 38, 0.92));
+}
+
 .accent-card {
   background: linear-gradient(180deg, rgba(24, 55, 80, 0.98), rgba(11, 28, 48, 0.94));
 }
@@ -452,6 +461,22 @@ button:hover {
 
 .session-state {
   margin-top: 0.8rem;
+  color: var(--muted);
+}
+
+.session-state.is-loading {
+  color: var(--accent-2);
+}
+
+.session-state.is-error {
+  color: var(--danger);
+}
+
+.empty-state {
+  padding: 1rem;
+  border-radius: 18px;
+  border: 1px solid rgba(138, 183, 224, 0.12);
+  background: rgba(255,255,255,0.04);
   color: var(--muted);
 }
 

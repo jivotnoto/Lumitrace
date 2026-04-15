@@ -4,10 +4,35 @@ async function api(path) {
   return response.json();
 }
 
+const statisticsSummary = document.getElementById("statistics-summary");
+const statisticsTotals = document.getElementById("statistics-totals");
+const statisticsMetrics = document.getElementById("statistics-metrics");
+const bucketCaption = document.getElementById("bucket-caption");
+const bucketTable = document.getElementById("bucket-table");
+const bmsHealthCards = document.getElementById("bms-health-cards");
+const bmsHealthCaption = document.getElementById("bms-health-caption");
+const windowForm = document.getElementById("window-form");
+const periodSelect = document.getElementById("period-select");
+const pointsSelect = document.getElementById("points-select");
+const refreshButton = windowForm.querySelector("button[type='submit']");
+
+let activeRequestId = 0;
+
 function configureObservabilityLinks() {
   const host = window.location.hostname || "localhost";
   document.getElementById("grafana-link").href = `http://${host}:3001/d/volmon-overview`;
   document.getElementById("prometheus-link").href = `http://${host}:9090`;
+}
+
+function setSummary(message, tone = "idle") {
+  statisticsSummary.textContent = message;
+  statisticsSummary.classList.toggle("is-loading", tone === "loading");
+  statisticsSummary.classList.toggle("is-error", tone === "error");
+}
+
+function setLoadingState(isLoading) {
+  refreshButton.disabled = isLoading;
+  refreshButton.textContent = isLoading ? "Loading..." : "Refresh View";
 }
 
 function titleCase(value) {
@@ -48,7 +73,6 @@ function renderTotals(data) {
   ];
 
   document.getElementById("statistics-totals").innerHTML = cards.join("");
-  document.getElementById("statistics-summary").textContent = `${titleCase(data.period)} view · ${data.points} buckets`;
 }
 
 function renderMetricCards(data) {
@@ -69,15 +93,45 @@ function renderBmsHealth(status) {
     ["Source", status.soc_soh_source ?? "pending_direct_can_decode"],
     ["Configured Transport", status.transport ?? "n/a"],
   ];
-  document.getElementById("bms-health-cards").innerHTML = cards.map(([label, value]) => `
+  bmsHealthCards.innerHTML = cards.map(([label, value]) => `
     <article class="stat-card">
       <span>${label}</span>
       <strong>${value}</strong>
     </article>
   `).join("");
-  document.getElementById("bms-health-caption").textContent = status.soc_soh_source === "pending_direct_can_decode"
+  bmsHealthCaption.textContent = status.soc_soh_source === "pending_direct_can_decode"
     ? "Waiting for direct BMS CAN decoder support"
     : "Direct BMS source active";
+}
+
+function renderBmsUnavailable() {
+  bmsHealthCards.innerHTML = `
+    <article class="stat-card stat-card-muted">
+      <span>BMS status unavailable</span>
+      <strong>Unavailable</strong>
+      <small>The main statistics view is still available.</small>
+    </article>
+  `;
+  bmsHealthCaption.textContent = "BMS endpoint unavailable";
+}
+
+function renderStatisticsUnavailable() {
+  statisticsTotals.innerHTML = `
+    <article class="metric-card metric-card-wide">
+      <span>Statistics unavailable</span>
+      <strong>Retry needed</strong>
+      <small>Check backend connectivity and refresh the view.</small>
+    </article>
+  `;
+  statisticsMetrics.innerHTML = `
+    <article class="stat-card stat-card-muted">
+      <span>Operating Averages</span>
+      <strong>Unavailable</strong>
+      <small>No statistics response was returned.</small>
+    </article>
+  `;
+  bucketCaption.textContent = "Statistics unavailable";
+  bucketTable.innerHTML = "<div class='empty-state'>Unable to load grouped totals right now.</div>";
 }
 
 function renderBuckets(data) {
@@ -95,8 +149,8 @@ function renderBuckets(data) {
     </tr>
   `).join("");
 
-  document.getElementById("bucket-caption").textContent = `${titleCase(data.period)} totals`;
-  document.getElementById("bucket-table").innerHTML = `
+  bucketCaption.textContent = `${titleCase(data.period)} totals`;
+  bucketTable.innerHTML = `
     <table class="data-table">
       <thead>
         <tr>
@@ -130,26 +184,59 @@ function syncPointsOptions(period) {
 }
 
 async function load(period = "daily", points = 30) {
-  const [data, bmsStatus] = await Promise.all([
-    api(`/api/v1/inverter/statistics/view?period=${encodeURIComponent(period)}&points=${encodeURIComponent(points)}`),
-    api("/api/v1/bms/status"),
-  ]);
-  renderTotals(data);
-  renderMetricCards(data);
-  renderBmsHealth(bmsStatus);
-  renderBuckets(data);
+  const requestId = ++activeRequestId;
+  setLoadingState(true);
+  setSummary(`Loading ${titleCase(period)} statistics...`, "loading");
+
+  try {
+    const data = await api(`/api/v1/inverter/statistics/view?period=${encodeURIComponent(period)}&points=${encodeURIComponent(points)}`);
+    let bmsStatus = null;
+
+    try {
+      bmsStatus = await api("/api/v1/bms/status");
+    } catch (_error) {
+      bmsStatus = null;
+    }
+
+    if (requestId !== activeRequestId) {
+      return;
+    }
+
+    renderTotals(data);
+    renderMetricCards(data);
+    renderBuckets(data);
+    if (bmsStatus) {
+      renderBmsHealth(bmsStatus);
+    } else {
+      renderBmsUnavailable();
+    }
+    setSummary(`${titleCase(data.period)} view · ${data.points} buckets`);
+  } catch (_error) {
+    if (requestId !== activeRequestId) {
+      return;
+    }
+
+    renderStatisticsUnavailable();
+    renderBmsUnavailable();
+    setSummary("Unable to load statistics right now.", "error");
+  } finally {
+    if (requestId === activeRequestId) {
+      setLoadingState(false);
+    }
+  }
 }
 
-document.getElementById("period-select").addEventListener("change", (event) => {
+periodSelect.addEventListener("change", async (event) => {
   syncPointsOptions(event.target.value);
+  await load(String(event.target.value), Number(pointsSelect.value));
 });
 
-document.getElementById("window-form").addEventListener("submit", async (event) => {
+windowForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const formData = new FormData(event.target);
   await load(String(formData.get("period")), Number(formData.get("points")));
 });
 
-syncPointsOptions("daily");
+syncPointsOptions(periodSelect.value);
 configureObservabilityLinks();
-load("daily", 14);
+load(periodSelect.value, Number(pointsSelect.value));
