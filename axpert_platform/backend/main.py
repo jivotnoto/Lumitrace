@@ -288,10 +288,7 @@ mqtt.set_command_handler(handle_mqtt_command)
 
 @app.on_event("startup")
 async def startup() -> None:
-    cert_path = settings.tls_dir / "server.crt"
-    key_path = settings.tls_dir / "server.key"
-    if not (cert_path.exists() and key_path.exists()):
-        tls.generate_self_signed_cert()
+    tls.ensure_self_signed()
     
     mqtt.reconfigure(load_saved_mqtt_config(database))
     if mqtt.client is None and mqtt.enabled:
