@@ -22,6 +22,11 @@ class Settings:
     mqtt_username: str = os.getenv("AXPERT_MQTT_USERNAME", "")
     mqtt_password: str = os.getenv("AXPERT_MQTT_PASSWORD", "")
     mqtt_topic_prefix: str = os.getenv("AXPERT_MQTT_PREFIX", "axpert_platform")
+    mqtt_client_id: str = os.getenv("AXPERT_MQTT_CLIENT_ID", "axpert-platform")
+    mqtt_device_name: str = os.getenv("AXPERT_MQTT_DEVICE_NAME", "Axpert Platform")
+    mqtt_discovery_enabled: bool = os.getenv("AXPERT_MQTT_DISCOVERY_ENABLED", "true").lower() == "true"
+    mqtt_discovery_prefix: str = os.getenv("AXPERT_MQTT_DISCOVERY_PREFIX", "homeassistant")
+    mqtt_enable_commands: bool = os.getenv("AXPERT_MQTT_ENABLE_COMMANDS", "false").lower() == "true"
     allow_guest_read: bool = os.getenv("AXPERT_ALLOW_GUEST_READ", "true").lower() == "true"
     http_redirect_https: bool = os.getenv("AXPERT_HTTP_REDIRECT_HTTPS", "true").lower() == "true"
     tls_common_name: str = os.getenv("AXPERT_TLS_COMMON_NAME", "axpert.local")

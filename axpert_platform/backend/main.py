@@ -209,7 +209,7 @@ database.ensure_default_admin(
     hash_secret(settings.bootstrap_admin_password),
     hash_secret(settings.bootstrap_admin_pin),
 )
-mqtt = MqttPublisher(settings)
+mqtt = MqttPublisher(settings, INVERTER_SETTING_OPTIONS)
 saved_scan_interval = database.get_setting("scan_interval")
 initial_scan_interval = int(saved_scan_interval) if saved_scan_interval and saved_scan_interval.isdigit() else settings.scan_interval
 poller = PollingService(AxpertClient(), database, mqtt, initial_scan_interval)
@@ -217,6 +217,32 @@ tls = TlsManager(settings.tls_dir, settings.tls_common_name)
 
 app = FastAPI(title=settings.app_name)
 app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")), name="static")
+
+
+async def handle_mqtt_command(setting_key: str, selected_value: str) -> dict[str, Any]:
+    try:
+        command = resolve_inverter_setting_command(setting_key, selected_value)
+    except (KeyError, ValueError) as exc:
+        database.record_audit_event("mqtt", "mqtt_command_blocked", "failure", {"setting_key": setting_key, "value": selected_value})
+        raise ValueError(str(exc)) from exc
+
+    response = await poller.execute_command(
+        CommandRequest(
+            command=command["command"],
+            payload={"setting_key": setting_key, "selected_value": selected_value, "source": "mqtt"},
+            actor="mqtt",
+        )
+    )
+    return {
+        "status": "ok",
+        "setting_key": setting_key,
+        "selected_value": selected_value,
+        "applied_label": command["label"],
+        "response": response,
+    }
+
+
+mqtt.set_command_handler(handle_mqtt_command)
 
 
 @app.on_event("startup")
@@ -301,6 +327,26 @@ def build_battery_preset(preset_id: str) -> dict[str, Any]:
     if preset_id not in BATTTERY_PRESET_DEFINITIONS:
         raise KeyError(preset_id)
     return {**DEFAULT_BATTERY_PROFILE, **BATTTERY_PRESET_DEFINITIONS[preset_id]}
+
+
+def resolve_inverter_setting_command(setting_key: str, selected_value: str) -> dict[str, str]:
+    options = INVERTER_SETTING_OPTIONS.get(setting_key)
+    if not options:
+        raise KeyError(setting_key)
+    selection = str(selected_value).strip()
+    for option in options:
+        if selection in {
+            str(option.get("label", "")).strip(),
+            str(option.get("value", "")).strip(),
+            str(option.get("command", "")).strip(),
+        }:
+            return {
+                "command_name": str(option["command_name"]),
+                "command": str(option["command"]),
+                "label": str(option["label"]),
+                "value": str(option["value"]),
+            }
+    raise ValueError(f"Unsupported value for {setting_key}: {selected_value}")
 
 
 def principal_from_request(
@@ -681,6 +727,13 @@ async def get_config(
         "guest_read_enabled": settings.allow_guest_read,
         "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
         "https_port": settings.https_port,
+        "mqtt_enabled": settings.mqtt_enabled,
+        "mqtt_host": settings.mqtt_host,
+        "mqtt_port": settings.mqtt_port,
+        "mqtt_topic_prefix": settings.mqtt_topic_prefix,
+        "mqtt_discovery_enabled": settings.mqtt_discovery_enabled,
+        "mqtt_discovery_prefix": settings.mqtt_discovery_prefix,
+        "mqtt_enable_commands": settings.mqtt_enable_commands,
     }
 
 

@@ -62,8 +62,13 @@ class PollingService:
                     stale=payload["stale"],
                 )
                 self._update_daily_aggregate()
-                self.mqtt.publish_home_assistant_discovery(payload["metrics"])
-                self.mqtt.publish_snapshot(payload)
+                lifetime_totals = self.get_lifetime_totals()
+                system_status = {
+                    "scan_interval": self.scan_interval,
+                    "last_error": self.last_error,
+                }
+                self.mqtt.publish_home_assistant_discovery()
+                self.mqtt.publish_snapshot(payload, lifetime_totals, system_status)
                 await self._broadcast(payload)
             except Exception as exc:
                 self.last_error = str(exc)
@@ -76,6 +81,13 @@ class PollingService:
                     alerts=stale_payload["alerts"],
                     stale=True,
                 )
+                lifetime_totals = self.get_lifetime_totals()
+                system_status = {
+                    "scan_interval": self.scan_interval,
+                    "last_error": self.last_error,
+                }
+                self.mqtt.publish_home_assistant_discovery()
+                self.mqtt.publish_snapshot(stale_payload, lifetime_totals, system_status)
                 await self._broadcast(stale_payload)
             await asyncio.sleep(self.scan_interval)
 
@@ -157,9 +169,27 @@ class PollingService:
         history = self.get_history(hours=hours)
         return {"window_hours": hours, "energy_kwh": self._integrate_energy(history)}
 
+    def get_lifetime_totals(self) -> dict[str, float]:
+        totals = {
+            "pv_produced": 0.0,
+            "load_consumed": 0.0,
+            "grid_imported": 0.0,
+            "battery_charge": 0.0,
+            "battery_discharge": 0.0,
+        }
+        for row in self.db.get_daily_aggregates():
+            stats = row.get("stats", {})
+            totals["pv_produced"] += float(stats.get("pv_produced_kwh", 0) or 0)
+            totals["load_consumed"] += float(stats.get("load_consumed_kwh", 0) or 0)
+            totals["grid_imported"] += float(stats.get("grid_imported_kwh", 0) or 0)
+            totals["battery_charge"] += float(stats.get("battery_charge_kwh", 0) or 0)
+            totals["battery_discharge"] += float(stats.get("battery_discharge_kwh", 0) or 0)
+        return {key: round(value, 3) for key, value in totals.items()}
+
     def get_dashboard_summary(self) -> dict[str, Any]:
         stats = self.get_statistics()
         totals = self.get_totals(hours=24)
+        lifetime_totals = self.get_lifetime_totals()
         latest = self.latest_snapshot or self.db.get_latest_sample() or {}
         metrics = latest.get("metrics", {})
         return {
@@ -174,6 +204,7 @@ class PollingService:
                 "today_samples": stats.get("daily", [{}])[-1].get("stats", {}).get("sample_count", 0) if stats.get("daily") else 0,
             },
             "totals": totals["energy_kwh"],
+            "lifetime_totals": lifetime_totals,
         }
 
     def _update_daily_aggregate(self) -> None:
