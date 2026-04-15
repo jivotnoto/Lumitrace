@@ -4,8 +4,11 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR="${ROOT_DIR}/data"
 TLS_DIR="${DATA_DIR}/tls"
+DB_FILE="${DATA_DIR}/axpert.db"
 ENV_FILE="${ROOT_DIR}/.env"
-MOSQUITTO_DIR="${ROOT_DIR}/mosquitto"
+MOSQUITTO_TEMPLATE="${ROOT_DIR}/mosquitto/mosquitto.conf"
+MOSQUITTO_DIR="${DATA_DIR}/mosquitto-config"
+MOSQUITTO_CONF_FILE="${MOSQUITTO_DIR}/mosquitto.conf"
 MOSQUITTO_PASSWD_FILE="${MOSQUITTO_DIR}/passwd"
 USB_VENDOR_ID="${USB_VENDOR_ID:-0665}"
 USB_PRODUCT_ID="${USB_PRODUCT_ID:-5161}"
@@ -99,6 +102,33 @@ env_value() {
   grep "^${key}=" "${ENV_FILE}" | tail -n 1 | cut -d'=' -f2-
 }
 
+db_mqtt_value() {
+  local field="$1"
+  if [[ ! -f "${DB_FILE}" ]]; then
+    return
+  fi
+  python3 - "${DB_FILE}" "${field}" <<'PY'
+import json
+import sqlite3
+import sys
+
+db_path = sys.argv[1]
+field = sys.argv[2]
+conn = sqlite3.connect(db_path)
+try:
+    row = conn.execute("SELECT value FROM settings WHERE key = 'mqtt_config'").fetchone()
+    if not row or not row[0]:
+        raise SystemExit(0)
+    payload = json.loads(row[0])
+    value = payload.get(field)
+    if value is None:
+        raise SystemExit(0)
+    print(value)
+finally:
+    conn.close()
+PY
+}
+
 ensure_env_file() {
   if [[ -f "${ENV_FILE}" ]]; then
     log "Using existing .env file: ${ENV_FILE}"
@@ -139,9 +169,16 @@ EOF
 
 ensure_mosquitto_password_file() {
   mkdir -p "${MOSQUITTO_DIR}"
+  cp "${MOSQUITTO_TEMPLATE}" "${MOSQUITTO_CONF_FILE}"
   local username password
-  username="$(env_value AXPERT_MQTT_USERNAME)"
-  password="$(env_value AXPERT_MQTT_PASSWORD)"
+  username="$(db_mqtt_value username)"
+  password="$(db_mqtt_value password)"
+  if [[ -z "${username}" ]]; then
+    username="$(env_value AXPERT_MQTT_USERNAME)"
+  fi
+  if [[ -z "${password}" ]]; then
+    password="$(env_value AXPERT_MQTT_PASSWORD)"
+  fi
 
   if [[ -z "${username}" || -z "${password}" ]]; then
     fail "MQTT credentials are missing in ${ENV_FILE}"
@@ -212,7 +249,7 @@ start_stack() {
   log "Building and starting containers"
   (
     cd "${ROOT_DIR}"
-    ${compose_cmd} up --build -d
+    ${compose_cmd} up --build --force-recreate -d
   )
 
   log "Stack started"
@@ -223,9 +260,18 @@ start_stack() {
     log "Dashboard URL: http://localhost:8000"
     log "If you are remote, open: http://<server-ip>:8000"
   fi
+  local mqtt_user mqtt_password
+  mqtt_user="$(db_mqtt_value username)"
+  mqtt_password="$(db_mqtt_value password)"
+  if [[ -z "${mqtt_user}" ]]; then
+    mqtt_user="$(env_value AXPERT_MQTT_USERNAME)"
+  fi
+  if [[ -z "${mqtt_password}" ]]; then
+    mqtt_password="$(env_value AXPERT_MQTT_PASSWORD)"
+  fi
   log "MQTT broker: tcp://localhost:1883"
-  log "MQTT username: $(env_value AXPERT_MQTT_USERNAME)"
-  log "MQTT password: $(env_value AXPERT_MQTT_PASSWORD)"
+  log "MQTT username: ${mqtt_user}"
+  log "MQTT password: ${mqtt_password}"
   log "To follow logs: cd ${ROOT_DIR} && ${compose_cmd} logs -f"
 }
 

@@ -10,6 +10,7 @@ It is designed to run on your local Linux machine, talk to the inverter over USB
 - a separate BMS page for CAN configuration and battery-profile planning
 - ready-to-use Voltronic command presets for common inverter changes
 - full Home Assistant MQTT discovery for sensors, diagnostics, lifetime energy totals, and optional select controls
+- admin-panel management for the MQTT broker username, password, and discovery settings
 - local user management with roles
 - HTTPS support on port `8443`
 - historical data and statistics
@@ -53,6 +54,10 @@ That means:
 Home Assistant support is now built into the backend through MQTT discovery.
 
 The Docker stack now also includes a local Mosquitto broker on port `1883`, so discovery works out of the box on `volmon`.
+
+You can now rotate the MQTT username and password from the Admin page under `System Settings -> Broker & Discovery`.
+
+For the built-in local Mosquitto broker, changing the MQTT username or password from the Admin page saves the new credentials immediately and asks for a stack restart so the broker can reload them cleanly.
 
 What gets published:
 

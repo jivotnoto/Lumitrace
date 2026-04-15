@@ -142,6 +142,54 @@
             <button type="submit">Save Interval</button>
           </form>
           <pre id="settings-status" class="code-block"></pre>
+
+          <div class="panel-header inline-top-gap">
+            <div>
+              <p class="panel-kicker">Home Assistant MQTT</p>
+              <h2>Broker & Discovery</h2>
+            </div>
+            <p>Admin + PIN protected</p>
+          </div>
+          <div class="info-banner compact-banner">
+            <strong>Local broker support</strong>
+            <span>Change the MQTT username and password here. When the local Mosquitto broker credentials are rotated, the page will tell you if a stack restart is needed.</span>
+          </div>
+          <form id="mqtt-config-form" class="stacked">
+            <div class="form-grid two-col">
+              <label>
+                <span>MQTT enabled</span>
+                <select name="mqtt_enabled">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </label>
+              <label><span>Broker host</span><input name="mqtt_host" placeholder="mosquitto" required></label>
+              <label><span>Broker port</span><input type="number" min="1" max="65535" name="mqtt_port" required></label>
+              <label><span>Username</span><input name="mqtt_username" required></label>
+              <label><span>New password</span><input type="password" name="mqtt_password" placeholder="leave blank to keep current password"></label>
+              <label><span>Topic prefix</span><input name="mqtt_topic_prefix" required></label>
+              <label><span>Discovery prefix</span><input name="mqtt_discovery_prefix" required></label>
+              <label><span>Client ID</span><input name="mqtt_client_id" required></label>
+              <label><span>Device name</span><input name="mqtt_device_name" required></label>
+              <label>
+                <span>MQTT discovery</span>
+                <select name="mqtt_discovery_enabled">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </label>
+              <label>
+                <span>Enable MQTT control topics</span>
+                <select name="mqtt_enable_commands">
+                  <option value="false">Disabled</option>
+                  <option value="true">Enabled</option>
+                </select>
+              </label>
+            </div>
+            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+            <button type="submit">Save MQTT Settings</button>
+          </form>
+          <pre id="mqtt-config-status" class="code-block"></pre>
         </article>
 
         <article class="admin-section-card">

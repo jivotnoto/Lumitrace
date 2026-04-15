@@ -6,8 +6,7 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ./data/mosquitto-config:/mosquitto/config
       - ./data/mosquitto:/mosquitto/data
 
   axpert-platform:

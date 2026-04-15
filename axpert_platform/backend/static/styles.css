@@ -846,3 +846,6 @@ button:hover {
     justify-content: center;
   }
 }
+.inline-top-gap {
+  margin-top: 1.5rem;
+}

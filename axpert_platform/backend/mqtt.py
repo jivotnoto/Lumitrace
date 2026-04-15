@@ -72,7 +72,6 @@ class MqttPublisher:
     def __init__(self, settings: Settings, inverter_setting_options: dict[str, list[dict[str, Any]]] | None = None):
         self.settings = settings
         self.client = None
-        self.enabled = settings.mqtt_enabled and mqtt is not None
         self._connected = False
         self._discovery_published = False
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -81,6 +80,76 @@ class MqttPublisher:
         self._last_lifetime_totals: dict[str, float] = {}
         self._last_system_status: dict[str, Any] = {}
         self._inverter_setting_options = inverter_setting_options or {}
+        self._config: dict[str, Any] = {
+            "enabled": settings.mqtt_enabled,
+            "host": settings.mqtt_host,
+            "port": settings.mqtt_port,
+            "username": settings.mqtt_username,
+            "password": settings.mqtt_password,
+            "topic_prefix": settings.mqtt_topic_prefix,
+            "client_id": settings.mqtt_client_id,
+            "device_name": settings.mqtt_device_name,
+            "discovery_enabled": settings.mqtt_discovery_enabled,
+            "discovery_prefix": settings.mqtt_discovery_prefix,
+            "enable_commands": settings.mqtt_enable_commands,
+        }
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self._config.get("enabled")) and mqtt is not None
+
+    def public_config(self) -> dict[str, Any]:
+        return {
+            "mqtt_enabled": bool(self._config.get("enabled")),
+            "mqtt_host": str(self._config.get("host") or ""),
+            "mqtt_port": int(self._config.get("port") or 1883),
+            "mqtt_username": str(self._config.get("username") or ""),
+            "mqtt_password_configured": bool(self._config.get("password")),
+            "mqtt_topic_prefix": str(self._config.get("topic_prefix") or ""),
+            "mqtt_client_id": str(self._config.get("client_id") or ""),
+            "mqtt_device_name": str(self._config.get("device_name") or ""),
+            "mqtt_discovery_enabled": bool(self._config.get("discovery_enabled")),
+            "mqtt_discovery_prefix": str(self._config.get("discovery_prefix") or ""),
+            "mqtt_enable_commands": bool(self._config.get("enable_commands")),
+            "mqtt_backend_available": mqtt is not None,
+            "mqtt_connected": self._connected,
+        }
+
+    def config_snapshot(self) -> dict[str, Any]:
+        return dict(self._config)
+
+    def reconfigure(self, overrides: dict[str, Any]) -> None:
+        next_config = {**self._config}
+        if "enabled" in overrides:
+            next_config["enabled"] = bool(overrides["enabled"])
+        if "host" in overrides:
+            next_config["host"] = str(overrides["host"] or "").strip()
+        if "port" in overrides:
+            next_config["port"] = int(overrides["port"] or 1883)
+        if "username" in overrides:
+            next_config["username"] = str(overrides["username"] or "").strip()
+        if "password" in overrides and overrides["password"] is not None:
+            next_config["password"] = str(overrides["password"])
+        if "topic_prefix" in overrides:
+            next_config["topic_prefix"] = str(overrides["topic_prefix"] or "").strip()
+        if "client_id" in overrides:
+            next_config["client_id"] = str(overrides["client_id"] or "").strip()
+        if "device_name" in overrides:
+            next_config["device_name"] = str(overrides["device_name"] or "").strip()
+        if "discovery_enabled" in overrides:
+            next_config["discovery_enabled"] = bool(overrides["discovery_enabled"])
+        if "discovery_prefix" in overrides:
+            next_config["discovery_prefix"] = str(overrides["discovery_prefix"] or "").strip()
+        if "enable_commands" in overrides:
+            next_config["enable_commands"] = bool(overrides["enable_commands"])
+
+        should_reconnect = self.client is not None or self.enabled != (bool(next_config.get("enabled")) and mqtt is not None)
+        if should_reconnect:
+            self.disconnect()
+        self._config = next_config
+        self._discovery_published = False
+        if self.enabled:
+            self.connect()
 
     def set_command_handler(self, handler: Callable[[str, str], Awaitable[dict[str, Any] | None]]) -> None:
         self._command_handler = handler
@@ -89,15 +158,15 @@ class MqttPublisher:
         if not self.enabled:
             return
         self._loop = asyncio.get_running_loop()
-        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=self.settings.mqtt_client_id)
+        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=str(self._config.get("client_id") or "axpert-platform"))
         self.client.enable_logger(_LOGGER)
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
         self.client.will_set(f"{self._topic_prefix()}/status", "offline", retain=True)
-        if self.settings.mqtt_username:
-            self.client.username_pw_set(self.settings.mqtt_username, self.settings.mqtt_password)
-        self.client.connect(self.settings.mqtt_host, self.settings.mqtt_port, 30)
+        if self._config.get("username"):
+            self.client.username_pw_set(str(self._config.get("username")), str(self._config.get("password") or ""))
+        self.client.connect(str(self._config.get("host") or "127.0.0.1"), int(self._config.get("port") or 1883), 30)
         self.client.loop_start()
 
     def disconnect(self) -> None:
@@ -106,14 +175,18 @@ class MqttPublisher:
                 self.client.publish(f"{self._topic_prefix()}/status", "offline", retain=True)
             except Exception:  # pragma: no cover
                 pass
-            self.client.loop_stop()
-            self.client.disconnect()
+            try:
+                self.client.loop_stop()
+            finally:
+                self.client.disconnect()
+        self.client = None
+        self._connected = False
 
     def _on_connect(self, client: mqtt.Client, userdata: Any, flags: Any, reason_code: Any, properties: Any = None) -> None:
         self._connected = True
         self._discovery_published = False
         client.publish(f"{self._topic_prefix()}/status", "online", retain=True)
-        if self.settings.mqtt_enable_commands:
+        if self._config.get("enable_commands"):
             for setting_key in self._inverter_setting_options:
                 client.subscribe(f"{self._topic_prefix()}/command/{setting_key}/set")
         if self._last_snapshot:
@@ -123,7 +196,7 @@ class MqttPublisher:
         self._connected = False
 
     def _on_message(self, client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> None:
-        if not (self._command_handler and self._loop and self.settings.mqtt_enable_commands):
+        if not (self._command_handler and self._loop and self._config.get("enable_commands")):
             return
         topic = msg.topic or ""
         prefix = f"{self._topic_prefix()}/command/"
@@ -161,11 +234,11 @@ class MqttPublisher:
             self.client.publish(f"{prefix}/state/{key}", value, retain=True)
 
     def publish_home_assistant_discovery(self) -> None:
-        if not self.client or self._discovery_published or not self.settings.mqtt_discovery_enabled:
+        if not self.client or self._discovery_published or not self._config.get("discovery_enabled"):
             return
         device = self._device_descriptor()
         prefix = self._topic_prefix()
-        discovery_prefix = self.settings.mqtt_discovery_prefix.rstrip("/")
+        discovery_prefix = str(self._config.get("discovery_prefix") or "homeassistant").rstrip("/")
 
         for definition in SENSOR_DEFINITIONS:
             payload = {
@@ -207,7 +280,7 @@ class MqttPublisher:
             topic = f"{discovery_prefix}/binary_sensor/axpert_platform/{definition['entity_id']}/config"
             self.client.publish(topic, json.dumps(payload), retain=True)
 
-        if self.settings.mqtt_enable_commands:
+        if self._config.get("enable_commands"):
             for setting_key, options in self._inverter_setting_options.items():
                 payload = {
                     "name": setting_key.replace("_", " ").title(),
@@ -229,14 +302,14 @@ class MqttPublisher:
         _LOGGER.info("Published Home Assistant MQTT discovery for Axpert Platform")
 
     def _topic_prefix(self) -> str:
-        return self.settings.mqtt_topic_prefix.rstrip("/")
+        return str(self._config.get("topic_prefix") or "axpert_platform").rstrip("/")
 
     def _device_descriptor(self) -> dict[str, Any]:
         snapshot = self._last_snapshot or {}
         static_info = snapshot.get("static_info", {}) or {}
         return {
             "identifiers": ["axpert-platform"],
-            "name": self.settings.mqtt_device_name,
+            "name": str(self._config.get("device_name") or "Axpert Platform"),
             "manufacturer": "Voltronic / EASUN clone",
             "model": static_info.get("model_name") or "Axpert-compatible inverter",
             "sw_version": static_info.get("firmware_version") or "unknown",

@@ -1,6 +1,23 @@
 const state = {
   session: { username: "guest", role: "guest", authenticated: false },
-  config: { scan_interval: 2, https_enabled: false, https_port: 8443 },
+  config: {
+    scan_interval: 2,
+    https_enabled: false,
+    https_port: 8443,
+    mqtt_enabled: false,
+    mqtt_host: "mosquitto",
+    mqtt_port: 1883,
+    mqtt_username: "axpert",
+    mqtt_password_configured: false,
+    mqtt_topic_prefix: "axpert_platform",
+    mqtt_client_id: "axpert-platform",
+    mqtt_device_name: "Axpert Platform",
+    mqtt_discovery_enabled: true,
+    mqtt_discovery_prefix: "homeassistant",
+    mqtt_enable_commands: false,
+    mqtt_connected: false,
+    mqtt_local_broker_managed: false,
+  },
   inverterSettingOptions: {},
   currentBatterySettings: { configured: {}, live: {} },
   batteryProfile: {},
@@ -57,6 +74,19 @@ function renderConfig(config) {
   state.config = { ...state.config, ...config };
   const input = document.querySelector("#settings-form input[name='scan_interval']");
   if (input) input.value = state.config.scan_interval;
+  const mqttForm = document.getElementById("mqtt-config-form");
+  if (mqttForm) {
+    mqttForm.elements.namedItem("mqtt_enabled").value = String(Boolean(state.config.mqtt_enabled));
+    mqttForm.elements.namedItem("mqtt_host").value = toValue(state.config.mqtt_host);
+    mqttForm.elements.namedItem("mqtt_port").value = toValue(state.config.mqtt_port);
+    mqttForm.elements.namedItem("mqtt_username").value = toValue(state.config.mqtt_username);
+    mqttForm.elements.namedItem("mqtt_topic_prefix").value = toValue(state.config.mqtt_topic_prefix);
+    mqttForm.elements.namedItem("mqtt_client_id").value = toValue(state.config.mqtt_client_id);
+    mqttForm.elements.namedItem("mqtt_device_name").value = toValue(state.config.mqtt_device_name);
+    mqttForm.elements.namedItem("mqtt_discovery_enabled").value = String(Boolean(state.config.mqtt_discovery_enabled));
+    mqttForm.elements.namedItem("mqtt_discovery_prefix").value = toValue(state.config.mqtt_discovery_prefix);
+    mqttForm.elements.namedItem("mqtt_enable_commands").value = String(Boolean(state.config.mqtt_enable_commands));
+  }
   renderOperationsSummary();
 }
 
@@ -205,6 +235,10 @@ function renderOperationsSummary() {
     ? "TLS material is present. Use the HTTPS URL on your LAN clients and trust the certificate if it is self-signed."
     : "HTTPS is not active right now. Generate or import a certificate to expose the secure admin endpoint.";
 
+  if (state.config?.mqtt_enabled) {
+    securitySummary.textContent += ` MQTT ${state.config.mqtt_connected ? "is connected" : "is configured but not connected"} at ${state.config.mqtt_host}:${state.config.mqtt_port}.`;
+  }
+
   const profile = state.batteryProfile || {};
   const computed = profile.computed || {};
   if (profile.profile_name) {
@@ -347,6 +381,29 @@ document.getElementById("settings-form").addEventListener("submit", async (event
     document.getElementById("settings-status").textContent = JSON.stringify(result, null, 2);
   } catch (error) {
     document.getElementById("settings-status").textContent = error.message;
+  }
+});
+
+document.getElementById("mqtt-config-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const payload = Object.fromEntries(formData.entries());
+  payload.mqtt_enabled = payload.mqtt_enabled === "true";
+  payload.mqtt_discovery_enabled = payload.mqtt_discovery_enabled === "true";
+  payload.mqtt_enable_commands = payload.mqtt_enable_commands === "true";
+  payload.mqtt_port = Number(payload.mqtt_port || 1883);
+  try {
+    const result = await api("/api/v1/config/mqtt", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    renderConfig(result);
+    document.getElementById("mqtt-config-status").textContent = JSON.stringify(result, null, 2);
+    event.target.elements.namedItem("mqtt_password").value = "";
+    event.target.elements.namedItem("action_secret").value = "";
+  } catch (error) {
+    document.getElementById("mqtt-config-status").textContent = error.message;
   }
 });
 

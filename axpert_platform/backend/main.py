@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -191,6 +193,9 @@ INVERTER_SETTING_OPTIONS = {
         {"label": "Solar only", "value": "3", "command_name": "set_charger_source_priority", "command": "PCP03"},
     ],
 }
+MQTT_CONFIG_KEY = "mqtt_config"
+MOSQUITTO_CONFIG_DIR = settings.data_dir / "mosquitto-config"
+MOSQUITTO_PASSWD_PATH = MOSQUITTO_CONFIG_DIR / "passwd"
 
 
 @dataclass(slots=True)
@@ -247,7 +252,9 @@ mqtt.set_command_handler(handle_mqtt_command)
 
 @app.on_event("startup")
 async def startup() -> None:
-    mqtt.connect()
+    mqtt.reconfigure(load_saved_mqtt_config(database))
+    if mqtt.client is None and mqtt.enabled:
+        mqtt.connect()
     await poller.start()
 
 
@@ -272,6 +279,50 @@ def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dic
     if not isinstance(payload, dict):
         return dict(default)
     return {**default, **payload}
+
+
+def default_mqtt_config() -> dict[str, Any]:
+    return {
+        "enabled": settings.mqtt_enabled,
+        "host": settings.mqtt_host,
+        "port": settings.mqtt_port,
+        "username": settings.mqtt_username,
+        "password": settings.mqtt_password,
+        "topic_prefix": settings.mqtt_topic_prefix,
+        "client_id": settings.mqtt_client_id,
+        "device_name": settings.mqtt_device_name,
+        "discovery_enabled": settings.mqtt_discovery_enabled,
+        "discovery_prefix": settings.mqtt_discovery_prefix,
+        "enable_commands": settings.mqtt_enable_commands,
+    }
+
+
+def load_saved_mqtt_config(db: Database) -> dict[str, Any]:
+    raw = db.get_setting(MQTT_CONFIG_KEY)
+    if not raw:
+        return default_mqtt_config()
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        return default_mqtt_config()
+    if not isinstance(payload, dict):
+        return default_mqtt_config()
+    return {**default_mqtt_config(), **payload}
+
+
+def managed_local_mqtt(config: dict[str, Any]) -> bool:
+    return str(config.get("host") or "").strip() == "mosquitto"
+
+
+def write_managed_mqtt_password_file(username: str, password: str) -> None:
+    MOSQUITTO_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["mosquitto_passwd", "-b", "-c", str(MOSQUITTO_PASSWD_PATH), username, password],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    os.chmod(MOSQUITTO_PASSWD_PATH, 0o644)
 
 
 def battery_profile_with_computed(profile: dict[str, Any]) -> dict[str, Any]:
@@ -722,18 +773,133 @@ async def get_config(
     principal: Principal = Depends(require_role("admin")),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
+    saved_mqtt = load_saved_mqtt_config(state.db)
     return {
         "scan_interval": state.poller.scan_interval,
         "guest_read_enabled": settings.allow_guest_read,
         "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
         "https_port": settings.https_port,
-        "mqtt_enabled": settings.mqtt_enabled,
-        "mqtt_host": settings.mqtt_host,
-        "mqtt_port": settings.mqtt_port,
-        "mqtt_topic_prefix": settings.mqtt_topic_prefix,
-        "mqtt_discovery_enabled": settings.mqtt_discovery_enabled,
-        "mqtt_discovery_prefix": settings.mqtt_discovery_prefix,
-        "mqtt_enable_commands": settings.mqtt_enable_commands,
+        "mqtt_enabled": bool(saved_mqtt["enabled"]),
+        "mqtt_host": str(saved_mqtt["host"]),
+        "mqtt_port": int(saved_mqtt["port"]),
+        "mqtt_username": str(saved_mqtt["username"]),
+        "mqtt_password_configured": bool(saved_mqtt.get("password")),
+        "mqtt_topic_prefix": str(saved_mqtt["topic_prefix"]),
+        "mqtt_client_id": str(saved_mqtt["client_id"]),
+        "mqtt_device_name": str(saved_mqtt["device_name"]),
+        "mqtt_discovery_enabled": bool(saved_mqtt["discovery_enabled"]),
+        "mqtt_discovery_prefix": str(saved_mqtt["discovery_prefix"]),
+        "mqtt_enable_commands": bool(saved_mqtt["enable_commands"]),
+        "mqtt_backend_available": state.mqtt.public_config()["mqtt_backend_available"],
+        "mqtt_connected": state.mqtt.public_config()["mqtt_connected"],
+        "mqtt_local_broker_managed": managed_local_mqtt(saved_mqtt),
+    }
+
+
+@app.put("/api/v1/config/mqtt")
+async def set_mqtt_config(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    require_action_secret(state, principal, str(payload.get("action_secret", "")))
+
+    current_config = state.mqtt.config_snapshot()
+    next_config = {**current_config}
+    if "mqtt_enabled" in payload:
+        next_config["enabled"] = bool(payload.get("mqtt_enabled"))
+    if "mqtt_host" in payload:
+        next_config["host"] = str(payload.get("mqtt_host") or "").strip()
+    if "mqtt_port" in payload:
+        next_config["port"] = int(payload.get("mqtt_port") or 1883)
+    if "mqtt_username" in payload:
+        next_config["username"] = str(payload.get("mqtt_username") or "").strip()
+    if "mqtt_topic_prefix" in payload:
+        next_config["topic_prefix"] = str(payload.get("mqtt_topic_prefix") or "").strip()
+    if "mqtt_client_id" in payload:
+        next_config["client_id"] = str(payload.get("mqtt_client_id") or "").strip()
+    if "mqtt_device_name" in payload:
+        next_config["device_name"] = str(payload.get("mqtt_device_name") or "").strip()
+    if "mqtt_discovery_enabled" in payload:
+        next_config["discovery_enabled"] = bool(payload.get("mqtt_discovery_enabled"))
+    if "mqtt_discovery_prefix" in payload:
+        next_config["discovery_prefix"] = str(payload.get("mqtt_discovery_prefix") or "").strip()
+    if "mqtt_enable_commands" in payload:
+        next_config["enable_commands"] = bool(payload.get("mqtt_enable_commands"))
+
+    new_password = str(payload.get("mqtt_password", ""))
+    password_changed = bool(new_password)
+    if password_changed:
+        next_config["password"] = new_password
+
+    if not next_config["host"]:
+        raise HTTPException(status_code=400, detail="MQTT host is required")
+    if int(next_config["port"]) < 1 or int(next_config["port"]) > 65535:
+        raise HTTPException(status_code=400, detail="MQTT port must be between 1 and 65535")
+    if not next_config["topic_prefix"]:
+        raise HTTPException(status_code=400, detail="MQTT topic prefix is required")
+    if not next_config["discovery_prefix"]:
+        raise HTTPException(status_code=400, detail="MQTT discovery prefix is required")
+    if managed_local_mqtt(next_config):
+        if not next_config["username"]:
+            raise HTTPException(status_code=400, detail="Local Mosquitto username is required")
+        if not next_config.get("password"):
+            raise HTTPException(status_code=400, detail="Local Mosquitto password is required")
+
+    credentials_changed = (
+        current_config.get("host") != next_config.get("host")
+        or current_config.get("port") != next_config.get("port")
+        or current_config.get("username") != next_config.get("username")
+        or password_changed
+    )
+    restart_required = False
+
+    if managed_local_mqtt(next_config):
+        try:
+            write_managed_mqtt_password_file(str(next_config["username"]), str(next_config["password"]))
+        except subprocess.CalledProcessError as exc:
+            raise HTTPException(status_code=500, detail=f"Failed to update Mosquitto password file: {exc.stderr or exc}") from exc
+        restart_required = credentials_changed
+
+    state.db.set_setting(MQTT_CONFIG_KEY, next_config)
+
+    if not restart_required:
+        state.mqtt.reconfigure(next_config)
+
+    state.db.record_audit_event(
+        principal.username,
+        "set_mqtt_config",
+        "success",
+        {
+            "host": next_config["host"],
+            "port": next_config["port"],
+            "username": next_config["username"],
+            "restart_required": restart_required,
+            "managed_local_broker": managed_local_mqtt(next_config),
+            "password_changed": password_changed,
+        },
+    )
+    result_config = state.mqtt.public_config() if not restart_required else {
+        "mqtt_enabled": bool(next_config["enabled"]),
+        "mqtt_host": str(next_config["host"]),
+        "mqtt_port": int(next_config["port"]),
+        "mqtt_username": str(next_config["username"]),
+        "mqtt_password_configured": bool(next_config.get("password")),
+        "mqtt_topic_prefix": str(next_config["topic_prefix"]),
+        "mqtt_client_id": str(next_config["client_id"]),
+        "mqtt_device_name": str(next_config["device_name"]),
+        "mqtt_discovery_enabled": bool(next_config["discovery_enabled"]),
+        "mqtt_discovery_prefix": str(next_config["discovery_prefix"]),
+        "mqtt_enable_commands": bool(next_config["enable_commands"]),
+        "mqtt_backend_available": True,
+        "mqtt_connected": state.mqtt.public_config().get("mqtt_connected", False),
+    }
+    return {
+        **result_config,
+        "mqtt_local_broker_managed": managed_local_mqtt(next_config),
+        "restart_required": restart_required,
+        "status": "saved",
+        "message": "MQTT credentials saved. Restart the stack to reload the local broker." if restart_required else "MQTT settings updated and client reconnected.",
     }
 
 
