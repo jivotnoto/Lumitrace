@@ -42,10 +42,12 @@
         <nav class="sub-nav">
           <span class="sub-nav-group-label">Inverter</span>
           <a href="#overview-section" class="sub-nav-link">Overview</a>
-          <a href="#output-section" class="sub-nav-link">Output</a>
-          <a href="#battery-params-section" class="sub-nav-link">Battery Params</a>
+          <a href="#output-section" class="sub-nav-link">Output Setting</a>
+          <a href="#battery-params-section" class="sub-nav-link">Battery Parameters</a>
           <a href="#enable-section" class="sub-nav-link">Enable/Disable</a>
-          <a href="#led-section" class="sub-nav-link">LED</a>
+          <a href="#led-section" class="sub-nav-link">LED Setting</a>
+          <a href="#defaults-section" class="sub-nav-link">Factory Defaults</a>
+          <span class="sub-nav-group-label">Battery</span>
           <a href="#battery-profile-section" class="sub-nav-link">Battery Profile</a>
           <a href="#snapshots-section" class="sub-nav-link">Snapshots</a>
           <span class="sub-nav-group-label">Users</span>
@@ -162,6 +164,23 @@
         <pre id="led-raw" class="code-block"></pre>
       </section>
 
+      <!-- RESTORE TO DEFAULTS -->
+      <section class="panel" id="defaults-section">
+        <div class="panel-header"><div><p class="panel-kicker">Restore to the Defaults</p><h2>Factory Reset</h2></div><p>Admin + PIN protected</p></div>
+        <article class="admin-section-card" style="border: 1px solid var(--danger); border-radius: var(--radius);">
+          <p class="session-state">This will reset ALL inverter settings to factory defaults. A snapshot is automatically saved before reset. Requires <strong>both</strong> password AND PIN.</p>
+          <form id="restore-defaults-form" class="stacked">
+            <div class="form-grid three-col">
+              <label><span>Admin Password</span><input type="password" name="confirm_password" required></label>
+              <label><span>Admin PIN</span><input type="password" name="confirm_pin" required></label>
+              <label><span>Action Secret</span><input type="password" name="action_secret" required></label>
+            </div>
+            <button type="submit" style="background: var(--danger); color: #fff;">Restore Factory Defaults</button>
+          </form>
+          <pre id="restore-defaults-status" class="code-block"></pre>
+        </article>
+      </section>
+
       <!-- BATTERY PROFILE -->
       <section class="panel" id="battery-profile-section">
         <div class="panel-header"><div><p class="panel-kicker">Battery Planning</p><h2>Profile & Commissioning</h2></div><p>Admin + PIN protected</p></div>
@@ -231,19 +250,6 @@
           </div>
           <pre id="snapshot-restore-status" class="code-block"></pre>
         </div>
-        <article class="admin-section-card inline-top-gap" style="border: 1px solid var(--danger); border-radius: var(--radius);">
-          <div class="panel-header"><div><p class="panel-kicker" style="color: var(--danger);">Danger Zone</p><h3>Restore Factory Defaults</h3></div></div>
-          <p class="session-state">This will reset ALL inverter settings to factory defaults. A snapshot is automatically saved before reset. Requires <strong>both</strong> password AND PIN.</p>
-          <form id="restore-defaults-form" class="stacked">
-            <div class="form-grid three-col">
-              <label><span>Admin Password</span><input type="password" name="confirm_password" required></label>
-              <label><span>Admin PIN</span><input type="password" name="confirm_pin" required></label>
-              <label><span>Action Secret</span><input type="password" name="action_secret" required></label>
-            </div>
-            <button type="submit" style="background: var(--danger); color: #fff;">Restore Factory Defaults</button>
-          </form>
-          <pre id="restore-defaults-status" class="code-block"></pre>
-        </article>
       </section>
 
       <!-- ═══════════════════════════════════════════════════════

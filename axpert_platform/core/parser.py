@@ -118,6 +118,10 @@ def parse_rated_information(raw: str) -> dict[str, Any]:
     shifted_layout = float(parts[0]) < 20 and float(parts[1]) > 100
     if shifted_layout:
         offsets = {
+            "ac_output_voltage": 1,
+            "ac_output_frequency": 2,
+            "battery_nominal_voltage": 6,
+            "battery_recharge_voltage": 7,
             "battery_cutoff_voltage": 8,
             "battery_bulk_voltage": 9,
             "battery_float_voltage": 10,
@@ -131,6 +135,10 @@ def parse_rated_information(raw: str) -> dict[str, Any]:
         }
     else:
         offsets = {
+            "ac_output_voltage": 2,
+            "ac_output_frequency": 3,
+            "battery_nominal_voltage": 7,
+            "battery_recharge_voltage": 8,
             "battery_cutoff_voltage": 9,
             "battery_bulk_voltage": 10,
             "battery_float_voltage": 11,
@@ -144,6 +152,14 @@ def parse_rated_information(raw: str) -> dict[str, Any]:
         }
 
     data: dict[str, Any] = {}
+    if len(parts) > offsets["ac_output_voltage"]:
+        data["ac_output_voltage"] = float(parts[offsets["ac_output_voltage"]])
+    if len(parts) > offsets["ac_output_frequency"]:
+        data["ac_output_frequency"] = float(parts[offsets["ac_output_frequency"]])
+    if len(parts) > offsets["battery_nominal_voltage"]:
+        data["battery_nominal_voltage"] = float(parts[offsets["battery_nominal_voltage"]])
+    if len(parts) > offsets["battery_recharge_voltage"]:
+        data["battery_recharge_voltage"] = float(parts[offsets["battery_recharge_voltage"]])
     if len(parts) > offsets["battery_cutoff_voltage"]:
         data["battery_cutoff_voltage"] = float(parts[offsets["battery_cutoff_voltage"]])
     if len(parts) > offsets["battery_bulk_voltage"]:

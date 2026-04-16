@@ -573,6 +573,10 @@ def current_battery_settings_from_snapshot(snapshot: dict[str, Any] | None) -> d
             "charger_source_priority": rated.get("charger_source_priority", metrics.get("charger_source_priority")),
             "output_source_priority": rated.get("output_source_priority", metrics.get("output_source_priority")),
             "ac_input_range": rated.get("ac_input_range", metrics.get("ac_input_range")),
+            "ac_output_voltage": rated.get("ac_output_voltage", metrics.get("ac_output_voltage")),
+            "ac_output_frequency": rated.get("ac_output_frequency", metrics.get("ac_output_frequency")),
+            "battery_nominal_voltage": rated.get("battery_nominal_voltage", metrics.get("battery_nominal_voltage")),
+            "battery_recharge_voltage": rated.get("battery_recharge_voltage", metrics.get("battery_recharge_voltage")),
             "machine_type": rated.get("machine_type", metrics.get("machine_type")),
         },
         "live": {

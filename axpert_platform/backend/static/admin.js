@@ -121,16 +121,24 @@ function renderCurrentBatterySettings(payload) {
     max_ac_charging_current: "Max AC Chg Current", max_charging_current: "Max Chg Current",
     charger_source_priority: "Charger Priority", output_source_priority: "Output Priority",
     ac_input_range: "AC Input Range", machine_type: "Machine Type",
+    ac_output_voltage: "Output Voltage", ac_output_frequency: "Output Frequency",
+    battery_nominal_voltage: "Battery Nominal V", battery_recharge_voltage: "Recharge Voltage",
   };
   const enumLabels = {
     battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium" },
-    output_source_priority: { "0": "Utility", "1": "Solar", "2": "SBU" },
-    charger_source_priority: { "0": "Utility", "1": "Solar", "2": "Solar+Utility", "3": "Solar only" },
+    output_source_priority: { "0": "Utility first", "1": "Solar first", "2": "SBU priority" },
+    charger_source_priority: { "0": "Utility first", "1": "Solar first", "2": "Solar+Utility", "3": "Solar only" },
     ac_input_range: { "0": "Appliance", "1": "UPS" },
+  };
+  const unitSuffixes = {
+    battery_cutoff_voltage: " V", battery_bulk_voltage: " V", battery_float_voltage: " V",
+    max_ac_charging_current: " A", max_charging_current: " A",
+    ac_output_voltage: " V", ac_output_frequency: " Hz",
+    battery_nominal_voltage: " V", battery_recharge_voltage: " V",
   };
   document.getElementById("battery-current-cards").innerHTML = Object.entries(cfg).map(([k, v]) => {
     const label = settingLabels[k] || titleCase(k);
-    const display = enumLabels[k]?.[String(v)] ?? v ?? "n/a";
+    const display = enumLabels[k]?.[String(v)] ?? ((v != null ? String(v) : "n/a") + (unitSuffixes[k] || ""));
     return `<article class="stat-card compact-stat"><span>${label}</span><strong>${display}</strong></article>`;
   }).join("") || "<p>Not loaded</p>";
   document.getElementById("battery-live-cards").innerHTML = Object.entries(live).map(([k, v]) =>
@@ -216,11 +224,11 @@ function renderEqualization(eq) {
     ["Voltage", `${eq.voltage ?? 0} V`],
     ["Realtime", eq.realtime_active ? "Active" : "Inactive"],
   ].map(([l, v]) => `<article class="stat-card compact-stat"><span>${l}</span><strong>${v}</strong></article>`).join("");
-  // Sync form placeholders
+  // Sync form values from live equalization data
   const form = document.getElementById("equalization-form");
   if (form) {
     const map = { set_equalization_voltage: eq.voltage, set_equalization_time: eq.time_minutes, set_equalization_timeout: eq.timeout_minutes, set_equalization_period: eq.period_days, set_equalization_max_current: eq.max_current };
-    Object.entries(map).forEach(([k, v]) => { const inp = form.elements.namedItem(k); if (inp && v != null) inp.placeholder = String(v); });
+    Object.entries(map).forEach(([k, v]) => { const inp = form.elements.namedItem(k); if (inp && v != null) { inp.value = String(v); inp.placeholder = String(v); } });
     const eqSel = document.getElementById("battery-equalization-select");
     if (eqSel) eqSel.value = eq.enabled ? "1" : "0";
   }
@@ -303,6 +311,20 @@ function syncDropdownsFromConfig() {
     charger_source_priority: "charger-source-priority-select",
   };
   Object.entries(mapping).forEach(([k, id]) => { const sel = document.getElementById(id); if (sel && cfg[k] != null) sel.value = String(cfg[k]); });
+  // Sync output voltage dropdown: match nearest configured value
+  const ovSel = document.getElementById("output-voltage-select");
+  if (ovSel && cfg.ac_output_voltage != null) {
+    const v = Math.round(Number(cfg.ac_output_voltage));
+    const options = Array.from(ovSel.options);
+    const match = options.find(o => Math.abs(Number(o.value) - v) < 6);
+    if (match) ovSel.value = match.value;
+  }
+  // Sync output frequency dropdown
+  const ofSel = document.getElementById("output-frequency-select");
+  if (ofSel && cfg.ac_output_frequency != null) {
+    const f = Math.round(Number(cfg.ac_output_frequency));
+    ofSel.value = String(f);
+  }
 }
 
 function syncNumericSettingsForm() {
@@ -315,11 +337,16 @@ function syncNumericSettingsForm() {
     set_max_charging_current: cfg.max_charging_current ?? live.max_charging_current,
     set_max_utility_charging_current: cfg.max_ac_charging_current ?? live.max_ac_charging_current,
     set_max_ac_charging_current: cfg.max_ac_charging_current,
+    set_back_to_grid_voltage: cfg.battery_recharge_voltage,
+    set_back_to_discharge_voltage: cfg.battery_recharge_voltage,
   };
   const form = document.getElementById("inverter-numeric-form");
   Object.entries(valueMap).forEach(([k, v]) => {
     const inp = form?.elements.namedItem(k);
-    if (inp && v != null) inp.placeholder = String(v);
+    if (inp && v != null) {
+      inp.value = String(v);
+      inp.placeholder = String(v);
+    }
   });
 }
 
