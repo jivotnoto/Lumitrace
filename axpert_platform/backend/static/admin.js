@@ -7,6 +7,11 @@ const state = {
   batteryProfile: {},
   bmsConfig: {},
   tlsStatus: {},
+  flagStates: {},
+  equalization: {},
+  ledData: {},
+  snapshots: [],
+  selectedSnapshotIndex: -1,
 };
 
 function titleCase(v) { return v.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()); }
@@ -42,12 +47,6 @@ function renderUsers(users) {
   document.getElementById("user-list").innerHTML = users.map(u =>
     `<li><strong>${u.username}</strong> <span class="role-pill">${u.role}</span><br><small>${u.created_at}</small></li>`
   ).join("") || "<li>Sign in as admin to load users.</li>";
-}
-
-function renderAudit(events) {
-  document.getElementById("audit-list").innerHTML = events.map(e =>
-    `<li><strong>${titleCase(e.action)}</strong> · ${e.actor || "system"} · ${e.status}<br><small>${e.created_at}</small></li>`
-  ).join("") || "<li>Sign in as admin to load audit events.</li>";
 }
 
 function renderTlsStatus(status) {
@@ -116,39 +115,69 @@ function renderCurrentBatterySettings(payload) {
   state.currentBatterySettings = payload || { configured: {}, live: {} };
   const cfg = payload?.configured || {};
   const live = payload?.live || {};
-  document.getElementById("battery-current-cards").innerHTML = (Object.entries(cfg).length ? Object.entries(cfg) : [["status", "Not loaded"]]).map(([k, v]) =>
+  const settingLabels = {
+    battery_type: "Battery Type", battery_cutoff_voltage: "Cutoff Voltage",
+    battery_bulk_voltage: "Bulk Voltage", battery_float_voltage: "Float Voltage",
+    max_ac_charging_current: "Max AC Chg Current", max_charging_current: "Max Chg Current",
+    charger_source_priority: "Charger Priority", output_source_priority: "Output Priority",
+    ac_input_range: "AC Input Range", machine_type: "Machine Type",
+  };
+  const enumLabels = {
+    battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium" },
+    output_source_priority: { "0": "Utility", "1": "Solar", "2": "SBU" },
+    charger_source_priority: { "0": "Utility", "1": "Solar", "2": "Solar+Utility", "3": "Solar only" },
+    ac_input_range: { "0": "Appliance", "1": "UPS" },
+  };
+  document.getElementById("battery-current-cards").innerHTML = Object.entries(cfg).map(([k, v]) => {
+    const label = settingLabels[k] || titleCase(k);
+    const display = enumLabels[k]?.[String(v)] ?? v ?? "n/a";
+    return `<article class="stat-card compact-stat"><span>${label}</span><strong>${display}</strong></article>`;
+  }).join("") || "<p>Not loaded</p>";
+  document.getElementById("battery-live-cards").innerHTML = Object.entries(live).map(([k, v]) =>
     `<article class="stat-card compact-stat"><span>${titleCase(k)}</span><strong>${v ?? "n/a"}</strong></article>`
-  ).join("");
-  document.getElementById("battery-live-cards").innerHTML = (Object.entries(live).length ? Object.entries(live) : [["status", "Not loaded"]]).map(([k, v]) =>
-    `<article class="stat-card compact-stat"><span>${titleCase(k)}</span><strong>${v ?? "n/a"}</strong></article>`
-  ).join("");
-  syncInverterSettingsForm();
+  ).join("") || "<p>Not loaded</p>";
+  syncDropdownsFromConfig();
   syncNumericSettingsForm();
   renderOperationsSummary();
 }
 
 function renderInverterSettingOptions(options) {
   state.inverterSettingOptions = options || {};
-  const mapping = { battery_type: "battery-type-select", ac_input_range: "ac-input-range-select", output_source_priority: "output-source-priority-select", charger_source_priority: "charger-source-priority-select" };
+  const mapping = {
+    battery_type: "battery-type-select",
+    ac_input_range: "ac-input-range-select",
+    output_source_priority: "output-source-priority-select",
+    charger_source_priority: "charger-source-priority-select",
+    output_voltage: "output-voltage-select",
+    output_frequency: "output-frequency-select",
+    battery_equalization: "battery-equalization-select",
+    battery_equalization_realtime: "battery-equalization-realtime-select",
+  };
   Object.entries(mapping).forEach(([k, id]) => {
     const sel = document.getElementById(id);
+    if (!sel) return;
     const items = state.inverterSettingOptions[k] || [];
     sel.innerHTML = items.map(i => `<option value="${i.value}">${i.label}</option>`).join("");
   });
-  syncInverterSettingsForm();
+  syncDropdownsFromConfig();
 }
 
 function renderNumericSettings(specs) {
   state.numericSettings = specs || {};
   const grid = document.getElementById("numeric-settings-grid");
   const labels = {
-    set_battery_bulk_voltage: "Bulk (CV) voltage",
-    set_battery_float_voltage: "Float voltage",
-    set_battery_cutoff_voltage: "Low cutoff voltage",
-    set_max_charging_current: "Max charge current",
-    set_max_utility_charging_current: "Max utility charge current",
+    set_battery_bulk_voltage: "Bulk (CV) Voltage",
+    set_battery_float_voltage: "Float Voltage",
+    set_battery_cutoff_voltage: "Low Cutoff Voltage",
+    set_max_charging_current: "Max Charge Current",
+    set_max_utility_charging_current: "Max Utility Charge Current",
+    set_max_ac_charging_current: "Max AC Charge Current",
+    set_back_to_grid_voltage: "Back to Grid Voltage",
+    set_back_to_discharge_voltage: "Back to Discharge Voltage",
   };
-  grid.innerHTML = Object.entries(specs).map(([key, spec]) => `
+  // Only show non-equalization numeric settings here
+  const eqKeys = ["set_equalization_voltage", "set_equalization_time", "set_equalization_timeout", "set_equalization_period", "set_equalization_max_current"];
+  grid.innerHTML = Object.entries(specs).filter(([key]) => !eqKeys.includes(key)).map(([key, spec]) => `
     <label>
       <span>${labels[key] || titleCase(key)} (${spec.unit})</span>
       <input type="number" name="${key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" placeholder="${spec.min}–${spec.max} ${spec.unit}">
@@ -157,9 +186,122 @@ function renderNumericSettings(specs) {
   syncNumericSettingsForm();
 }
 
-function syncInverterSettingsForm() {
+function renderFlags(flagData) {
+  state.flagStates = flagData?.flags || {};
+  const grid = document.getElementById("flags-grid");
+  grid.innerHTML = Object.entries(state.flagStates).map(([letter, info]) => `
+    <label>
+      <span>${info.label}</span>
+      <select name="${info.command_name}" data-flag="${letter}" data-current="${info.enabled ? "1" : "0"}">
+        <option value="1" ${info.enabled ? "selected" : ""}>Enabled</option>
+        <option value="0" ${!info.enabled ? "selected" : ""}>Disabled</option>
+      </select>
+    </label>
+  `).join("");
+}
+
+function renderEqualization(eq) {
+  state.equalization = eq || {};
+  const cards = document.getElementById("equalization-status-cards");
+  if (eq.error) {
+    cards.innerHTML = `<article class="stat-card compact-stat"><span>Error</span><strong>${eq.error}</strong></article>`;
+    return;
+  }
+  cards.innerHTML = [
+    ["Status", eq.enabled ? "Enabled" : "Disabled"],
+    ["Time", `${eq.time_minutes ?? 0} min`],
+    ["Period", `${eq.period_days ?? 0} days`],
+    ["Timeout", `${eq.timeout_minutes ?? 0} min`],
+    ["Max Current", `${eq.max_current ?? 0} A`],
+    ["Voltage", `${eq.voltage ?? 0} V`],
+    ["Realtime", eq.realtime_active ? "Active" : "Inactive"],
+  ].map(([l, v]) => `<article class="stat-card compact-stat"><span>${l}</span><strong>${v}</strong></article>`).join("");
+  // Sync form placeholders
+  const form = document.getElementById("equalization-form");
+  if (form) {
+    const map = { set_equalization_voltage: eq.voltage, set_equalization_time: eq.time_minutes, set_equalization_timeout: eq.timeout_minutes, set_equalization_period: eq.period_days, set_equalization_max_current: eq.max_current };
+    Object.entries(map).forEach(([k, v]) => { const inp = form.elements.namedItem(k); if (inp && v != null) inp.placeholder = String(v); });
+    const eqSel = document.getElementById("battery-equalization-select");
+    if (eqSel) eqSel.value = eq.enabled ? "1" : "0";
+  }
+}
+
+function renderLed(led) {
+  state.ledData = led || {};
+  const cards = document.getElementById("led-status-cards");
+  const raw = document.getElementById("led-raw");
+  if (led.error) {
+    cards.innerHTML = `<article class="stat-card compact-stat"><span>Error</span><strong>${led.error}</strong></article>`;
+    raw.textContent = "";
+    return;
+  }
+  const statusLabels = { 0: "Off", 1: "On", 2: "Flashing" };
+  const effectLabels = { 0: "None", 1: "Breathing", 2: "Gradient", 3: "Rainbow" };
+  cards.innerHTML = [
+    ["Status", statusLabels[led.status] || String(led.status)],
+    ["Speed", String(led.speed ?? 0)],
+    ["Effect", effectLabels[led.effect] || String(led.effect)],
+    ["Brightness", String(led.brightness ?? 0)],
+  ].map(([l, v]) => `<article class="stat-card compact-stat"><span>${l}</span><strong>${v}</strong></article>`).join("");
+  raw.textContent = led.color_data || "";
+}
+
+function renderSnapshots(snapshots) {
+  state.snapshots = snapshots || [];
+  const container = document.getElementById("snapshots-list");
+  if (!snapshots.length) { container.innerHTML = "<p>No snapshots saved yet.</p>"; return; }
+  container.innerHTML = `<table class="audit-table"><thead><tr><th>#</th><th>Date</th><th>Taken by</th><th>Settings summary</th><th></th></tr></thead><tbody>` +
+    snapshots.slice().reverse().map((s, i) => {
+      const idx = snapshots.length - 1 - i;
+      const cfg = s.configured || {};
+      const keys = Object.keys(cfg).slice(0, 4).map(k => `${titleCase(k)}: ${cfg[k]}`).join(", ");
+      return `<tr><td>${idx + 1}</td><td>${s.taken_at || "?"}</td><td>${s.taken_by || "system"}</td><td>${keys || "empty"}</td><td><button type="button" class="ghost-button-sm snapshot-view-btn" data-idx="${idx}">View / Restore</button></td></tr>`;
+    }).join("") + `</tbody></table>`;
+  container.querySelectorAll(".snapshot-view-btn").forEach(btn => {
+    btn.addEventListener("click", () => showSnapshotDetail(Number(btn.dataset.idx)));
+  });
+}
+
+function showSnapshotDetail(idx) {
+  state.selectedSnapshotIndex = idx;
+  const snap = state.snapshots[idx];
+  if (!snap) return;
+  const detail = document.getElementById("snapshot-detail");
+  detail.classList.remove("hidden");
+  document.getElementById("snapshot-detail-title").textContent = `Snapshot #${idx + 1} — ${snap.taken_at || "?"}`;
+  const cfg = snap.configured || {};
+  const flags = snap.flags || {};
+  const eq = snap.equalization || {};
+  const enumLabels = {
+    battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium" },
+    output_source_priority: { "0": "Utility", "1": "Solar", "2": "SBU" },
+    charger_source_priority: { "0": "Utility", "1": "Solar", "2": "Solar+Utility", "3": "Solar only" },
+    ac_input_range: { "0": "Appliance", "1": "UPS" },
+  };
+  let cards = Object.entries(cfg).map(([k, v]) => {
+    const display = enumLabels[k]?.[String(v)] ?? v ?? "n/a";
+    return `<article class="stat-card compact-stat"><span>${titleCase(k)}</span><strong>${display}</strong></article>`;
+  }).join("");
+  if (Object.keys(eq).length) {
+    cards += `<article class="stat-card compact-stat"><span>Equalization</span><strong>${eq.enabled ? "On" : "Off"} · ${eq.voltage ?? 0}V</strong></article>`;
+  }
+  const flagEntries = Object.entries(flags);
+  if (flagEntries.length) {
+    const enabled = flagEntries.filter(([, f]) => f.enabled).map(([, f]) => f.label);
+    cards += `<article class="stat-card compact-stat"><span>Flags enabled</span><strong>${enabled.join(", ") || "none"}</strong></article>`;
+  }
+  document.getElementById("snapshot-detail-cards").innerHTML = cards || "<p>Empty snapshot</p>";
+  document.getElementById("snapshot-restore-status").textContent = "";
+}
+
+function syncDropdownsFromConfig() {
   const cfg = state.currentBatterySettings?.configured || {};
-  const mapping = { battery_type: "battery-type-select", ac_input_range: "ac-input-range-select", output_source_priority: "output-source-priority-select", charger_source_priority: "charger-source-priority-select" };
+  const mapping = {
+    battery_type: "battery-type-select",
+    ac_input_range: "ac-input-range-select",
+    output_source_priority: "output-source-priority-select",
+    charger_source_priority: "charger-source-priority-select",
+  };
   Object.entries(mapping).forEach(([k, id]) => { const sel = document.getElementById(id); if (sel && cfg[k] != null) sel.value = String(cfg[k]); });
 }
 
@@ -167,11 +309,12 @@ function syncNumericSettingsForm() {
   const cfg = state.currentBatterySettings?.configured || {};
   const live = state.currentBatterySettings?.live || {};
   const valueMap = {
-    set_battery_bulk_voltage: cfg.battery_bulk_charging_voltage ?? live.battery_bulk_charging_voltage,
-    set_battery_float_voltage: cfg.battery_float_charging_voltage ?? live.battery_float_charging_voltage,
-    set_battery_cutoff_voltage: cfg.battery_under_voltage ?? live.battery_under_voltage,
+    set_battery_bulk_voltage: cfg.battery_bulk_voltage ?? live.battery_bulk_voltage,
+    set_battery_float_voltage: cfg.battery_float_voltage ?? live.battery_float_voltage,
+    set_battery_cutoff_voltage: cfg.battery_cutoff_voltage ?? live.battery_cutoff_voltage,
     set_max_charging_current: cfg.max_charging_current ?? live.max_charging_current,
-    set_max_utility_charging_current: cfg.max_utility_charging_current ?? live.max_utility_charging_current,
+    set_max_utility_charging_current: cfg.max_ac_charging_current ?? live.max_ac_charging_current,
+    set_max_ac_charging_current: cfg.max_ac_charging_current,
   };
   const form = document.getElementById("inverter-numeric-form");
   Object.entries(valueMap).forEach(([k, v]) => {
@@ -199,40 +342,52 @@ function renderOperationsSummary() {
   else { el("ops-bms-title").textContent = "No BMS"; el("ops-bms-summary").textContent = "Configure on the BMS page."; }
 }
 
-function renderPresets(presets) {
-  const target = document.getElementById("preset-buttons");
-  const groups = (presets || []).reduce((g, p) => { (g[p.group] = g[p.group] || []).push(p); return g; }, {});
-  target.innerHTML = Object.entries(groups).map(([group, items]) => `
-    <section class="preset-group"><h3>${group}</h3><div class="preset-group-grid">${items.map(i => `<button type="button" class="preset-button" data-command-name="${i.command_name}" data-command="${i.command}"><strong>${i.label}</strong><span>${i.command}</span></button>`).join("")}</div></section>
-  `).join("");
-  target.querySelectorAll(".preset-button").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelector("#control-form select[name='command_name']").value = btn.dataset.commandName || "";
-      document.querySelector("#control-form input[name='command']").value = btn.dataset.command || "";
-    });
-  });
-}
-
 /* ── Data loading ──────────────────────────────────────────────── */
 async function refreshAdmin() {
   try {
-    const [users, audit, tlsStatus, config, presets, batteryProfile, batteryPresets, currentBattery, inverterOptions, numericOptions, bmsConfig] = await Promise.all([
-      api("/api/v1/admin/users"), api("/api/v1/admin/audit"), api("/api/v1/security/tls"), api("/api/v1/config"),
-      api("/api/v1/inverter/command-presets"), api("/api/v1/battery/profile"), api("/api/v1/battery/presets"),
+    const [users, tlsStatus, config, batteryProfile, batteryPresets, currentBattery, inverterOptions, numericOptions, flagData, equalization, ledData, snapshots, bmsConfig] = await Promise.all([
+      api("/api/v1/admin/users"), api("/api/v1/security/tls"), api("/api/v1/config"),
+      api("/api/v1/battery/profile"), api("/api/v1/battery/presets"),
       api("/api/v1/battery/settings/current"), api("/api/v1/inverter/settings/options"), api("/api/v1/inverter/settings/numeric"),
+      api("/api/v1/inverter/settings/flags"), api("/api/v1/inverter/settings/equalization"),
+      api("/api/v1/inverter/settings/led"), api("/api/v1/inverter/settings/snapshots"),
       api("/api/v1/bms/config"),
     ]);
-    renderUsers(users); renderAudit(audit); renderTlsStatus(tlsStatus); renderConfig(config); renderPresets(presets);
+    renderUsers(users); renderTlsStatus(tlsStatus); renderConfig(config);
     renderBatteryTemplate(batteryProfile); renderBatteryPresets(batteryPresets); renderCurrentBatterySettings(currentBattery);
-    renderInverterSettingOptions(inverterOptions); renderNumericSettings(numericOptions); renderBmsConfigSummary(bmsConfig);
+    renderInverterSettingOptions(inverterOptions); renderNumericSettings(numericOptions);
+    renderFlags(flagData); renderEqualization(equalization); renderLed(ledData);
+    renderSnapshots(snapshots); renderBmsConfigSummary(bmsConfig);
   } catch (e) {
-    renderUsers([]); renderAudit([]); renderTlsStatus({ detail: e.message || "Admin access required" }); renderPresets([]);
-    renderBatteryPresets([]); renderCurrentBatterySettings({ configured: {}, live: {} }); renderInverterSettingOptions({}); renderNumericSettings({}); renderBmsConfigSummary({});
+    renderUsers([]); renderTlsStatus({ detail: e.message || "Admin access required" });
+    renderBatteryPresets([]); renderCurrentBatterySettings({ configured: {}, live: {} }); renderInverterSettingOptions({}); renderNumericSettings({});
+    renderFlags({}); renderEqualization({}); renderLed({}); renderSnapshots([]); renderBmsConfigSummary({});
   }
 }
 
 async function refreshSession() {
   try { updateSessionState(await api("/api/v1/users/me")); } catch { updateSessionState({ username: "guest", role: "guest", authenticated: false }); }
+}
+
+/* ── Shared form submit helper ─────────────────────────────────── */
+async function submitDropdownForm(formId, statusId, settingKeys) {
+  const form = document.getElementById(formId);
+  const fd = new FormData(form);
+  const actionSecret = String(fd.get("action_secret") || "");
+  const cfg = state.currentBatterySettings?.configured || {};
+  const pending = settingKeys.map(k => {
+    const v = String(fd.get(k) || "");
+    const opt = (state.inverterSettingOptions[k] || []).find(i => String(i.value) === v);
+    if (!opt || String(cfg[k] ?? "") === v) return null;
+    return opt;
+  }).filter(Boolean);
+  if (!pending.length) { document.getElementById(statusId).textContent = "No changes to apply."; return; }
+  try {
+    const results = [];
+    for (const opt of pending) results.push(await api(`/api/v1/inverter/commands/${opt.command_name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command: opt.command, action_secret: actionSecret }) }));
+    document.getElementById(statusId).textContent = JSON.stringify(results, null, 2);
+    await refreshAdmin();
+  } catch (err) { document.getElementById(statusId).textContent = err.message; }
 }
 
 /* ── Event listeners ───────────────────────────────────────────── */
@@ -244,6 +399,102 @@ document.getElementById("login-form").addEventListener("submit", async (e) => {
 
 document.getElementById("logout-compact").addEventListener("click", async () => {
   await api("/api/v1/auth/logout", { method: "POST" }); updateSessionState({ username: "guest", role: "guest", authenticated: false }); await refreshAdmin();
+});
+
+// Output Settings form
+document.getElementById("output-settings-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await submitDropdownForm("output-settings-form", "output-settings-status", ["output_source_priority", "ac_input_range", "output_voltage", "output_frequency"]);
+});
+
+// Battery Type & Charger form
+document.getElementById("battery-type-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await submitDropdownForm("battery-type-form", "battery-type-status", ["battery_type", "charger_source_priority"]);
+});
+
+// Numeric voltage/current form
+document.getElementById("inverter-numeric-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const actionSecret = String(fd.get("action_secret") || "");
+  const pending = Object.keys(state.numericSettings).filter(k => { const v = fd.get(k); return v != null && v !== ""; });
+  if (!pending.length) { document.getElementById("inverter-numeric-status").textContent = "No values entered."; return; }
+  try {
+    const results = [];
+    for (const k of pending) {
+      const value = Number(fd.get(k));
+      results.push(await api(`/api/v1/inverter/commands/${k}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value, action_secret: actionSecret }) }));
+    }
+    document.getElementById("inverter-numeric-status").textContent = JSON.stringify(results, null, 2);
+    await refreshAdmin();
+  } catch (err) { document.getElementById("inverter-numeric-status").textContent = err.message; }
+});
+
+// Equalization form
+document.getElementById("equalization-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const actionSecret = String(fd.get("action_secret") || "");
+  const results = [];
+  try {
+    // Handle dropdown equalization settings
+    for (const k of ["battery_equalization", "battery_equalization_realtime"]) {
+      const v = String(fd.get(k) || "");
+      const opt = (state.inverterSettingOptions[k] || []).find(i => String(i.value) === v);
+      if (opt) results.push(await api(`/api/v1/inverter/commands/${opt.command_name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command: opt.command, action_secret: actionSecret }) }));
+    }
+    // Handle numeric equalization settings
+    for (const k of ["set_equalization_voltage", "set_equalization_time", "set_equalization_timeout", "set_equalization_period", "set_equalization_max_current"]) {
+      const v = fd.get(k);
+      if (v != null && v !== "") {
+        results.push(await api(`/api/v1/inverter/commands/${k}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: Number(v), action_secret: actionSecret }) }));
+      }
+    }
+    document.getElementById("equalization-status").textContent = results.length ? JSON.stringify(results, null, 2) : "No changes.";
+    await refreshAdmin();
+  } catch (err) { document.getElementById("equalization-status").textContent = err.message; }
+});
+
+// Flags form
+document.getElementById("flags-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const actionSecret = String(fd.get("action_secret") || "");
+  const results = [];
+  try {
+    for (const [letter, info] of Object.entries(state.flagStates)) {
+      const sel = e.target.querySelector(`[data-flag="${letter}"]`);
+      if (!sel) continue;
+      const wantEnabled = sel.value === "1";
+      if (wantEnabled === info.enabled) continue;
+      const command = wantEnabled ? `PE${letter}` : `PD${letter}`;
+      results.push(await api(`/api/v1/inverter/commands/${info.command_name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command, action_secret: actionSecret }) }));
+    }
+    document.getElementById("flags-status").textContent = results.length ? JSON.stringify(results, null, 2) : "No flag changes.";
+    await refreshAdmin();
+  } catch (err) { document.getElementById("flags-status").textContent = err.message; }
+});
+
+// Take snapshot
+document.getElementById("take-snapshot-btn").addEventListener("click", async () => {
+  try {
+    const result = await api("/api/v1/inverter/settings/snapshot", { method: "POST" });
+    renderSnapshots([...(state.snapshots || []), result]);
+    alert("Snapshot saved.");
+  } catch (err) { alert(`Snapshot failed: ${err.message}`); }
+});
+
+// Restore factory defaults
+document.getElementById("restore-defaults-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!confirm("Are you absolutely sure you want to restore ALL inverter settings to factory defaults?")) return;
+  const fd = new FormData(e.target);
+  try {
+    const result = await api("/api/v1/inverter/commands/restore_factory_defaults", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(fd.entries())) });
+    document.getElementById("restore-defaults-status").textContent = JSON.stringify(result, null, 2);
+    await refreshAdmin();
+  } catch (err) { document.getElementById("restore-defaults-status").textContent = err.message; }
 });
 
 document.getElementById("settings-form").addEventListener("submit", async (e) => {
@@ -295,49 +546,18 @@ document.getElementById("battery-profile-form").addEventListener("submit", async
   catch (err) { document.getElementById("battery-profile-status").textContent = err.message; }
 });
 
-document.getElementById("inverter-settings-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const actionSecret = String(fd.get("action_secret") || "");
-  const cfg = state.currentBatterySettings?.configured || {};
-  const keys = ["battery_type", "ac_input_range", "output_source_priority", "charger_source_priority"];
-  const pending = keys.map(k => {
-    const v = String(fd.get(k) || "");
-    const opt = (state.inverterSettingOptions[k] || []).find(i => String(i.value) === v);
-    if (!opt || String(cfg[k] ?? "") === v) return null;
-    return opt;
-  }).filter(Boolean);
-  if (!pending.length) { document.getElementById("inverter-settings-status").textContent = "No changes to apply."; return; }
+// Snapshot restore
+document.getElementById("snapshot-restore-btn").addEventListener("click", async () => {
+  const idx = state.selectedSnapshotIndex;
+  if (idx < 0 || idx >= state.snapshots.length) return;
+  const secret = document.getElementById("snapshot-restore-secret").value;
+  if (!secret) { document.getElementById("snapshot-restore-status").textContent = "PIN / password required."; return; }
+  if (!confirm(`Restore ALL inverter settings from snapshot #${idx + 1}? This will send multiple commands to the inverter.`)) return;
   try {
-    const results = [];
-    for (const opt of pending) results.push(await api(`/api/v1/inverter/commands/${opt.command_name}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command: opt.command, action_secret: actionSecret }) }));
-    document.getElementById("inverter-settings-status").textContent = JSON.stringify(results, null, 2);
+    const r = await api("/api/v1/inverter/settings/snapshot/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ snapshot_index: idx, action_secret: secret }) });
+    document.getElementById("snapshot-restore-status").textContent = JSON.stringify(r, null, 2);
     await refreshAdmin();
-  } catch (err) { document.getElementById("inverter-settings-status").textContent = err.message; }
-});
-
-document.getElementById("inverter-numeric-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const actionSecret = String(fd.get("action_secret") || "");
-  const pending = Object.keys(state.numericSettings).filter(k => { const v = fd.get(k); return v != null && v !== ""; });
-  if (!pending.length) { document.getElementById("inverter-numeric-status").textContent = "No values entered."; return; }
-  try {
-    const results = [];
-    for (const k of pending) {
-      const value = Number(fd.get(k));
-      results.push(await api(`/api/v1/inverter/commands/${k}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value, action_secret: actionSecret }) }));
-    }
-    document.getElementById("inverter-numeric-status").textContent = JSON.stringify(results, null, 2);
-    await refreshAdmin();
-  } catch (err) { document.getElementById("inverter-numeric-status").textContent = err.message; }
-});
-
-document.getElementById("control-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const d = new FormData(e.target);
-  try { const r = await api(`/api/v1/inverter/commands/${d.get("command_name")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command: d.get("command"), action_secret: d.get("action_secret") }) }); document.getElementById("command-result").textContent = JSON.stringify(r, null, 2); }
-  catch (err) { document.getElementById("command-result").textContent = err.message; }
+  } catch (err) { document.getElementById("snapshot-restore-status").textContent = err.message; }
 });
 
 async function boot() { await Promise.allSettled([refreshSession(), refreshAdmin()]); }

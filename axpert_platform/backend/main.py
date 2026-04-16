@@ -35,6 +35,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from axpert_platform.core import AxpertClient, CommandRequest
+from axpert_platform.core.models import utc_now
 
 from .auth import Principal, hash_secret, verify_secret
 from .bms_ble import BmsBluetoothService
@@ -178,6 +179,26 @@ WRITE_COMMANDS = {
     "set_output_source_priority": ["POP00", "POP01", "POP02"],
     "set_charger_source_priority": ["PCP00", "PCP01", "PCP02", "PCP03"],
     "set_battery_type": ["PBT00", "PBT01", "PBT02"],
+    "set_output_voltage": ["POPV220", "POPV230", "POPV240"],
+    "set_output_frequency": ["POPF50", "POPF60"],
+    # Enable/disable flag toggle commands (PE=enable, PD=disable)
+    "toggle_buzzer": ["PEa", "PDa"],
+    "toggle_overload_bypass": ["PEb", "PDb"],
+    "toggle_fault_code_record": ["PEd", "PDd"],
+    "toggle_power_saving": ["PEj", "PDj"],
+    "toggle_lcd_auto_return": ["PEk", "PDk"],
+    "toggle_alarm_primary_source": ["PEl", "PDl"],
+    "toggle_overload_fault": ["PEn", "PDn"],
+    "toggle_overload_restart": ["PEu", "PDu"],
+    "toggle_over_temp_restart": ["PEv", "PDv"],
+    "toggle_backlight": ["PEx", "PDx"],
+    "toggle_beeps_primary_interrupt": ["PEy", "PDy"],
+    "toggle_overload_bypass_utility": ["PEz", "PDz"],
+    # Battery equalization
+    "set_battery_equalization": ["PBEQE", "PBEQD"],
+    "set_battery_equalization_realtime": ["PBEQRE", "PBEQRD"],
+    # Restore factory defaults
+    "restore_factory_defaults": ["PF"],
 }
 
 # Numeric write commands: prefix + formatted value
@@ -185,8 +206,32 @@ NUMERIC_WRITE_COMMANDS: dict[str, dict[str, Any]] = {
     "set_battery_bulk_voltage": {"prefix": "PCVV", "min": 42.0, "max": 58.4, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
     "set_battery_float_voltage": {"prefix": "PBFT", "min": 42.0, "max": 58.4, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
     "set_battery_cutoff_voltage": {"prefix": "PSDV", "min": 40.0, "max": 54.0, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
-    "set_max_charging_current": {"prefix": "MNCHGC", "min": 0, "max": 120, "step": 10, "format": "{:03d}", "unit": "A"},
-    "set_max_utility_charging_current": {"prefix": "MUCHGC", "min": 0, "max": 60, "step": 10, "format": "{:03d}", "unit": "A"},
+    "set_max_charging_current": {"prefix": "MNCHGC", "min": 0, "max": 150, "step": 10, "format": "{:03d}", "unit": "A"},
+    "set_max_utility_charging_current": {"prefix": "MUCHGC", "min": 2, "max": 150, "step": 10, "format": "{:03d}", "unit": "A"},
+    "set_max_ac_charging_current": {"prefix": "MUCHGC", "min": 2, "max": 150, "step": 10, "format": "{:03d}", "unit": "A"},
+    "set_back_to_grid_voltage": {"prefix": "PBCV", "min": 42.0, "max": 58.0, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
+    "set_back_to_discharge_voltage": {"prefix": "PBDV", "min": 42.0, "max": 58.0, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
+    "set_equalization_voltage": {"prefix": "PBEQV", "min": 48.0, "max": 63.0, "step": 0.1, "format": "{:04.1f}", "unit": "V"},
+    "set_equalization_time": {"prefix": "PBEQT", "min": 5, "max": 900, "step": 5, "format": "{:03d}", "unit": "min"},
+    "set_equalization_timeout": {"prefix": "PBEQOT", "min": 5, "max": 900, "step": 5, "format": "{:03d}", "unit": "min"},
+    "set_equalization_period": {"prefix": "PBEQP", "min": 1, "max": 900, "step": 1, "format": "{:03d}", "unit": "days"},
+    "set_equalization_max_current": {"prefix": "PBEQMC", "min": 0, "max": 150, "step": 10, "format": "{:03d}", "unit": "A"},
+}
+
+# Enable/disable flag metadata for UI rendering
+FLAG_DEFINITIONS: dict[str, dict[str, str]] = {
+    "a": {"label": "Buzzer", "command_name": "toggle_buzzer"},
+    "b": {"label": "Overload bypass to utility", "command_name": "toggle_overload_bypass"},
+    "d": {"label": "Fault code record", "command_name": "toggle_fault_code_record"},
+    "j": {"label": "Power saving", "command_name": "toggle_power_saving"},
+    "k": {"label": "LCD auto-return to main screen", "command_name": "toggle_lcd_auto_return"},
+    "l": {"label": "Alarm on primary source interrupt", "command_name": "toggle_alarm_primary_source"},
+    "n": {"label": "Overload fault", "command_name": "toggle_overload_fault"},
+    "u": {"label": "Overload auto restart", "command_name": "toggle_overload_restart"},
+    "v": {"label": "Over temperature auto restart", "command_name": "toggle_over_temp_restart"},
+    "x": {"label": "Backlight", "command_name": "toggle_backlight"},
+    "y": {"label": "Beeps while primary source interrupt", "command_name": "toggle_beeps_primary_interrupt"},
+    "z": {"label": "Bypass function", "command_name": "toggle_overload_bypass_utility"},
 }
 
 COMMAND_PRESETS = [
@@ -204,25 +249,42 @@ COMMAND_PRESETS = [
     {"group": "Battery Type", "label": "User / Lithium custom", "command_name": "set_battery_type", "command": "PBT02"},
 ]
 INVERTER_SETTING_OPTIONS = {
-    "battery_type": [
-        {"label": "AGM", "value": "0", "command_name": "set_battery_type", "command": "PBT00"},
-        {"label": "Flooded", "value": "1", "command_name": "set_battery_type", "command": "PBT01"},
-        {"label": "User / Lithium custom", "value": "2", "command_name": "set_battery_type", "command": "PBT02"},
+    "output_source_priority": [
+        {"label": "Utility first", "value": "0", "command_name": "set_output_source_priority", "command": "POP00"},
+        {"label": "Solar first", "value": "1", "command_name": "set_output_source_priority", "command": "POP01"},
+        {"label": "SBU priority", "value": "2", "command_name": "set_output_source_priority", "command": "POP02"},
     ],
     "ac_input_range": [
         {"label": "Appliance / Generator friendly", "value": "0", "command_name": "set_ac_input_range", "command": "PGR00"},
         {"label": "UPS / Tight grid range", "value": "1", "command_name": "set_ac_input_range", "command": "PGR01"},
     ],
-    "output_source_priority": [
-        {"label": "Utility first", "value": "0", "command_name": "set_output_source_priority", "command": "POP00"},
-        {"label": "Solar first", "value": "1", "command_name": "set_output_source_priority", "command": "POP01"},
-        {"label": "SBU priority", "value": "2", "command_name": "set_output_source_priority", "command": "POP02"},
+    "output_voltage": [
+        {"label": "220 V", "value": "220", "command_name": "set_output_voltage", "command": "POPV220"},
+        {"label": "230 V", "value": "230", "command_name": "set_output_voltage", "command": "POPV230"},
+        {"label": "240 V", "value": "240", "command_name": "set_output_voltage", "command": "POPV240"},
+    ],
+    "output_frequency": [
+        {"label": "50 Hz", "value": "50", "command_name": "set_output_frequency", "command": "POPF50"},
+        {"label": "60 Hz", "value": "60", "command_name": "set_output_frequency", "command": "POPF60"},
+    ],
+    "battery_type": [
+        {"label": "AGM", "value": "0", "command_name": "set_battery_type", "command": "PBT00"},
+        {"label": "Flooded", "value": "1", "command_name": "set_battery_type", "command": "PBT01"},
+        {"label": "User / Lithium custom", "value": "2", "command_name": "set_battery_type", "command": "PBT02"},
     ],
     "charger_source_priority": [
         {"label": "Utility first", "value": "0", "command_name": "set_charger_source_priority", "command": "PCP00"},
         {"label": "Solar first", "value": "1", "command_name": "set_charger_source_priority", "command": "PCP01"},
         {"label": "Solar + Utility", "value": "2", "command_name": "set_charger_source_priority", "command": "PCP02"},
         {"label": "Solar only", "value": "3", "command_name": "set_charger_source_priority", "command": "PCP03"},
+    ],
+    "battery_equalization": [
+        {"label": "Disabled", "value": "0", "command_name": "set_battery_equalization", "command": "PBEQD"},
+        {"label": "Enabled", "value": "1", "command_name": "set_battery_equalization", "command": "PBEQE"},
+    ],
+    "battery_equalization_realtime": [
+        {"label": "Disabled", "value": "0", "command_name": "set_battery_equalization_realtime", "command": "PBEQRD"},
+        {"label": "Activate now", "value": "1", "command_name": "set_battery_equalization_realtime", "command": "PBEQRE"},
     ],
 }
 MQTT_CONFIG_KEY = "mqtt_config"
@@ -480,11 +542,9 @@ def battery_profile_with_computed(profile: dict[str, Any]) -> dict[str, Any]:
     cell_count = int(profile.get("cell_count", 0) or 0)
     nominal_cell = float(profile.get("nominal_cell_voltage", 0) or 0)
     top_balance_cell = float(profile.get("top_balance_cell_voltage", 0) or 0)
-    bottom_balance_cell = float(profile.get("bottom_balance_cell_voltage", 0) or 0)
     profile["computed"] = {
         "nominal_pack_voltage": round(cell_count * nominal_cell, 2) if cell_count and nominal_cell else 0.0,
         "top_balance_pack_voltage": round(cell_count * top_balance_cell, 2) if cell_count and top_balance_cell else 0.0,
-        "bottom_balance_pack_voltage": round(cell_count * bottom_balance_cell, 2) if cell_count and bottom_balance_cell else 0.0,
         "estimated_pack_energy_kwh": round((float(profile.get("total_ah", 0) or 0) * cell_count * nominal_cell) / 1000.0, 2)
         if profile.get("total_ah") and cell_count and nominal_cell else 0.0,
         "recommended_daily_soc_window": f"{int(profile.get('daily_reserve_soc_percent', 20) or 20)}% - {int(profile.get('daily_target_max_soc_percent', 100) or 100)}%",
@@ -597,6 +657,11 @@ async def admin_page() -> FileResponse:
 @app.get("/bms")
 async def bms_page() -> FileResponse:
     return FileResponse(Path(__file__).with_name("static") / "bms.html")
+
+
+@app.get("/audit")
+async def audit_page() -> FileResponse:
+    return FileResponse(Path(__file__).with_name("static") / "audit.html")
 
 
 @app.get("/api/v1/system/status")
@@ -851,6 +916,382 @@ async def inverter_numeric_options(
 ) -> dict[str, Any]:
     _enforce_guest_read(principal)
     return {key: {"min": spec["min"], "max": spec["max"], "step": spec["step"], "unit": spec["unit"]} for key, spec in NUMERIC_WRITE_COMMANDS.items()}
+
+
+@app.get("/api/v1/inverter/settings/flags")
+async def inverter_flags(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Query QFLAG and return parsed enable/disable flags."""
+    _enforce_guest_read(principal)
+    try:
+        raw = await state.poller.execute_command(CommandRequest(command="QFLAG", payload={}, actor="system"))
+        # Parse ExxxDyyy format
+        import re as _re
+        groups = _re.findall(r"([ED])([a-z]+)", raw)
+        flags: dict[str, dict[str, Any]] = {}
+        for prefix, letters in groups:
+            enabled = prefix == "E"
+            for letter in letters:
+                meta = FLAG_DEFINITIONS.get(letter, {"label": f"Flag {letter}", "command_name": f"toggle_{letter}"})
+                flags[letter] = {"label": meta["label"], "enabled": enabled, "command_name": meta["command_name"]}
+        return {"raw": raw, "flags": flags}
+    except Exception as exc:
+        return {"raw": "", "flags": {}, "error": str(exc)}
+
+
+@app.get("/api/v1/inverter/settings/equalization")
+async def inverter_equalization(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Query QBEQI and return parsed equalization settings."""
+    _enforce_guest_read(principal)
+    try:
+        raw = await state.poller.execute_command(CommandRequest(command="QBEQI", payload={}, actor="system"))
+        import re as _re
+        # Strip any trailing non-printable / CRC artefacts
+        clean = _re.sub(r"[^\x20-\x7E]", "", raw).strip()
+        parts = clean.split()
+        def _safe_int(idx: int, default: int = 0) -> int:
+            if idx >= len(parts):
+                return default
+            m = _re.search(r"-?\d+", parts[idx])
+            return int(m.group()) if m else default
+        def _safe_float(idx: int, default: float = 0.0) -> float:
+            if idx >= len(parts):
+                return default
+            m = _re.search(r"-?\d+(?:\.\d+)?", parts[idx])
+            return float(m.group()) if m else default
+        return {
+            "raw": clean,
+            "enabled": parts[0] == "1" if len(parts) > 0 else False,
+            "time_minutes": _safe_int(1),
+            "period_days": _safe_int(2),
+            "timeout_minutes": _safe_int(3),
+            "max_current": _safe_int(4),
+            "voltage": _safe_float(5),
+            "realtime_active": parts[8] == "1" if len(parts) > 8 else False,
+        }
+    except Exception as exc:
+        return {"raw": "", "error": str(exc)}
+
+
+@app.get("/api/v1/inverter/settings/led")
+async def inverter_led(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Query QLED and return LED settings."""
+    _enforce_guest_read(principal)
+    try:
+        raw = await state.poller.execute_command(CommandRequest(command="QLED", payload={}, actor="system"))
+        import re as _re
+        # Strip any trailing non-printable / CRC artefacts
+        clean = _re.sub(r"[^\x20-\x7E]", "", raw).strip()
+        # Extract all numeric tokens; the last long one (>6 digits) is color_data
+        tokens = clean.split()
+        color_data = ""
+        fields: list[str] = []
+        for t in tokens:
+            if len(t) > 6 and t.isdigit():
+                color_data = t
+            else:
+                fields.append(t)
+        def _int(idx: int) -> int:
+            if idx >= len(fields):
+                return 0
+            m = _re.search(r"\d+", fields[idx])
+            return int(m.group()) if m else 0
+        return {
+            "raw": clean,
+            "status": _int(0),
+            "speed": _int(1),
+            "effect": _int(2),
+            "brightness": _int(3),
+            "color_data": color_data,
+        }
+    except Exception as exc:
+        return {"raw": "", "error": str(exc)}
+
+
+@app.get("/api/v1/inverter/settings/defaults")
+async def inverter_defaults(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Query QDI to get factory default settings."""
+    _enforce_guest_read(principal)
+    try:
+        raw = await state.poller.execute_command(CommandRequest(command="QDI", payload={}, actor="system"))
+        import re as _re
+        parts = _re.findall(r"-?\d+(?:\.\d+)?", raw)
+        labels = [
+            "output_voltage", "output_frequency", "max_ac_charging_current",
+            "battery_cutoff_voltage", "battery_bulk_voltage", "battery_float_voltage",
+            "battery_recharge_voltage", "max_charging_current",
+            "ac_input_range", "output_source_priority", "charger_source_priority",
+            "battery_type", "buzzer", "power_saving", "overload_restart",
+            "over_temp_restart", "lcd_auto_return", "alarm_primary_source",
+            "backlight", "overload_fault", "beeps_primary_interrupt",
+        ]
+        defaults = {labels[i]: parts[i] for i in range(min(len(labels), len(parts)))}
+        if len(parts) > 22:
+            defaults["back_to_discharge_voltage"] = parts[22]
+        if len(parts) > 25:
+            defaults["max_battery_discharge_current"] = parts[25]
+        return {"raw": raw, "defaults": defaults}
+    except Exception as exc:
+        return {"raw": "", "defaults": {}, "error": str(exc)}
+
+
+@app.get("/api/v1/inverter/settings/charging-current-options")
+async def inverter_charging_current_options(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Query QMCHGCR and QMUCHGCR for supported current steps."""
+    _enforce_guest_read(principal)
+    result: dict[str, Any] = {}
+    try:
+        raw_chg = await state.poller.execute_command(CommandRequest(command="QMCHGCR", payload={}, actor="system"))
+        result["max_charging_current_options"] = [int(x) for x in raw_chg.split() if x.isdigit()]
+    except Exception:
+        result["max_charging_current_options"] = []
+    try:
+        raw_uchg = await state.poller.execute_command(CommandRequest(command="QMUCHGCR", payload={}, actor="system"))
+        result["max_utility_charging_current_options"] = [int(x) for x in raw_uchg.split() if x.isdigit()]
+    except Exception:
+        result["max_utility_charging_current_options"] = []
+    return result
+
+
+@app.get("/api/v1/inverter/settings/all")
+async def inverter_settings_all(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Return combined current inverter settings from QPIRI snapshot + QFLAG + QBEQI."""
+    _enforce_guest_read(principal)
+    snapshot = state.poller.latest_snapshot or state.db.get_latest_sample()
+    battery = current_battery_settings_from_snapshot(snapshot)
+    flags_resp = await inverter_flags(principal, state)
+    eq_resp = await inverter_equalization(principal, state)
+    return {
+        "configured": battery.get("configured", {}),
+        "live": battery.get("live", {}),
+        "flags": flags_resp.get("flags", {}),
+        "equalization": {k: v for k, v in eq_resp.items() if k != "raw"},
+        "options": INVERTER_SETTING_OPTIONS,
+        "numeric": {key: {"min": spec["min"], "max": spec["max"], "step": spec["step"], "unit": spec["unit"]} for key, spec in NUMERIC_WRITE_COMMANDS.items()},
+        "flag_definitions": FLAG_DEFINITIONS,
+    }
+
+
+@app.post("/api/v1/inverter/settings/snapshot")
+async def save_settings_snapshot(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Take a snapshot of all current inverter settings and save it."""
+    snapshot = state.poller.latest_snapshot or state.db.get_latest_sample()
+    battery = current_battery_settings_from_snapshot(snapshot)
+    snapshot_data = {
+        "taken_at": utc_now().isoformat(),
+        "taken_by": principal.username,
+        "configured": battery.get("configured", {}),
+    }
+    # Try to get flags
+    try:
+        flags_resp = await inverter_flags(principal, state)
+        snapshot_data["flags"] = flags_resp.get("flags", {})
+    except Exception:
+        snapshot_data["flags"] = {}
+    # Try to get equalization
+    try:
+        eq_resp = await inverter_equalization(principal, state)
+        snapshot_data["equalization"] = {k: v for k, v in eq_resp.items() if k != "raw"}
+    except Exception:
+        snapshot_data["equalization"] = {}
+    # Load existing snapshots and append
+    existing_raw = state.db.get_setting("inverter_settings_snapshots")
+    existing: list[dict[str, Any]] = json.loads(existing_raw) if existing_raw else []
+    existing.append(snapshot_data)
+    # Keep last 50 snapshots
+    if len(existing) > 50:
+        existing = existing[-50:]
+    state.db.set_setting("inverter_settings_snapshots", existing)
+    state.db.record_audit_event(principal.username, "settings_snapshot", "success", snapshot_data)
+    return snapshot_data
+
+
+@app.get("/api/v1/inverter/settings/snapshots")
+async def list_settings_snapshots(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> list[dict[str, Any]]:
+    """List saved settings snapshots."""
+    _enforce_guest_read(principal)
+    raw = state.db.get_setting("inverter_settings_snapshots")
+    return json.loads(raw) if raw else []
+
+
+@app.get("/api/v1/inverter/settings/changelog")
+async def settings_changelog(
+    limit: int = 50,
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> list[dict[str, Any]]:
+    """Return audit log entries for inverter setting changes."""
+    _enforce_guest_read(principal)
+    all_events = state.db.list_audit_events(limit=500)
+    setting_actions = {"command_auth", "command_blocked", "settings_snapshot", "restore_factory_defaults"}
+    command_prefixes = {"set_", "toggle_", "restore_"}
+    result = []
+    for ev in all_events:
+        action = ev.get("action", "")
+        if action in setting_actions or any(action.startswith(p) for p in command_prefixes):
+            result.append(ev)
+            if len(result) >= limit:
+                break
+    return result
+
+
+@app.post("/api/v1/inverter/settings/snapshot/restore")
+async def restore_settings_snapshot(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    """Restore all inverter settings from a saved snapshot."""
+    user = state.db.get_user_by_username(principal.username)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unknown user")
+    action_secret = str(payload.get("action_secret", ""))
+    if not (verify_secret(action_secret, user.get("action_pin_hash")) or verify_secret(action_secret, user.get("password_hash"))):
+        state.db.record_audit_event(principal.username, "snapshot_restore_auth", "failure", {})
+        raise HTTPException(status_code=401, detail="PIN or password required")
+    snapshot_index = int(payload.get("snapshot_index", -1))
+    raw = state.db.get_setting("inverter_settings_snapshots")
+    snapshots: list[dict[str, Any]] = json.loads(raw) if raw else []
+    if snapshot_index < 0 or snapshot_index >= len(snapshots):
+        raise HTTPException(status_code=400, detail="Invalid snapshot index")
+    snap = snapshots[snapshot_index]
+    cfg = snap.get("configured", {})
+    flags = snap.get("flags", {})
+    eq = snap.get("equalization", {})
+
+    # Take a snapshot of current state before restoring
+    try:
+        await save_settings_snapshot(principal, state)
+    except Exception:
+        pass
+
+    results: list[dict[str, Any]] = []
+    errors: list[str] = []
+
+    # Restore dropdown settings
+    dropdown_map = {
+        "output_source_priority": "output_source_priority",
+        "ac_input_range": "ac_input_range",
+        "battery_type": "battery_type",
+        "charger_source_priority": "charger_source_priority",
+    }
+    for cfg_key, option_key in dropdown_map.items():
+        value = cfg.get(cfg_key)
+        if value is None:
+            continue
+        options = INVERTER_SETTING_OPTIONS.get(option_key, [])
+        opt = next((o for o in options if str(o["value"]) == str(value)), None)
+        if opt:
+            try:
+                resp = await state.poller.execute_command(CommandRequest(command=opt["command"], payload={}, actor=principal.username))
+                results.append({"setting": cfg_key, "command": opt["command"], "response": resp})
+            except Exception as exc:
+                errors.append(f"{cfg_key}: {exc}")
+
+    # Restore numeric settings
+    numeric_map = {
+        "battery_bulk_voltage": "set_battery_bulk_voltage",
+        "battery_float_voltage": "set_battery_float_voltage",
+        "battery_cutoff_voltage": "set_battery_cutoff_voltage",
+        "max_charging_current": "set_max_charging_current",
+        "max_ac_charging_current": "set_max_ac_charging_current",
+    }
+    for cfg_key, cmd_key in numeric_map.items():
+        value = cfg.get(cfg_key)
+        if value is None:
+            continue
+        spec = NUMERIC_WRITE_COMMANDS.get(cmd_key)
+        if not spec:
+            continue
+        try:
+            v = float(value)
+            if v < spec["min"] or v > spec["max"]:
+                errors.append(f"{cfg_key}: value {v} out of range")
+                continue
+            if isinstance(spec["min"], int):
+                v = int(v)
+            formatted = spec["format"].format(v)
+            raw_cmd = f"{spec['prefix']}{formatted}"
+            resp = await state.poller.execute_command(CommandRequest(command=raw_cmd, payload={}, actor=principal.username))
+            results.append({"setting": cfg_key, "command": raw_cmd, "response": resp})
+        except Exception as exc:
+            errors.append(f"{cfg_key}: {exc}")
+
+    # Restore flags
+    for letter, info in flags.items():
+        want_enabled = info.get("enabled", False)
+        command = f"PE{letter}" if want_enabled else f"PD{letter}"
+        try:
+            resp = await state.poller.execute_command(CommandRequest(command=command, payload={}, actor=principal.username))
+            results.append({"setting": f"flag_{letter}", "command": command, "response": resp})
+        except Exception as exc:
+            errors.append(f"flag_{letter}: {exc}")
+
+    # Restore equalization
+    if eq.get("enabled") is not None:
+        eq_cmd = "PBEQE" if eq["enabled"] else "PBEQD"
+        try:
+            resp = await state.poller.execute_command(CommandRequest(command=eq_cmd, payload={}, actor=principal.username))
+            results.append({"setting": "equalization_enabled", "command": eq_cmd, "response": resp})
+        except Exception as exc:
+            errors.append(f"equalization_enabled: {exc}")
+    eq_numeric = {
+        "voltage": "set_equalization_voltage",
+        "time_minutes": "set_equalization_time",
+        "timeout_minutes": "set_equalization_timeout",
+        "period_days": "set_equalization_period",
+        "max_current": "set_equalization_max_current",
+    }
+    for eq_key, cmd_key in eq_numeric.items():
+        value = eq.get(eq_key)
+        if value is None:
+            continue
+        spec = NUMERIC_WRITE_COMMANDS.get(cmd_key)
+        if not spec:
+            continue
+        try:
+            v = float(value)
+            if v < spec["min"] or v > spec["max"]:
+                continue
+            if isinstance(spec["min"], int):
+                v = int(v)
+            formatted = spec["format"].format(v)
+            raw_cmd = f"{spec['prefix']}{formatted}"
+            resp = await state.poller.execute_command(CommandRequest(command=raw_cmd, payload={}, actor=principal.username))
+            results.append({"setting": f"eq_{eq_key}", "command": raw_cmd, "response": resp})
+        except Exception as exc:
+            errors.append(f"eq_{eq_key}: {exc}")
+
+    state.db.record_audit_event(principal.username, "snapshot_restore", "success", {
+        "snapshot_index": snapshot_index,
+        "snapshot_taken_at": snap.get("taken_at"),
+        "commands_sent": len(results),
+        "errors": len(errors),
+    })
+    return {"status": "ok", "commands_sent": results, "errors": errors, "snapshot_taken_at": snap.get("taken_at")}
 
 
 @app.put("/api/v1/battery/profile")
@@ -1362,10 +1803,27 @@ async def set_scan_interval(
 
 @app.get("/api/v1/admin/audit")
 async def admin_audit(
+    limit: int = 500,
+    actor: str | None = None,
+    action: str | None = None,
+    status: str | None = None,
+    from_date: str | None = None,
+    to_date: str | None = None,
     principal: Principal = Depends(require_role("admin")),
     state: AppState = Depends(get_state),
 ) -> list[dict[str, Any]]:
-    return state.db.list_audit_events()
+    events = state.db.list_audit_events(limit=min(limit, 5000))
+    if actor:
+        events = [e for e in events if (e.get("actor") or "system") == actor]
+    if action:
+        events = [e for e in events if e.get("action") == action]
+    if status:
+        events = [e for e in events if e.get("status") == status]
+    if from_date:
+        events = [e for e in events if (e.get("created_at") or "") >= from_date]
+    if to_date:
+        events = [e for e in events if (e.get("created_at") or "") <= to_date]
+    return events
 
 
 @app.get("/api/v1/security/tls")
@@ -1416,6 +1874,27 @@ async def inverter_command(
     if not (verify_secret(action_secret, user.get("action_pin_hash")) or verify_secret(action_secret, user.get("password_hash"))):
         state.db.record_audit_event(principal.username, "command_auth", "failure", {"command": command_name})
         raise HTTPException(status_code=401, detail="Privileged action confirmation failed")
+
+    # Restore factory defaults requires BOTH password AND pin for extra safety
+    if command_name == "restore_factory_defaults":
+        if principal.role != "admin":
+            raise HTTPException(status_code=403, detail="Only admin can restore factory defaults")
+        confirm_password = str(payload.get("confirm_password", ""))
+        confirm_pin = str(payload.get("confirm_pin", ""))
+        password_ok = verify_secret(confirm_password, user.get("password_hash"))
+        pin_ok = verify_secret(confirm_pin, user.get("action_pin_hash"))
+        if not (password_ok and pin_ok):
+            state.db.record_audit_event(principal.username, "restore_defaults_auth", "failure", {})
+            raise HTTPException(status_code=401, detail="Restore to defaults requires both password AND PIN confirmation")
+        # Take automatic snapshot before restore
+        try:
+            await save_settings_snapshot(principal, state)
+        except Exception:
+            pass
+        raw_command = "PF"
+        response = await state.poller.execute_command(CommandRequest(command=raw_command, payload=payload, actor=principal.username))
+        state.db.record_audit_event(principal.username, "restore_factory_defaults", "success", {"response": response})
+        return {"status": "ok", "response": response, "warning": "Factory defaults restored. Settings snapshot was saved before reset."}
 
     allowed = WRITE_COMMANDS.get(command_name)
     raw_command = payload.get("command")
