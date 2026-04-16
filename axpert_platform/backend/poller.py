@@ -32,6 +32,7 @@ class PollingService:
         self.last_error: str | None = None
         self._task: asyncio.Task | None = None
         self._subscribers: set[asyncio.Queue] = set()
+        self._mqtt_disconnect_since: datetime | None = None
 
     async def start(self) -> None:
         if self._task is None:
@@ -107,7 +108,31 @@ class PollingService:
                     last_error=self.last_error,
                 )
                 await self._broadcast(stale_payload)
+            self._mqtt_watchdog()
             await asyncio.sleep(self.scan_interval)
+
+    def _mqtt_watchdog(self) -> None:
+        """Reconnect MQTT if disconnected for more than 30 seconds."""
+        if not self.mqtt.enabled:
+            self._mqtt_disconnect_since = None
+            return
+        connected = self.mqtt.public_config().get("mqtt_connected", False)
+        if connected:
+            self._mqtt_disconnect_since = None
+            return
+        now = utc_now()
+        if self._mqtt_disconnect_since is None:
+            self._mqtt_disconnect_since = now
+            return
+        elapsed = (now - self._mqtt_disconnect_since).total_seconds()
+        if elapsed >= 30:
+            _LOGGER.warning("MQTT disconnected for %.0fs, attempting reconnect", elapsed)
+            try:
+                self.mqtt.disconnect()
+                self.mqtt.connect()
+                self._mqtt_disconnect_since = None
+            except Exception as exc:
+                _LOGGER.warning("MQTT reconnect failed: %s", exc)
 
     def _build_stale_payload(self, error: str) -> dict[str, Any]:
         previous = self.latest_snapshot or InverterSnapshot(stale=True).to_dict()

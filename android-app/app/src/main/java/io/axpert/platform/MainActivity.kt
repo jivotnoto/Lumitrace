@@ -23,6 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var serverStatusText: TextView
     private lateinit var cookieManager: CookieManager
     private var activeServerUrl: String? = null
+    private var autoLoginDone = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +52,13 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 supportActionBar?.subtitle = url
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (!autoLoginDone) {
+                    autoLoginDone = true
+                    attemptAutoLogin()
+                }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
@@ -86,6 +94,7 @@ class MainActivity : AppCompatActivity() {
             openSettings()
         } else {
             if (serverUrl != activeServerUrl) {
+                autoLoginDone = false
                 loadServer(serverUrl)
             }
         }
@@ -106,7 +115,32 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(serverUrl)
     }
 
+    private fun attemptAutoLogin() {
+        val creds = loadSavedCredentials(this) ?: return
+        val serverUrl = activeServerUrl ?: return
+        val username = creds.first.replace("'", "\\'")
+        val password = creds.second.replace("'", "\\'")
+        val js = """
+            (async function() {
+                try {
+                    const r = await fetch('/api/v1/users/me', { credentials: 'same-origin' });
+                    if (r.ok) {
+                        const me = await r.json();
+                        if (me.authenticated) return;
+                    }
+                    const fd = new FormData();
+                    fd.append('username', '${username}');
+                    fd.append('password', '${password}');
+                    const login = await fetch('/api/v1/auth/login', { method: 'POST', body: fd, credentials: 'same-origin' });
+                    if (login.ok) location.reload();
+                } catch(e) {}
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
     private fun clearSessionCookies() {
+        autoLoginDone = false
         cookieManager.removeAllCookies { _ ->
             cookieManager.flush()
             webView.clearHistory()
@@ -116,6 +150,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSettings() {
+        autoLoginDone = false
         startActivity(Intent(this, SettingsActivity::class.java))
     }
 }
