@@ -295,7 +295,9 @@ function formatQueryResponse(action, response) {
     }
   }
   if (action === "QFLAG") {
-    return `Active flags: ${response.replace(/[^a-zA-Z]/g, "")}`;
+    const letters = response.replace(/[^a-zA-Z]/g, "");
+    const names = [...letters].map(c => FLAG_LABELS[c.toLowerCase()] || c).join(", ");
+    return names ? `Active: ${names}` : "No flags active";
   }
   if (action === "QLED") {
     const parts = response.trim().split(/\s+/);
