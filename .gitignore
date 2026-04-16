@@ -10,3 +10,4 @@ android-app/local.properties
 data/
 upstream/
 volmon-work/
+*.code-workspace
