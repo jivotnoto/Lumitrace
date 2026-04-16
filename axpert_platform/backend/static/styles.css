@@ -499,17 +499,19 @@ button:hover {
 .sub-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: 0.4rem;
+  align-items: center;
 }
 
 .sub-nav-link {
   text-decoration: none;
   color: var(--text);
-  padding: 0.7rem 0.95rem;
-  border-radius: 14px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 10px;
   background: rgba(255,255,255,0.04);
   border: 1px solid rgba(138, 183, 224, 0.12);
-  font-weight: 700;
+  font-weight: 600;
+  font-size: 0.82rem;
 }
 
 .sub-nav-link:hover {
@@ -1301,5 +1303,6 @@ textarea:focus-visible {
 .audit-table .status-ok { color: var(--ok); }
 .audit-table .status-fail { color: var(--danger); }
 .audit-table .detail-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sub-nav-group-label { display: inline-block; padding: 0.35rem 0.7rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); opacity: 0.7; }
+.sub-nav-group-label { flex-basis: 100%; padding: 0.5rem 0 0.15rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); opacity: 0.6; border-top: 1px solid var(--border); margin-top: 0.3rem; }
+.sub-nav-group-label:first-child { border-top: none; margin-top: 0; padding-top: 0; }
 @media (max-width: 900px) { .four-col { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

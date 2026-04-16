@@ -95,21 +95,214 @@ function renderTable(events) {
   if (!events.length) { tbody.innerHTML = `<tr><td colspan="5">No events found.</td></tr>`; return; }
   tbody.innerHTML = events.map(ev => {
     const details = ev.details || {};
-    let detailStr = "";
-    if (details.command) detailStr += `cmd: ${details.command} `;
-    if (details.response) detailStr += `→ ${details.response} `;
-    if (details.payload?.command) detailStr += `raw: ${details.payload.command} `;
-    if (details.scan_interval != null) detailStr += `interval: ${details.scan_interval}s `;
-    if (!detailStr) detailStr = Object.keys(details).length ? JSON.stringify(details).slice(0, 120) : "";
+    const detailStr = formatAuditDetail(ev.action, ev.status, details);
     const statusClass = ev.status === "success" ? "status-ok" : ev.status === "failure" ? "status-fail" : "";
     return `<tr>
       <td class="mono">${ev.created_at || ""}</td>
       <td>${escapeHtml(ev.actor || "system")}</td>
-      <td>${escapeHtml(titleCase(ev.action))}</td>
+      <td>${escapeHtml(formatActionName(ev.action))}</td>
       <td class="${statusClass}">${escapeHtml(ev.status)}</td>
-      <td class="detail-cell" title="${escapeHtml(JSON.stringify(details))}">${escapeHtml(detailStr)}</td>
+      <td class="detail-cell" title="${escapeHtml(JSON.stringify(details))}">${detailStr}</td>
     </tr>`;
   }).join("");
+}
+
+/* ── Human-readable formatting ─────────────────────── */
+const COMMAND_LABELS = {
+  POP00: "Output priority → Utility first",
+  POP01: "Output priority → Solar first",
+  POP02: "Output priority → SBU priority",
+  PCP00: "Charger priority → Utility first",
+  PCP01: "Charger priority → Solar first",
+  PCP02: "Charger priority → Solar + Utility",
+  PCP03: "Charger priority → Solar only",
+  PGR00: "AC input range → Appliance",
+  PGR01: "AC input range → UPS",
+  PBT00: "Battery type → AGM",
+  PBT01: "Battery type → Flooded",
+  PBT02: "Battery type → User / Lithium",
+  POPV220: "Output voltage → 220V",
+  POPV230: "Output voltage → 230V",
+  POPV240: "Output voltage → 240V",
+  POPF50: "Output frequency → 50Hz",
+  POPF60: "Output frequency → 60Hz",
+  PBEQE: "Battery equalization → Enabled",
+  PBEQD: "Battery equalization → Disabled",
+  PBEQRE: "Realtime equalization → Activated",
+  PBEQRD: "Realtime equalization → Deactivated",
+  PF: "Restore factory defaults",
+};
+
+const NUMERIC_COMMAND_LABELS = {
+  PCVV: "Bulk voltage",
+  PBFT: "Float voltage",
+  PSDV: "Cutoff voltage",
+  MNCHGC: "Max charge current",
+  MUCHGC: "Max utility charge current",
+  PBCV: "Back-to-grid voltage",
+  PBDV: "Back-to-discharge voltage",
+  PBEQV: "Equalization voltage",
+  PBEQT: "Equalization time",
+  PBEQOT: "Equalization timeout",
+  PBEQP: "Equalization period",
+  PBEQMC: "Equalization max current",
+};
+
+const FLAG_LABELS = {
+  a: "Buzzer", b: "Overload bypass", d: "Fault code record",
+  j: "Power saving", k: "LCD auto-return", l: "Alarm on primary source",
+  n: "Overload fault", u: "Overload auto-restart", v: "Over-temp restart",
+  x: "Backlight", y: "Beeps on primary interrupt", z: "Bypass function",
+};
+
+const QUERY_LABELS = {
+  QBEQI: "Read equalization settings",
+  QFLAG: "Read feature flags",
+  QLED: "Read LED status",
+  QPIRI: "Read rated information",
+  QPIGS: "Read general status",
+  QPIWS: "Read warning status",
+  QMOD: "Read operating mode",
+  QDI: "Read factory defaults",
+  QMCHGCR: "Read charging current options",
+  QMUCHGCR: "Read utility charging options",
+  QVFW: "Read firmware version",
+  QGMN: "Read model number",
+};
+
+function formatActionName(action) {
+  if (COMMAND_LABELS[action]) return COMMAND_LABELS[action];
+  if (QUERY_LABELS[action]) return QUERY_LABELS[action];
+  // PE/PD flag commands
+  if (/^PE[a-z]$/.test(action)) return `Enable ${FLAG_LABELS[action[2]] || action[2]}`;
+  if (/^PD[a-z]$/.test(action)) return `Disable ${FLAG_LABELS[action[2]] || action[2]}`;
+  // Numeric write commands
+  for (const [prefix, label] of Object.entries(NUMERIC_COMMAND_LABELS)) {
+    if (action.startsWith(prefix) && action.length > prefix.length) return `Set ${label} → ${action.slice(prefix.length)}`;
+  }
+  const map = {
+    login: "User login",
+    command_auth: "Command authorization",
+    set_scan_interval: "Set polling interval",
+    set_mqtt_config: "MQTT configuration changed",
+    restart_stack: "Restart managed broker",
+    settings_snapshot: "Settings snapshot saved",
+    update_account_secrets: "Account password/PIN changed",
+    set_battery_profile: "Battery profile updated",
+    apply_battery_preset: "Battery preset applied",
+    create_user: "User created",
+    delete_user: "User deleted",
+    tls_generate: "TLS certificate generated",
+    tls_import: "TLS certificate imported",
+    restore_factory_defaults: "Factory defaults restored",
+    snapshot_restore: "Settings snapshot restored",
+  };
+  return map[action] || titleCase(action);
+}
+
+function formatAuditDetail(action, status, details) {
+  // Login events
+  if (action === "login") {
+    return status === "success" ? "Signed in successfully" : "Invalid credentials";
+  }
+
+  // Command authorization failures
+  if (action === "command_auth") {
+    const cmd = details.command || details.command_name || "unknown";
+    return status === "failure" ? `Authorization denied for: ${escapeHtml(cmd)}` : `Authorized: ${escapeHtml(cmd)}`;
+  }
+
+  // Inverter setting commands (POP, PCP, PBT, PGR, etc.)
+  if (COMMAND_LABELS[action]) {
+    const resp = details.response || details.payload?.response || "";
+    const ack = resp.includes("ACK") ? "✓ Applied" : resp.includes("NAK") ? "✗ Rejected by inverter" : resp ? escapeHtml(resp) : "";
+    return ack;
+  }
+
+  // PE/PD flag toggle commands
+  if (/^P[ED][a-z]$/.test(action)) {
+    const resp = details.response || details.payload?.response || "";
+    const ack = resp.includes("ACK") ? "✓ Applied" : resp.includes("NAK") ? "✗ Rejected" : "";
+    return ack;
+  }
+
+  // Numeric write commands
+  for (const prefix of Object.keys(NUMERIC_COMMAND_LABELS)) {
+    if (action.startsWith(prefix) && action.length > prefix.length) {
+      const resp = details.response || details.payload?.response || "";
+      const ack = resp.includes("ACK") ? "✓ Applied" : resp.includes("NAK") ? "✗ Rejected" : "";
+      return ack;
+    }
+  }
+
+  // Query commands (QBEQI, QFLAG, QLED, etc.)
+  if (QUERY_LABELS[action]) {
+    return formatQueryResponse(action, details.response || "");
+  }
+
+  // Scan interval
+  if (action === "set_scan_interval") {
+    return `Polling interval set to ${details.scan_interval || "?"}s`;
+  }
+
+  // MQTT config
+  if (action === "set_mqtt_config") {
+    const parts = [];
+    if (details.host) parts.push(`broker: ${details.host}:${details.port || 1883}`);
+    if (details.username) parts.push(`user: ${details.username}`);
+    if (details.password_changed) parts.push("password changed");
+    if (details.restart_required) parts.push("restart required");
+    return escapeHtml(parts.join(" · ") || "Configuration saved");
+  }
+
+  // Restart stack
+  if (action === "restart_stack") {
+    return details.target === "managed_local_broker" ? "Restarted local MQTT broker" : escapeHtml(details.target || "Stack restarted");
+  }
+
+  // Settings snapshot
+  if (action === "settings_snapshot") {
+    const cfg = details.configured || {};
+    const keys = Object.keys(cfg);
+    return keys.length ? `Saved ${keys.length} settings` : "Snapshot saved";
+  }
+
+  // Account secrets
+  if (action === "update_account_secrets") {
+    const parts = [];
+    if (details.password_changed) parts.push("password");
+    if (details.action_pin_changed) parts.push("PIN");
+    return parts.length ? `Changed: ${parts.join(" and ")}` : "Account updated";
+  }
+
+  // Snapshot restore
+  if (action === "snapshot_restore") {
+    return details.commands_sent ? `Restored ${details.commands_sent} settings` : "Snapshot restored";
+  }
+
+  // Fallback
+  const keys = Object.keys(details);
+  return keys.length ? escapeHtml(JSON.stringify(details).slice(0, 120)) : "";
+}
+
+function formatQueryResponse(action, response) {
+  if (!response) return "";
+  if (action === "QBEQI") {
+    const parts = response.trim().split(/\s+/);
+    if (parts.length >= 6) {
+      const enabled = parts[0] === "1" ? "Enabled" : "Disabled";
+      return `Equalization: ${enabled}, Time: ${parts[1]}min, Period: ${parts[2]}d, Timeout: ${parts[3]}min, Max: ${parts[4]}A, Voltage: ${parts[5]}V`;
+    }
+  }
+  if (action === "QFLAG") {
+    return `Active flags: ${response.replace(/[^a-zA-Z]/g, "")}`;
+  }
+  if (action === "QLED") {
+    const parts = response.trim().split(/\s+/);
+    const statusMap = { "0": "Off", "1": "On", "2": "Flashing" };
+    if (parts.length >= 2) return `LED: ${statusMap[parts[0]] || parts[0]}, Speed: ${parts[1] || "?"}`;
+  }
+  return escapeHtml(response.slice(0, 80));
 }
 
 function renderStats(events) {
