@@ -1302,7 +1302,7 @@ textarea:focus-visible {
 .audit-table .mono { font-family: monospace; font-size: 0.8rem; }
 .audit-table .status-ok { color: var(--ok); }
 .audit-table .status-fail { color: var(--danger); }
-.audit-table .detail-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audit-table .detail-cell { white-space: normal; word-break: break-word; min-width: 200px; }
 .sub-nav-group-label { flex-basis: 100%; padding: 0.5rem 0 0.15rem; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); opacity: 0.6; border-top: 1px solid var(--border); margin-top: 0.3rem; }
 .sub-nav-group-label:first-child { border-top: none; margin-top: 0; padding-top: 0; }
 @media (max-width: 900px) { .four-col { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
