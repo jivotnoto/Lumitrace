@@ -1319,6 +1319,109 @@ textarea:focus-visible {
   gap: 0.75rem;
 }
 
+/* Dashboard battery alignment hard-fix */
+.split-hero {
+  align-items: start;
+}
+
+.battery-panel {
+  min-width: 0;
+}
+
+.battery-wrap {
+  display: grid !important;
+  grid-template-columns: 160px minmax(0, 1fr) !important;
+  gap: 1rem !important;
+  align-items: start !important;
+}
+
+.battery-ring {
+  position: relative !important;
+  width: 160px !important;
+  height: 160px !important;
+  margin: 0 auto !important;
+  flex: 0 0 160px;
+}
+
+.battery-ring svg {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.ring-bg {
+  fill: none !important;
+  stroke: rgba(255, 255, 255, 0.12) !important;
+  stroke-width: 10 !important;
+}
+
+.ring-value {
+  fill: none !important;
+  stroke: var(--batt) !important;
+  stroke-width: 10 !important;
+  stroke-linecap: round;
+  stroke-dasharray: 301.44;
+  stroke-dashoffset: 301.44;
+}
+
+.battery-center {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-direction: column !important;
+  text-align: center;
+  pointer-events: none;
+}
+
+.battery-center strong {
+  font-size: 1.6rem !important;
+  line-height: 1;
+}
+
+.battery-center span {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 0.2rem;
+}
+
+.battery-stats {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0.65rem !important;
+  align-content: start;
+}
+
+.mini-stat {
+  padding: 0.65rem 0.75rem !important;
+}
+
+.mini-stat span {
+  font-size: 0.74rem !important;
+}
+
+.mini-stat strong {
+  font-size: 1rem !important;
+}
+
+.mini-stat-wide {
+  grid-column: 1 / -1 !important;
+}
+
+@media (max-width: 980px) {
+  .battery-wrap {
+    grid-template-columns: 1fr !important;
+  }
+
+  .battery-ring {
+    margin-bottom: 0.35rem !important;
+  }
+}
+
 .ops-card {
   padding: 0.7rem 1rem;
   border-radius: 14px;
