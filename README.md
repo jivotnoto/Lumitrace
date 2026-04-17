@@ -239,6 +239,36 @@ The web UI now has three main pages:
 
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
 
+## Latest UX Improvements (2026-04-17)
+
+### Android App
+
+- when the app returns from background/minimized state, the WebView now reloads so live data resumes instead of staying stale
+- mobile readability was improved with better WebView viewport/zoom behavior and a more compact top control strip
+- certificate warning and session behavior remain unchanged (still explicit and local-network safe)
+
+### Web Dashboard + Statistics
+
+- dashboard cards and field boxes were compacted for easier reading on laptop/mobile screens
+- battery panel now includes battery charge and discharge power in watts (computed fallback when direct power metric is not provided)
+- alert popup panel was tuned for small screens (bounded height + scroll + better positioning)
+- live trend graph now has visible grid lines and quick filters for history window and flow group
+- statistics page now includes energy-series filtering (all, solar/load, battery-only, grid-only)
+- added built-in theme switcher with four modes:
+  - Automatic (system-based)
+  - Dark
+  - White
+  - Cool Neon
+- added integrated solar-themed artwork for a cleaner, modern visual style
+
+## Deployment Safety (Do Not Reset Data)
+
+When syncing/updating on `volmon`, preserve production data by default:
+
+- do **not** delete or recreate the SQLite database that stores users/credentials
+- do **not** wipe or rotate historical solar statistics data unless explicitly requested
+- normal code/static-file updates should be deployed without destructive DB operations
+
 ## Battery And BMS
 
 You can now store:

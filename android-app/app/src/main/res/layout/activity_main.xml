@@ -8,13 +8,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:padding="8dp">
+        android:padding="6dp"
+        android:gravity="center_vertical">
 
         <Button
             android:id="@+id/open_settings_button"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:minHeight="0dp"
+            android:padding="8dp"
+            android:textSize="12sp"
             android:text="Server Settings" />
 
         <Button
@@ -22,6 +26,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:minHeight="0dp"
+            android:padding="8dp"
+            android:textSize="12sp"
             android:text="Clear Session" />
     </LinearLayout>
 
@@ -31,9 +38,9 @@
         android:layout_height="wrap_content"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
-        android:paddingBottom="8dp"
+        android:paddingBottom="6dp"
         android:text=""
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <WebView
         android:id="@+id/main_webview"

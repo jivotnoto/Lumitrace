@@ -4,6 +4,8 @@ const state = {
   config: { scan_interval: 2, https_enabled: false, https_port: 8443 },
   systemStatus: { last_error: null },
   latestSnapshot: null,
+  trendWindow: 60,
+  trendView: "all",
 };
 
 const summaryKeys = [
@@ -57,6 +59,11 @@ function formatMetric(value, unit = "") {
   return `${value}${unit ? ` ${unit}` : ""}`;
 }
 
+function numValue(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function formatEnergy(value) {
   if (value === undefined || value === null) return "0.00 kWh";
   return `${Number(value).toFixed(2)} kWh`;
@@ -82,6 +89,11 @@ function renderSummary(snapshot) {
 function updateBatteryPanel(snapshot) {
   const metrics = snapshot?.metrics || {};
   const alerts = snapshot?.alerts || {};
+  const voltage = numValue(metrics.battery_voltage);
+  const chargeCurrent = numValue(metrics.battery_charging_current);
+  const dischargeCurrent = numValue(metrics.battery_discharge_current);
+  const chargePower = numValue(metrics.battery_charging_power) ?? (voltage !== null && chargeCurrent !== null ? voltage * chargeCurrent : null);
+  const dischargePower = numValue(metrics.battery_discharge_power) ?? (voltage !== null && dischargeCurrent !== null ? voltage * dischargeCurrent : null);
   const soc = Number(metrics.battery_capacity || 0);
   const circumference = 301.44;
   const offset = circumference - ((Math.max(0, Math.min(100, soc)) / 100) * circumference);
@@ -89,7 +101,9 @@ function updateBatteryPanel(snapshot) {
   document.getElementById("battery-percent").textContent = Number.isFinite(soc) && soc > 0 ? `${soc}%` : "n/a";
   document.getElementById("battery-voltage").textContent = formatMetric(metrics.battery_voltage, "V");
   document.getElementById("battery-charge-current").textContent = formatMetric(metrics.battery_charging_current, "A");
+  document.getElementById("battery-charge-power").textContent = chargePower === null ? "n/a" : `${chargePower.toFixed(0)} W`;
   document.getElementById("battery-discharge-current").textContent = formatMetric(metrics.battery_discharge_current, "A");
+  document.getElementById("battery-discharge-power").textContent = dischargePower === null ? "n/a" : `${dischargePower.toFixed(0)} W`;
   document.getElementById("battery-targets").textContent =
     `${formatMetric(metrics.battery_cutoff_voltage, "V")} / ${formatMetric(metrics.battery_bulk_voltage, "V")} / ${formatMetric(metrics.battery_float_voltage, "V")}`;
   document.getElementById("battery-mode").textContent = alerts.mode ? `Mode ${alerts.mode}` : "Mode unknown";
@@ -250,27 +264,59 @@ function renderNotifications() {
 function drawTrendChart() {
   const chart = document.getElementById("trend-chart");
   const width = 800;
-  const height = 240;
-  const history = state.history.slice(-60);
+  const height = 180;
+  const padTop = 12;
+  const padBottom = 18;
+  const padLeft = 10;
+  const padRight = 10;
+  const history = state.history.slice(-Math.max(10, Number(state.trendWindow) || 60));
   if (!history.length) {
     chart.innerHTML = "";
     return;
   }
-  const series = [
+  const allSeries = [
     { key: "pv_power", color: "var(--pv)" },
     { key: "ac_output_active_power", color: "var(--load)" },
     { key: "grid_power", color: "var(--grid)" },
     { key: "battery_discharge_power", color: "var(--batt)" },
   ];
+  let series = allSeries;
+  if (state.trendView === "generation") {
+    series = allSeries.filter((item) => item.key === "pv_power");
+  } else if (state.trendView === "battery") {
+    series = allSeries.filter((item) => item.key === "battery_discharge_power");
+  } else if (state.trendView === "load-grid") {
+    series = allSeries.filter((item) => item.key === "ac_output_active_power" || item.key === "grid_power");
+  }
   const maxValue = Math.max(1, ...history.flatMap((sample) => series.map((item) => Number(sample.metrics?.[item.key] || 0))));
-  chart.innerHTML = series.map((seriesItem) => {
+  const drawableHeight = height - padTop - padBottom;
+  const drawableWidth = width - padLeft - padRight;
+
+  const horizontalGrid = [0.25, 0.5, 0.75, 1].map((ratio) => {
+    const y = padTop + (1 - ratio) * drawableHeight;
+    return `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="trend-grid-line" />`;
+  }).join("");
+
+  const verticalStep = Math.max(1, Math.floor(history.length / 6));
+  let verticalGrid = "";
+  for (let index = 0; index < history.length; index += verticalStep) {
+    const x = padLeft + (index / Math.max(history.length - 1, 1)) * drawableWidth;
+    verticalGrid += `<line x1="${x}" y1="${padTop}" x2="${x}" y2="${height - padBottom}" class="trend-grid-line trend-grid-vertical" />`;
+  }
+
+  const seriesMarkup = series.map((seriesItem) => {
     const points = history.map((sample, index) => {
-      const x = (index / Math.max(history.length - 1, 1)) * width;
-      const y = height - ((Number(sample.metrics?.[seriesItem.key] || 0) / maxValue) * (height - 20)) - 10;
+      const x = padLeft + (index / Math.max(history.length - 1, 1)) * drawableWidth;
+      const y = padTop + (1 - (Number(sample.metrics?.[seriesItem.key] || 0) / maxValue)) * drawableHeight;
       return `${x},${y}`;
     }).join(" ");
     return `<polyline fill="none" stroke="${seriesItem.color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}" />`;
   }).join("");
+
+  chart.innerHTML = `
+    <g class="trend-grid">${horizontalGrid}${verticalGrid}</g>
+    ${seriesMarkup}
+  `;
 }
 
 async function refreshCurrent() {
@@ -356,6 +402,24 @@ document.getElementById("quick-interval-form").addEventListener("submit", async 
 
 document.getElementById("notification-toggle").addEventListener("click", () => {
   document.getElementById("notification-panel").classList.toggle("hidden");
+});
+
+document.getElementById("trend-filter-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  state.trendWindow = Number(formData.get("window") || 60);
+  state.trendView = String(formData.get("view") || "all");
+  drawTrendChart();
+});
+
+document.getElementById("trend-window-select").addEventListener("change", (event) => {
+  state.trendWindow = Number(event.target.value || 60);
+  drawTrendChart();
+});
+
+document.getElementById("trend-view-select").addEventListener("change", (event) => {
+  state.trendView = String(event.target.value || "all");
+  drawTrendChart();
 });
 
 document.addEventListener("click", (event) => {

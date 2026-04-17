@@ -9,6 +9,7 @@ import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -24,6 +25,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cookieManager: CookieManager
     private var activeServerUrl: String? = null
     private var autoLoginDone = false
+    private var wasBackgrounded = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,6 +45,12 @@ class MainActivity : AppCompatActivity() {
 
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
+        webView.settings.useWideViewPort = true
+        webView.settings.loadWithOverviewMode = true
+        webView.settings.builtInZoomControls = true
+        webView.settings.displayZoomControls = false
+        webView.settings.setSupportZoom(true)
+        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
@@ -89,6 +97,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        webView.onResume()
         val serverUrl = loadSavedServerUrl(this)
         if (serverUrl.isNullOrBlank()) {
             openSettings()
@@ -96,8 +105,17 @@ class MainActivity : AppCompatActivity() {
             if (serverUrl != activeServerUrl) {
                 autoLoginDone = false
                 loadServer(serverUrl)
+            } else if (wasBackgrounded) {
+                wasBackgrounded = false
+                webView.post { webView.reload() }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        wasBackgrounded = true
+        webView.onPause()
     }
 
     private fun loadConfiguredServer() {

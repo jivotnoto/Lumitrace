@@ -67,6 +67,15 @@
               <option value="temp">Heat Sink Temp</option>
             </select>
           </label>
+          <label>
+            <span>Series filter</span>
+            <select id="energy-series-select">
+              <option value="all" selected>All series</option>
+              <option value="solar-load">Solar + Load</option>
+              <option value="battery">Battery only</option>
+              <option value="grid">Grid only</option>
+            </select>
+          </label>
           <div class="filter-actions">
             <button type="submit">Refresh</button>
             <button type="button" id="export-csv-btn" class="ghost-button">Export CSV</button>
@@ -132,6 +141,7 @@
     </main>
   </div>
 
+  <script src="/static/theme.js" defer></script>
   <script src="/static/statistics.js" defer></script>
 </body>
 </html>

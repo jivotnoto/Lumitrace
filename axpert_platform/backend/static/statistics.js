@@ -16,6 +16,7 @@ const windowForm = document.getElementById("window-form");
 const periodSelect = document.getElementById("period-select");
 const pointsSelect = document.getElementById("points-select");
 const chartMetricSelect = document.getElementById("chart-metric-select");
+const energySeriesSelect = document.getElementById("energy-series-select");
 const chartTitle = document.getElementById("chart-title");
 const tableSearch = document.getElementById("table-search");
 const tablePagination = document.getElementById("table-pagination");
@@ -113,6 +114,7 @@ function renderTotals(data) {
 function renderChart(data, metric) {
   const buckets = (data.buckets || []).slice();
   const labels = buckets.map((b) => b.bucket);
+  const energySeriesMode = energySeriesSelect?.value || "all";
 
   if (statsChart) {
     statsChart.destroy();
@@ -127,7 +129,7 @@ function renderChart(data, metric) {
 
   if (metric === "energy") {
     title = "Energy Production & Consumption";
-    datasets = [
+    const allDatasets = [
       {
         label: "PV Produced",
         data: buckets.map((b) => Number(b.stats.pv_produced_kwh || 0)),
@@ -171,6 +173,15 @@ function renderChart(data, metric) {
         borderDash: [5, 3],
       },
     ];
+    if (energySeriesMode === "solar-load") {
+      datasets = allDatasets.filter((dataset) => dataset.label === "PV Produced" || dataset.label === "Load Consumed");
+    } else if (energySeriesMode === "battery") {
+      datasets = allDatasets.filter((dataset) => dataset.label.includes("Battery"));
+    } else if (energySeriesMode === "grid") {
+      datasets = allDatasets.filter((dataset) => dataset.label === "Grid Imported");
+    } else {
+      datasets = allDatasets;
+    }
   } else if (metric === "soc") {
     title = "Battery SOC Over Time";
     datasets = [
@@ -227,12 +238,12 @@ function renderChart(data, metric) {
       },
       scales: {
         x: {
-          grid: { display: false },
+          grid: { display: true, color: "rgba(136,183,224,0.08)", drawTicks: false },
           ticks: { maxRotation: 45, maxTicksLimit: 20 },
         },
         y: {
           beginAtZero: true,
-          grid: { color: "rgba(136,183,224,0.07)" },
+          grid: { color: "rgba(136,183,224,0.12)" },
           ticks: {
             callback: (v) =>
               metric === "energy" ? `${v} kWh` : metric === "soc" ? `${v}%` : `${v}C`,
@@ -471,6 +482,10 @@ periodSelect.addEventListener("change", async (e) => {
 });
 
 chartMetricSelect.addEventListener("change", () => {
+  if (lastData) renderChart(lastData, chartMetricSelect.value);
+});
+
+energySeriesSelect?.addEventListener("change", () => {
   if (lastData) renderChart(lastData, chartMetricSelect.value);
 });
 

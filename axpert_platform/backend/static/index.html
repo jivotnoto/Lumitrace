@@ -100,8 +100,16 @@
                 <strong id="battery-charge-current">n/a</strong>
               </article>
               <article class="mini-stat">
+                <span>Charge Power</span>
+                <strong id="battery-charge-power">n/a</strong>
+              </article>
+              <article class="mini-stat">
                 <span>Discharge Current</span>
                 <strong id="battery-discharge-current">n/a</strong>
+              </article>
+              <article class="mini-stat">
+                <span>Discharge Power</span>
+                <strong id="battery-discharge-power">n/a</strong>
               </article>
               <article class="mini-stat mini-stat-wide">
                 <span>Cutoff / Bulk / Float</span>
@@ -118,6 +126,26 @@
             </div>
             <p id="sample-time">Waiting for data...</p>
           </div>
+          <form id="trend-filter-form" class="trend-filters">
+            <label>
+              <span>Window</span>
+              <select id="trend-window-select" name="window">
+                <option value="30">30 samples</option>
+                <option value="60" selected>60 samples</option>
+                <option value="120">120 samples</option>
+                <option value="180">180 samples</option>
+              </select>
+            </label>
+            <label>
+              <span>View</span>
+              <select id="trend-view-select" name="view">
+                <option value="all" selected>All flows</option>
+                <option value="generation">Generation</option>
+                <option value="battery">Battery only</option>
+                <option value="load-grid">Load + Grid</option>
+              </select>
+            </label>
+          </form>
           <svg id="trend-chart" viewBox="0 0 800 180" preserveAspectRatio="none"></svg>
           <div class="legend">
             <span><i class="legend-dot pv"></i>PV</span>
@@ -172,6 +200,7 @@
     </main>
   </div>
 
+  <script src="/static/theme.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>
