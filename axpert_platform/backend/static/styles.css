@@ -167,8 +167,8 @@ h3 { font-size: 1rem; }
 
 /* ── Summary grids ─────────────────────────────────────────────── */
 .summary-grid, .totals-grid, .stats-grid { display: grid; gap: 0.9rem; }
-.summary-grid, .totals-grid { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
-.stats-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.summary-grid, .totals-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.stats-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 .panel { padding: 1.2rem; }
 .admin-page .hero-copy h1 { max-width: 14ch; }
 
@@ -176,7 +176,7 @@ h3 { font-size: 1rem; }
 .metric-card, .stat-card, .feature-callout {
   background: linear-gradient(180deg, rgba(15,33,55,0.96), rgba(8,22,38,0.94));
   border: 1px solid rgba(130,179,223,0.14);
-  border-radius: 18px; padding: 0.85rem;
+  border-radius: 12px; padding: 0.45rem 0.55rem;
   position: relative; overflow: hidden;
 }
 .metric-card::before, .stat-card::before, .feature-callout::before {
@@ -186,7 +186,7 @@ h3 { font-size: 1rem; }
 }
 .metric-card span, .stat-card span { position: relative; z-index: 1; color: var(--muted); }
 .metric-card strong, .stat-card strong {
-  position: relative; z-index: 1; display: block; margin-top: 0.4rem; font-size: 1.45rem;
+  position: relative; z-index: 1; display: block; margin-top: 0.2rem; font-size: 1.05rem;
 }
 .metric-card small, .stat-card small {
   position: relative; z-index: 1; display: block; margin-top: 0.3rem; color: var(--muted);
@@ -623,5 +623,5 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .panel { padding: 0.8rem; }
   .notification-button { padding: 0.62rem 0.75rem; }
   .notification-panel { width: 94vw; }
-  .metric-card strong, .stat-card strong { font-size: 1.2rem; }
+  .metric-card strong, .stat-card strong { font-size: 0.95rem; }
 }
