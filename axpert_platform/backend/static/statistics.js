@@ -15,6 +15,10 @@ const bmsHealthCaption = document.getElementById("bms-health-caption");
 const windowForm = document.getElementById("window-form");
 const periodSelect = document.getElementById("period-select");
 const pointsSelect = document.getElementById("points-select");
+const pointsLabel = document.getElementById("points-label");
+const dateRangeSection = document.getElementById("date-range-section");
+const dateFromInput = document.getElementById("date-from-input");
+const dateToInput = document.getElementById("date-to-input");
 const chartMetricSelect = document.getElementById("chart-metric-select");
 const energySeriesSelect = document.getElementById("energy-series-select");
 const chartTitle = document.getElementById("chart-title");
@@ -359,7 +363,9 @@ function renderBuckets(data) {
     )
     .join("");
 
-  bucketCaption.textContent = `${titleCase(data.period)} totals \u00b7 ${filtered.length} buckets`;
+  const period = data.period || "daily";
+  const unit = UNIT_LABELS[period] || "entries";
+  bucketCaption.textContent = `${titleCase(period)} totals · ${filtered.length} ${unit}`;
   bucketTable.innerHTML = `
     <table class="data-table">
       <thead>
@@ -425,28 +431,66 @@ function exportCsv() {
 }
 
 /* ── Points options helper ─────────────────────────────────────── */
+const UNIT_LABELS = {
+  daily: "days",
+  weekly: "weeks",
+  monthly: "months",
+  yearly: "years",
+};
+
+const POINTS_BY_PERIOD = {
+  daily:   ["7", "14", "30", "60", "90"],
+  weekly:  ["4", "8", "12", "26", "52"],
+  monthly: ["6", "12", "24", "36"],
+  yearly:  ["3", "5", "10", "15"],
+};
+
 function syncPointsOptions(period) {
-  const values = {
-    daily: ["7", "14", "30", "60", "90"],
-    weekly: ["4", "8", "12", "26", "52"],
-    monthly: ["6", "12", "24", "36"],
-    yearly: ["3", "5", "10", "15"],
-  }[period] || ["30"];
+  if (period === "custom") {
+    pointsLabel.style.display = "none";
+    dateRangeSection.style.display = "";
+    // Default date range to last 30 days if not already set
+    if (!dateToInput.value) {
+      const today = new Date();
+      dateToInput.value = today.toISOString().slice(0, 10);
+    }
+    if (!dateFromInput.value) {
+      const from = new Date();
+      from.setDate(from.getDate() - 29);
+      dateFromInput.value = from.toISOString().slice(0, 10);
+    }
+    return;
+  }
+  pointsLabel.style.display = "";
+  dateRangeSection.style.display = "none";
+  const unit = UNIT_LABELS[period] || "entries";
+  const values = POINTS_BY_PERIOD[period] || ["30"];
   const current = pointsSelect.value;
-  pointsSelect.innerHTML = values.map((v) => `<option value="${v}">${v}</option>`).join("");
-  pointsSelect.value = values.includes(current) ? current : values[1] || values[0];
+  pointsSelect.innerHTML = values.map((v) => `<option value="${v}">${v} ${unit}</option>`).join("");
+  // Keep previous value if it still exists in new options
+  const prevMatch = values.find((v) => v === current);
+  pointsSelect.value = prevMatch || (values[1] || values[0]);
 }
 
 /* ── Main data loader ──────────────────────────────────────────── */
-async function load(period = "daily", points = 30) {
+async function load(period = "daily", points = 30, dateFrom = null, dateTo = null) {
   const requestId = ++activeRequestId;
   setLoadingState(true);
-  setSummary(`Loading ${titleCase(period)} statistics...`, "loading");
+  const label = period === "custom" ? "custom range" : titleCase(period);
+  setSummary(`Loading ${label} statistics...`, "loading");
 
   try {
-    const data = await api(
-      `/api/v1/inverter/statistics/view?period=${encodeURIComponent(period)}&points=${encodeURIComponent(points)}`
-    );
+    let url;
+    if (period === "custom" && (dateFrom || dateTo)) {
+      const params = new URLSearchParams({ period: "daily" });
+      if (dateFrom) params.set("date_from", dateFrom);
+      if (dateTo) params.set("date_to", dateTo);
+      url = `/api/v1/inverter/statistics/view?${params}`;
+    } else {
+      url = `/api/v1/inverter/statistics/view?period=${encodeURIComponent(period)}&points=${encodeURIComponent(points)}`;
+    }
+
+    const data = await api(url);
     let bmsStatus = null;
     try {
       bmsStatus = await api("/api/v1/bms/status");
@@ -464,7 +508,15 @@ async function load(period = "daily", points = 30) {
     currentPage = 1;
     renderBuckets(data);
     bmsStatus ? renderBmsHealth(bmsStatus) : renderBmsUnavailable();
-    setSummary(`${titleCase(data.period)} view \u00b7 ${data.points} buckets`);
+    const count = data.buckets ? data.buckets.length : 0;
+    if (period === "custom" && (dateFrom || dateTo)) {
+      const fromLabel = dateFrom || "start";
+      const toLabel = dateTo || "today";
+      setSummary(`Custom range ${fromLabel} → ${toLabel} · ${count} days`);
+    } else {
+      const unit = UNIT_LABELS[period] || "entries";
+      setSummary(`${titleCase(data.period)} view · ${count} ${unit}`);
+    }
   } catch (_) {
     if (requestId !== activeRequestId) return;
     renderStatisticsUnavailable();
@@ -477,8 +529,11 @@ async function load(period = "daily", points = 30) {
 
 /* ── Event listeners ───────────────────────────────────────────── */
 periodSelect.addEventListener("change", async (e) => {
-  syncPointsOptions(e.target.value);
-  await load(String(e.target.value), Number(pointsSelect.value));
+  const period = String(e.target.value);
+  syncPointsOptions(period);
+  if (period !== "custom") {
+    await load(period, Number(pointsSelect.value));
+  }
 });
 
 chartMetricSelect.addEventListener("change", () => {
@@ -491,8 +546,13 @@ energySeriesSelect?.addEventListener("change", () => {
 
 windowForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
-  await load(String(fd.get("period")), Number(fd.get("points")));
+  const period = periodSelect.value;
+  if (period === "custom") {
+    await load("custom", 0, dateFromInput.value || null, dateToInput.value || null);
+  } else {
+    const fd = new FormData(e.target);
+    await load(String(fd.get("period")), Number(fd.get("points")));
+  }
 });
 
 tableSearch.addEventListener("input", () => {

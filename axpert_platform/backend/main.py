@@ -851,14 +851,26 @@ async def inverter_statistics(hours: int = 24, principal: Principal = Depends(pr
 async def inverter_statistics_view(
     period: str = "daily",
     points: int = 30,
+    date_from: str | None = None,
+    date_to: str | None = None,
     principal: Principal = Depends(principal_from_request),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
     _enforce_guest_read(principal)
     allowed_periods = {"daily", "weekly", "monthly", "yearly"}
-    if period not in allowed_periods:
+    if period not in allowed_periods and not (date_from or date_to):
         raise HTTPException(status_code=400, detail="Invalid statistics period")
-    return state.poller.get_statistics_view(period=period, points=points)
+    if date_from:
+        try:
+            __import__("datetime").date.fromisoformat(date_from)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid date_from format")
+    if date_to:
+        try:
+            __import__("datetime").date.fromisoformat(date_to)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid date_to format")
+    return state.poller.get_statistics_view(period=period, points=points, date_from=date_from, date_to=date_to)
 
 
 @app.get("/api/v1/inverter/totals")

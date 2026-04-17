@@ -177,11 +177,27 @@ class PollingService:
             }
         return {"window_hours": hours, "metrics": metric_stats, "daily": self.db.get_daily_aggregates()}
 
-    def get_statistics_view(self, period: str = "daily", points: int = 30) -> dict[str, Any]:
+    def get_statistics_view(
+        self,
+        period: str = "daily",
+        points: int = 30,
+        date_from: str | None = None,
+        date_to: str | None = None,
+    ) -> dict[str, Any]:
         points = max(1, min(int(points), 366))
         daily_rows = self.db.get_daily_aggregates()
+        use_date_range = bool(date_from or date_to)
+        if use_date_range:
+            from_d = date.fromisoformat(date_from) if date_from else None
+            to_d = date.fromisoformat(date_to) if date_to else None
+            daily_rows = [
+                row for row in daily_rows
+                if (from_d is None or date.fromisoformat(row["bucket_date"]) >= from_d)
+                and (to_d is None or date.fromisoformat(row["bucket_date"]) <= to_d)
+            ]
+            period = "daily"
         grouped = self._group_daily_aggregates(daily_rows, period=period)
-        selected = grouped[-points:]
+        selected = grouped if use_date_range else grouped[-points:]
 
         totals = {
             "pv_produced": round(sum(float(item["stats"].get("pv_produced_kwh", 0) or 0) for item in selected), 3),

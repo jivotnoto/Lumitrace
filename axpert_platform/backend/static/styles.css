@@ -460,6 +460,14 @@ button:hover { filter: brightness(1.05); transform: translateY(-1px); }
 .filters-grid-4col { grid-template-columns: repeat(2, minmax(140px, 1fr)) minmax(160px, 1fr) auto; }
 .filter-actions { display: flex; gap: 0.6rem; align-items: end; }
 .filter-actions button { white-space: nowrap; }
+.date-range-row {
+  display: flex; gap: 1rem; align-items: end; flex-wrap: wrap;
+  margin-top: 0.75rem; padding: 0.75rem 1rem;
+  background: rgba(255,255,255,0.03); border-radius: 10px;
+  border: 1px solid rgba(138,183,224,0.12);
+}
+.date-range-row label { display: flex; flex-direction: column; gap: 0.3rem; }
+.date-range-hint { font-size: 0.78rem; color: var(--muted); margin: 0; align-self: flex-end; }
 
 /* ── Table search/pagination ───────────────────────────────────── */
 .table-controls { display: flex; align-items: center; gap: 1rem; }
