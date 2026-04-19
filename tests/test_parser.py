@@ -2,6 +2,7 @@ import unittest
 
 from axpert_platform.core.models import InverterStaticInfo
 from axpert_platform.core.parser import (
+    add_derived_metrics,
     build_snapshot,
     normalize_firmware,
     normalize_model_name,
@@ -15,6 +16,7 @@ class ParserTests(unittest.TestCase):
     def test_parse_general_status_extracts_core_metrics(self) -> None:
         raw = "000.0 00.0 230.0 50.0 0046 0002 000 371 53.20 001 080 0026 0001 089.9 53.13 00000 00110110 00 00 00123"
         parsed = parse_general_status(raw)
+        add_derived_metrics(parsed)
         self.assertEqual(parsed["grid_voltage"], 0.0)
         self.assertEqual(parsed["ac_output_voltage"], 230.0)
         self.assertEqual(parsed["battery_capacity"], 80)
@@ -24,6 +26,7 @@ class ParserTests(unittest.TestCase):
     def test_parse_general_status_supports_clone_layout(self) -> None:
         raw = "0.0 230.1 50.0 00713 00469 006 399 52.80 011 086 0035 05.3 223.8 00.00 00000 00010110 00 00 01193 010 0 00 0000"
         parsed = parse_general_status(raw)
+        add_derived_metrics(parsed)
         self.assertEqual(parsed["grid_voltage"], 0.0)
         self.assertEqual(parsed["grid_frequency"], 0.0)
         self.assertEqual(parsed["ac_output_voltage"], 230.1)

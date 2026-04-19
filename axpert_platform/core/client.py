@@ -4,12 +4,14 @@ from typing import Any
 
 from .models import CommandRequest, InverterSnapshot, InverterStaticInfo
 from .parser import (
+    add_derived_metrics,
     build_snapshot,
     normalize_firmware,
     normalize_model_name,
     normalize_warnings,
     parse_general_status,
     parse_mode,
+    parse_pv_string2_status,
     parse_rated_information,
 )
 from .protocol import AxpertProtocol
@@ -58,7 +60,16 @@ class AxpertClient:
             rated_information=rated_information,
         )
         metrics = parse_general_status(self.protocol.send_command("QPIGS"))
+        # Try PV string 2 — not all inverters support QPIGS2; ignore silently if not.
+        try:
+            pv2_raw = self.protocol.send_command("QPIGS2")
+            pv2_metrics = parse_pv_string2_status(pv2_raw)
+            metrics.update(pv2_metrics)
+        except Exception:
+            pass
         metrics.update(rated_information)
+        # Derived metrics computed here so pv2 data is already merged in.
+        add_derived_metrics(metrics)
         warnings = self.read_warnings()
         mode = parse_mode(self.protocol.send_command("QMOD"))
         return build_snapshot(metrics=metrics, static_info=static_info, warnings=warnings, mode=mode)

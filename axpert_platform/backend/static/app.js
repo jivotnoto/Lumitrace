@@ -9,8 +9,11 @@ const state = {
 };
 
 const summaryKeys = [
-  ["pv_input_voltage", "PV Voltage", "V"],
-  ["pv_power", "PV Power", "W"],
+  ["pv_total_power", "PV Total", "W"],
+  ["pv_input_voltage", "PV1 Voltage", "V"],
+  ["pv_power", "PV1 Power", "W"],
+  ["pv2_input_voltage", "PV2 Voltage", "V"],
+  ["pv2_power", "PV2 Power", "W"],
   ["ac_output_active_power", "Load", "W"],
   ["grid_power", "Grid", "W"],
   ["battery_voltage", "Battery", "V"],

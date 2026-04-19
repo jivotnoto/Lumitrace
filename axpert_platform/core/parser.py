@@ -106,7 +106,8 @@ def parse_general_status(raw: str) -> dict[str, Any]:
         }
         if len(parts) > 18:
             data["pv_charging_power"] = int(parts[18])
-    add_derived_metrics(data)
+    # NOTE: add_derived_metrics is NOT called here — caller must call it after
+    # merging any additional string data (e.g. QPIGS2) so pv2 power is included.
     return data
 
 
@@ -213,11 +214,58 @@ def normalize_warnings(raw: str | None) -> str:
     return bits or raw.strip()
 
 
+def parse_pv_string2_status(raw: str) -> dict[str, Any]:
+    """Parse QPIGS2 response.
+
+    Known formats (after CRC stripping):
+      3-field: 'III.I VVV.V WWWWW'  → current(A), voltage(V), power(W)
+      2-field: 'III.I WWWWW'        → current(A), power(W)  [some firmware]
+
+    Validates that voltage is within a physical PV-string range (< 700 V).
+    Returns empty dict on bad/incomplete responses so callers fall back to zeros.
+    """
+    parts = re.findall(r"-?\d+(?:\.\d+)?", raw)
+    if len(parts) < 2:
+        return {}
+
+    if len(parts) >= 3:
+        current = float(parts[0])
+        voltage = float(parts[1])
+        power = float(parts[2])
+        # Sanity-check: PV string voltages are < 700 V on these inverters.
+        # Values above that indicate CRC recovery grabbed wrong bytes.
+        if voltage > 700.0:
+            # Fallback: derive voltage from P/I
+            voltage = round(power / current, 1) if current > 0 else 0.0
+    else:
+        current = float(parts[0])
+        power = float(parts[1])
+        voltage = round(power / current, 1) if current > 0 else 0.0
+
+    # Second sanity pass
+    if voltage > 700.0:
+        voltage = 0.0
+
+    return {
+        "pv2_input_current": round(current, 1),
+        "pv2_input_voltage": round(voltage, 1),
+        "pv2_charging_power": round(power, 1),
+    }
+
+
 def add_derived_metrics(data: dict[str, Any]) -> None:
-    pv_power = float(data.get("pv_charging_power", 0) or 0)
-    if pv_power == 0:
-        pv_power = float(data.get("pv_input_voltage", 0) or 0) * float(data.get("pv_input_current", 0) or 0)
-    data["pv_power"] = round(pv_power, 1)
+    # PV string 1
+    pv1_power = float(data.get("pv_charging_power", 0) or 0)
+    if pv1_power == 0:
+        pv1_power = float(data.get("pv_input_voltage", 0) or 0) * float(data.get("pv_input_current", 0) or 0)
+    data["pv_power"] = round(pv1_power, 1)
+
+    # PV string 2 (added by client if QPIGS2 is supported)
+    pv2_power = float(data.get("pv2_charging_power", 0) or 0)
+    data["pv2_power"] = round(pv2_power, 1)
+
+    # Combined PV power across both strings
+    data["pv_total_power"] = round(pv1_power + pv2_power, 1)
 
     apparent = float(data.get("ac_output_apparent_power", 0) or 0)
     active = float(data.get("ac_output_active_power", 0) or 0)
@@ -234,10 +282,18 @@ def add_derived_metrics(data: dict[str, Any]) -> None:
     data["battery_charge_power"] = round(charge_power, 1)
     data["battery_discharge_power"] = round(discharge_power, 1)
 
-    grid_power = active + charge_power - discharge_power - pv_power
-    data["grid_power"] = round(max(grid_power, 0.0), 1)
     grid_voltage = float(data.get("grid_voltage", 0) or 0)
-    data["grid_current"] = round(data["grid_power"] / grid_voltage, 1) if grid_voltage >= 10 else 0.0
+    # Only compute grid power when grid is actually connected (grid_voltage present).
+    # When off-grid (grid_voltage < 50 V) the energy-balance formula is invalid
+    # because PV string 2 may not be fully accounted for.
+    if grid_voltage >= 50:
+        total_pv = pv1_power + pv2_power
+        grid_power = active + charge_power - discharge_power - total_pv
+        data["grid_power"] = round(max(grid_power, 0.0), 1)
+        data["grid_current"] = round(data["grid_power"] / grid_voltage, 1)
+    else:
+        data["grid_power"] = 0.0
+        data["grid_current"] = 0.0
 
 
 def build_snapshot(
