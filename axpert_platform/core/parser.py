@@ -215,14 +215,11 @@ def normalize_warnings(raw: str | None) -> str:
 
 
 def parse_pv_string2_status(raw: str) -> dict[str, Any]:
-    """Parse QPIGS2 response.
+    """Parse QPIGS2 response: 'III.I VVV.V WWWWW' — PV2 current (A), voltage (V), power (W).
 
-    Known formats (after CRC stripping):
-      3-field: 'III.I VVV.V WWWWW'  → current(A), voltage(V), power(W)
-      2-field: 'III.I WWWWW'        → current(A), power(W)  [some firmware]
-
-    Validates that voltage is within a physical PV-string range (< 700 V).
-    Returns empty dict on bad/incomplete responses so callers fall back to zeros.
+    Some firmware / CRC recovery omits the voltage field (2-field response).
+    In that case voltage is returned as 0 and the caller should substitute
+    a cached last-known-good value.
     """
     parts = re.findall(r"-?\d+(?:\.\d+)?", raw)
     if len(parts) < 2:
@@ -232,19 +229,10 @@ def parse_pv_string2_status(raw: str) -> dict[str, Any]:
         current = float(parts[0])
         voltage = float(parts[1])
         power = float(parts[2])
-        # Sanity-check: PV string voltages are < 700 V on these inverters.
-        # Values above that indicate CRC recovery grabbed wrong bytes.
-        if voltage > 700.0:
-            # Fallback: derive voltage from P/I
-            voltage = round(power / current, 1) if current > 0 else 0.0
     else:
         current = float(parts[0])
         power = float(parts[1])
-        voltage = round(power / current, 1) if current > 0 else 0.0
-
-    # Second sanity pass
-    if voltage > 700.0:
-        voltage = 0.0
+        voltage = 0.0  # caller will fill from cache
 
     return {
         "pv2_input_current": round(current, 1),

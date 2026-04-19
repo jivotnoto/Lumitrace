@@ -193,7 +193,7 @@ class AxpertProtocol:
                     candidate_data = response[:index]
                     candidate_crc = response[index : index + 2]
                     if all(byte in valid_chars for byte in candidate_data) and self._get_crc(candidate_data) == candidate_crc:
-                        _LOGGER.debug("Smart CRC recovery used for %s", command)
+                        _LOGGER.debug("Smart CRC recovery used for %s at byte %d/%d", command, index, len(response))
                         raw_data = candidate_data
                         break
         decoded = raw_data.decode("iso-8859-1", errors="ignore").replace("\x00", "").strip()

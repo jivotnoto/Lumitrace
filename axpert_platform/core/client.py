@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
+
+_LOGGER = logging.getLogger(__name__)
 
 from .models import CommandRequest, InverterSnapshot, InverterStaticInfo
 from .parser import (
@@ -23,6 +26,8 @@ class AxpertClient:
     def __init__(self, protocol: AxpertProtocol | None = None):
         self.protocol = protocol or AxpertProtocol()
         self._static_info: InverterStaticInfo | None = None
+        self._last_pv2_voltage: float = 0.0
+        self._last_pv2_current: float = 0.0
 
     def connect(self) -> bool:
         self.protocol.send_command("QMOD")
@@ -61,10 +66,32 @@ class AxpertClient:
         )
         metrics = parse_general_status(self.protocol.send_command("QPIGS"))
         # Try PV string 2 — not all inverters support QPIGS2; ignore silently if not.
+        # USB HID sometimes drops an 8-byte frame, losing the voltage field.
+        # Retry up to 3 times to get a clean 3-field response.
         try:
-            pv2_raw = self.protocol.send_command("QPIGS2")
-            pv2_metrics = parse_pv_string2_status(pv2_raw)
-            metrics.update(pv2_metrics)
+            pv2 = None
+            for _attempt in range(3):
+                pv2_raw = self.protocol.send_command("QPIGS2")
+                pv2 = parse_pv_string2_status(pv2_raw)
+                if not pv2:
+                    break  # command not supported
+                v = pv2.get("pv2_input_voltage", 0)
+                if 50.0 <= v <= 600.0:
+                    # Good response — cache voltage and current
+                    self._last_pv2_voltage = v
+                    self._last_pv2_current = pv2.get("pv2_input_current", 0)
+                    break
+                # Bad or missing voltage — try again
+            else:
+                # All retries failed to get valid voltage — use cached values
+                if pv2 and pv2.get("pv2_charging_power", 0) > 0:
+                    pv2["pv2_input_voltage"] = self._last_pv2_voltage
+                    if self._last_pv2_voltage > 0:
+                        pv2["pv2_input_current"] = round(
+                            pv2["pv2_charging_power"] / self._last_pv2_voltage, 1
+                        )
+            if pv2:
+                metrics.update(pv2)
         except Exception:
             pass
         metrics.update(rated_information)
