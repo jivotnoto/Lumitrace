@@ -1,5 +1,24 @@
 # Axpert Platform
 
+> **⚠️ DISCLAIMER — PLEASE READ BEFORE USE**
+>
+> This software is **not developed, endorsed, sponsored, or supported by** Voltronic Power Technology Corp., EASUN Power, or any other inverter manufacturer or original equipment vendor. All trademarks, product names, and brand names mentioned in this repository are the property of their respective owners and are used solely for identification purposes.
+>
+> This software communicates directly with inverter hardware over USB using undocumented or reverse-engineered serial protocols. **Incorrect commands, improper configuration, or software defects may cause irreversible damage to your inverter, batteries, wiring, or connected equipment, and may result in fire, electric shock, property damage, personal injury, or death.**
+>
+> **BY USING THIS SOFTWARE YOU ACKNOWLEDGE AND AGREE THAT:**
+>
+> 1. You use this software **entirely at your own risk**. The authors and contributors accept **no responsibility or liability** whatsoever for any damage, loss, injury, or death arising from the use, misuse, or inability to use this software.
+> 2. This software is provided **"AS IS"**, without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose, and non-infringement. See the [LICENSE](LICENSE) file for the full terms.
+> 3. You are **solely responsible** for verifying that any commands sent to your inverter are correct and safe for your specific hardware model, firmware version, and electrical installation.
+> 4. This software **may void your inverter warranty**. Consult your equipment manufacturer before use.
+> 5. This software is **not a substitute for professional electrical engineering, installation, or maintenance**. Always follow local electrical codes and regulations.
+> 6. You agree to **indemnify and hold harmless** the authors and contributors from any claims, damages, or expenses arising from your use of this software.
+>
+> **If you do not agree to these terms, do not download, install, or use this software.**
+
+---
+
 Axpert Platform is a local inverter monitoring system for Voltronic and EASUN-style hybrid inverters.
 
 It is designed to run on your local Linux machine, talk to the inverter over USB, and give you:
