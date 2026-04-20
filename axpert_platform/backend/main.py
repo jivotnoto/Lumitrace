@@ -178,7 +178,7 @@ WRITE_COMMANDS = {
     "set_ac_input_range": ["PGR00", "PGR01"],
     "set_output_source_priority": ["POP00", "POP01", "POP02"],
     "set_charger_source_priority": ["PCP00", "PCP01", "PCP02", "PCP03"],
-    "set_battery_type": ["PBT00", "PBT01", "PBT02"],
+    "set_battery_type": ["PBT00", "PBT01", "PBT02", "PBT03", "PBT04", "PBT05", "PBT06", "PBT07", "PBT08"],
     "set_output_voltage": ["POPV220", "POPV230", "POPV240"],
     "set_output_frequency": ["POPF50", "POPF60"],
     # Enable/disable flag toggle commands (PE=enable, PD=disable)
@@ -247,6 +247,12 @@ COMMAND_PRESETS = [
     {"group": "Battery Type", "label": "AGM", "command_name": "set_battery_type", "command": "PBT00"},
     {"group": "Battery Type", "label": "Flooded", "command_name": "set_battery_type", "command": "PBT01"},
     {"group": "Battery Type", "label": "User / Lithium custom", "command_name": "set_battery_type", "command": "PBT02"},
+    {"group": "Battery Type", "label": "Pylon", "command_name": "set_battery_type", "command": "PBT03"},
+    {"group": "Battery Type", "label": "Weco", "command_name": "set_battery_type", "command": "PBT04"},
+    {"group": "Battery Type", "label": "Soltaro", "command_name": "set_battery_type", "command": "PBT05"},
+    {"group": "Battery Type", "label": "BAK", "command_name": "set_battery_type", "command": "PBT06"},
+    {"group": "Battery Type", "label": "LG Resu", "command_name": "set_battery_type", "command": "PBT07"},
+    {"group": "Battery Type", "label": "BYD", "command_name": "set_battery_type", "command": "PBT08"},
 ]
 INVERTER_SETTING_OPTIONS = {
     "output_source_priority": [
@@ -271,6 +277,12 @@ INVERTER_SETTING_OPTIONS = {
         {"label": "AGM", "value": "0", "command_name": "set_battery_type", "command": "PBT00"},
         {"label": "Flooded", "value": "1", "command_name": "set_battery_type", "command": "PBT01"},
         {"label": "User / Lithium custom", "value": "2", "command_name": "set_battery_type", "command": "PBT02"},
+        {"label": "Pylon", "value": "3", "command_name": "set_battery_type", "command": "PBT03"},
+        {"label": "Weco", "value": "4", "command_name": "set_battery_type", "command": "PBT04"},
+        {"label": "Soltaro", "value": "5", "command_name": "set_battery_type", "command": "PBT05"},
+        {"label": "BAK", "value": "6", "command_name": "set_battery_type", "command": "PBT06"},
+        {"label": "LG Resu", "value": "7", "command_name": "set_battery_type", "command": "PBT07"},
+        {"label": "BYD", "value": "8", "command_name": "set_battery_type", "command": "PBT08"},
     ],
     "charger_source_priority": [
         {"label": "Utility first", "value": "0", "command_name": "set_charger_source_priority", "command": "PCP00"},
@@ -1018,7 +1030,9 @@ async def inverter_led(
 
         # LED status labels (vendor app: Enable/Disable + effect)
         LED_STATUS_LABELS = {0: "Disabled", 1: "Enabled – Breathing", 2: "Enabled – Solid", 3: "Enabled – Right Scrolling"}
+        LED_EFFECT_LABELS = {0: "Disabled", 1: "Breathing", 2: "Solid", 3: "Right Scrolling"}
         status_label = LED_STATUS_LABELS.get(status_raw, f"Enabled ({status_raw})" if status_raw else "Disabled")
+        effect_label = LED_EFFECT_LABELS.get(status_raw, f"Unknown ({status_raw})")
 
         # Parse color data: 27 digits = 3 RGB colors (3 digits each channel)
         colors = []
@@ -1045,6 +1059,7 @@ async def inverter_led(
             "status": status_raw,
             "status_label": status_label,
             "enabled": status_raw > 0,
+            "effect": effect_label,
             "colors": colors,
             "color_preset": color_preset,
             "color_data": packed[:27] if len(packed) >= 27 else packed,

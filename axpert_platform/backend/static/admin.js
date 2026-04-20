@@ -247,7 +247,8 @@ function renderLed(led) {
     `<span style="display:inline-block;width:1.5rem;height:1.5rem;border-radius:6px;background:${c.hex};border:1px solid rgba(128,128,128,0.3);vertical-align:middle;margin-right:0.35rem" title="RGB(${c.r},${c.g},${c.b})"></span>`
   ).join("");
   cards.innerHTML = [
-    ["LED Status", led.status_label || (led.enabled ? "Enabled" : "Disabled")],
+    ["LED Status", led.enabled ? "Enabled" : "Disabled"],
+    ["Effect", led.effect || "n/a"],
     ["Color Preset", led.color_preset || "Custom"],
     ["Colors", colorSwatches || "n/a"],
   ].map(([l, v]) => `<article class="stat-card compact-stat"><span>${l}</span><strong>${v}</strong></article>`).join("");

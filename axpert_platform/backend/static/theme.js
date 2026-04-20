@@ -1,5 +1,5 @@
 const THEME_STORAGE_KEY = "axpert_theme_mode";
-const THEME_OPTIONS = ["auto", "dark", "light", "cool"];
+const THEME_OPTIONS = ["auto", "dark", "light", "cool", "ember", "forest", "midnight"];
 
 function resolveAutoTheme() {
   return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
@@ -28,6 +28,9 @@ function buildThemeControl(initialMode) {
     <option value="dark">Dark</option>
     <option value="light">White</option>
     <option value="cool">Cool Neon</option>
+    <option value="ember">Ember</option>
+    <option value="forest">Forest</option>
+    <option value="midnight">Midnight</option>
   `;
   select.value = initialMode;
 

@@ -54,6 +54,51 @@
     radial-gradient(circle at 45% 100%, rgba(143,125,255,0.2), transparent 30rem),
     linear-gradient(180deg, #090816 0%, #070610 100%);
 }
+:root[data-theme="ember"] {
+  color-scheme: dark;
+  --bg: #140a06; --bg-deep: #0e0704;
+  --panel: rgba(32,16,10,0.88); --panel-strong: rgba(38,20,12,0.96); --panel-soft: rgba(44,24,14,0.84);
+  --border: rgba(255,140,60,0.18);
+  --text: #fff0e6; --muted: #c9a088;
+  --accent: #ff8a3d; --accent-2: #ffcc4d; --accent-3: #ff5e4d;
+  --pv: #ffb833; --load: #ff9966; --grid: #ff5e5e; --batt: #66cc88;
+  --danger: #ff6060; --ok: #5ec77a;
+  --shadow: 0 22px 54px rgba(14,7,3,0.6);
+  --hero-glow: radial-gradient(circle at top left, rgba(255,138,61,0.22), transparent 24rem),
+    radial-gradient(circle at 85% 8%, rgba(255,204,77,0.18), transparent 24rem),
+    radial-gradient(circle at 45% 100%, rgba(255,94,77,0.15), transparent 30rem),
+    linear-gradient(180deg, #140a06 0%, #0e0704 100%);
+}
+:root[data-theme="forest"] {
+  color-scheme: dark;
+  --bg: #060f08; --bg-deep: #040a05;
+  --panel: rgba(10,26,14,0.88); --panel-strong: rgba(14,32,18,0.96); --panel-soft: rgba(18,38,22,0.84);
+  --border: rgba(80,200,120,0.18);
+  --text: #e6ffee; --muted: #8cc4a0;
+  --accent: #3dcc6f; --accent-2: #6af4a0; --accent-3: #2baa55;
+  --pv: #e6cc44; --load: #55cc88; --grid: #cc5555; --batt: #44ddaa;
+  --danger: #dd5555; --ok: #44cc77;
+  --shadow: 0 22px 54px rgba(4,8,4,0.6);
+  --hero-glow: radial-gradient(circle at top left, rgba(80,200,120,0.2), transparent 24rem),
+    radial-gradient(circle at 85% 8%, rgba(106,244,160,0.16), transparent 24rem),
+    radial-gradient(circle at 45% 100%, rgba(43,170,85,0.15), transparent 30rem),
+    linear-gradient(180deg, #060f08 0%, #040a05 100%);
+}
+:root[data-theme="midnight"] {
+  color-scheme: dark;
+  --bg: #050810; --bg-deep: #03050a;
+  --panel: rgba(8,14,28,0.88); --panel-strong: rgba(12,18,34,0.96); --panel-soft: rgba(16,24,42,0.84);
+  --border: rgba(80,140,255,0.18);
+  --text: #e0ecff; --muted: #8aaad0;
+  --accent: #4d8aff; --accent-2: #66ccff; --accent-3: #3366cc;
+  --pv: #ffc844; --load: #5599ff; --grid: #ff6688; --batt: #44ddaa;
+  --danger: #ff5577; --ok: #44cc88;
+  --shadow: 0 22px 54px rgba(4,6,12,0.7);
+  --hero-glow: radial-gradient(circle at top left, rgba(77,138,255,0.22), transparent 24rem),
+    radial-gradient(circle at 85% 8%, rgba(102,204,255,0.16), transparent 24rem),
+    radial-gradient(circle at 45% 100%, rgba(51,102,204,0.18), transparent 30rem),
+    linear-gradient(180deg, #050810 0%, #03050a 100%);
+}
 
 /* ── Reset ─────────────────────────────────────────────────────── */
 * { box-sizing: border-box; }
