@@ -124,10 +124,8 @@ function updateBatteryPanel(snapshot) {
   const discharging = dischargeCurrent > 0 && chargeCurrent <= 0;
   const charging = chargeCurrent > 0 && dischargeCurrent <= 0;
   if (discharging && dischargePower > 0 && soc > 0) {
-    // Cutoff SOC approximation: use cutoff voltage / bulk voltage ratio × 100 as floor
-    const cutoffV = numValue(metrics.battery_cutoff_voltage) || 44;
-    const bulkV = numValue(metrics.battery_bulk_voltage) || 56;
-    const minSoc = Math.max(Math.round((cutoffV / bulkV) * 100) - 10, 5);
+    // Reserve ~10% SOC as floor (inverter cuts off at low-voltage threshold)
+    const minSoc = 10;
     const usableSoc = Math.max(soc - minSoc, 0);
     const usableWh = (usableSoc / 100) * packWhEstimate;
     const hoursLeft = usableWh / dischargePower;
@@ -153,15 +151,24 @@ function updateBatteryPanel(snapshot) {
   }
 }
 
+const OUTPUT_SOURCE_LABELS = {"0": "Utility First", "1": "Solar First", "2": "SBU (Solar → Battery → Utility)"};
+const CHARGER_SOURCE_LABELS = {"0": "Utility First", "1": "Solar First", "2": "Solar + Utility", "3": "Only Solar"};
+const AC_INPUT_RANGE_LABELS = {"0": "Appliance", "1": "UPS"};
+const MACHINE_TYPE_LABELS = {"00": "Grid-Tie", "01": "Off-Grid", "10": "Hybrid"};
+
 function renderSystemOverview(snapshot) {
   const metrics = snapshot?.metrics || {};
+  const mt = String(metrics.machine_type ?? "");
+  const osp = String(metrics.output_source_priority ?? "");
+  const csp = String(metrics.charger_source_priority ?? "");
+  const air = String(metrics.ac_input_range ?? "");
   document.getElementById("system-list").innerHTML = `
     <dt>Inverter Model</dt><dd>${snapshot?.static_info?.model_name || snapshot?.static_info?.model_id || "n/a"}</dd>
     <dt>Firmware</dt><dd>${snapshot?.static_info?.firmware_version || "n/a"}</dd>
-    <dt>Machine Type</dt><dd>${metrics.machine_type || "n/a"}</dd>
-    <dt>Output Source Priority</dt><dd>${metrics.output_source_priority || "n/a"}</dd>
-    <dt>Charger Source Priority</dt><dd>${metrics.charger_source_priority || "n/a"}</dd>
-    <dt>AC Input Range</dt><dd>${metrics.ac_input_range || "n/a"}</dd>
+    <dt>Machine Type</dt><dd>${MACHINE_TYPE_LABELS[mt] || mt || "n/a"}</dd>
+    <dt>Output Source Priority</dt><dd>${OUTPUT_SOURCE_LABELS[osp] || osp || "n/a"}</dd>
+    <dt>Charger Source Priority</dt><dd>${CHARGER_SOURCE_LABELS[csp] || csp || "n/a"}</dd>
+    <dt>AC Input Range</dt><dd>${AC_INPUT_RANGE_LABELS[air] || air || "n/a"}</dd>
   `;
 }
 
