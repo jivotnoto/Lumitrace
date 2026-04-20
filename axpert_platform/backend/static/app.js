@@ -431,6 +431,8 @@ document.getElementById("login-form").addEventListener("submit", async (event) =
   try {
     const session = await api("/api/v1/auth/login", { method: "POST", body: formData });
     updateSessionState({ ...session, authenticated: true });
+    // Reload data now that we're authenticated
+    boot();
   } catch (error) {
     alert(`Login failed: ${error.message}`);
   }
@@ -482,7 +484,12 @@ document.addEventListener("click", (event) => {
 });
 
 async function boot() {
-  await Promise.allSettled([refreshSession(), refreshConfig(), refreshCurrent(), refreshStatistics(), refreshTotals()]);
+  await refreshSession();
+  if (!state.session.authenticated) {
+    // Show only login form until authenticated
+    return;
+  }
+  await Promise.allSettled([refreshConfig(), refreshCurrent(), refreshStatistics(), refreshTotals()]);
   setupWebsocket();
   window.setInterval(() => {
     refreshConfig().catch(() => undefined);

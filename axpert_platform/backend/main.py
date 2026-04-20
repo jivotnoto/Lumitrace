@@ -669,7 +669,11 @@ async def audit_page() -> FileResponse:
 
 
 @app.get("/api/v1/system/status")
-async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
+async def system_status(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
     latest = state.db.get_latest_sample()
     return {
         "service": settings.app_name,
@@ -688,11 +692,12 @@ async def system_status(state: AppState = Depends(get_state)) -> dict[str, Any]:
 
 @app.get("/metrics")
 async def prometheus_metrics(state: AppState = Depends(get_state)) -> Response:
+    """Prometheus scrape endpoint – no auth (internal Docker network only)."""
     return Response(content=state.metrics.render(), media_type=CONTENT_TYPE_LATEST)
 
 
 def _enforce_guest_read(principal: Principal) -> None:
-    if principal.role == "guest" and not settings.allow_guest_read:
+    if not principal.authenticated:
         raise HTTPException(status_code=401, detail="Authentication required")
 
 
@@ -1004,30 +1009,51 @@ async def inverter_led(
     try:
         raw = await state.poller.execute_command(CommandRequest(command="QLED", payload={}, actor="system"))
         import re as _re
-        # Strip any trailing non-printable / CRC artefacts
+        # Strip CRC/non-printable artefacts and trailing non-digit garbage
         clean = _re.sub(r"[^\x20-\x7E]", "", raw).strip()
-        # Extract all numeric tokens; the last long one (>6 digits) is color_data
         tokens = clean.split()
-        color_data = ""
-        fields: list[str] = []
-        for t in tokens:
-            if len(t) > 6 and t.isdigit():
-                color_data = t
-            else:
-                fields.append(t)
-        def _int(idx: int) -> int:
-            if idx >= len(fields):
-                return 0
-            m = _re.search(r"\d+", fields[idx])
-            return int(m.group()) if m else 0
-        return {
-            "raw": clean,
-            "status": _int(0),
-            "speed": _int(1),
-            "effect": _int(2),
-            "brightness": _int(3),
-            "color_data": color_data,
+        # Token 0: status digit, Token 1: packed data (27-digit color string + possible CRC chars)
+        status_raw = int(_re.search(r"\d+", tokens[0]).group()) if tokens else 0
+        packed = _re.sub(r"[^0-9]", "", tokens[1]) if len(tokens) > 1 else ""
+
+        # LED status labels (vendor app: Enable/Disable + effect)
+        LED_STATUS_LABELS = {0: "Disabled", 1: "Enabled – Breathing", 2: "Enabled – Solid", 3: "Enabled – Right Scrolling"}
+        status_label = LED_STATUS_LABELS.get(status_raw, f"Enabled ({status_raw})" if status_raw else "Disabled")
+
+        # Parse color data: 27 digits = 3 RGB colors (3 digits each channel)
+        colors = []
+        COLOR_PRESETS = {
+            "Violet – White – Sky Blue": [(148, 0, 211), (255, 255, 255), (0, 255, 255)],
+            "White – Yellow – Green": [(255, 255, 255), (255, 255, 0), (0, 255, 0)],
         }
+        color_preset = None
+        if len(packed) >= 27:
+            color_digits = packed[:27]
+            for i in range(0, 27, 9):
+                r = int(color_digits[i:i + 3])
+                g = int(color_digits[i + 3:i + 6])
+                b = int(color_digits[i + 6:i + 9])
+                colors.append({"r": r, "g": g, "b": b, "hex": f"#{r:02x}{g:02x}{b:02x}"})
+            color_tuples = [(c["r"], c["g"], c["b"]) for c in colors]
+            for name, preset in COLOR_PRESETS.items():
+                if color_tuples == preset:
+                    color_preset = name
+                    break
+
+        result = {
+            "raw": clean,
+            "status": status_raw,
+            "status_label": status_label,
+            "enabled": status_raw > 0,
+            "colors": colors,
+            "color_preset": color_preset,
+            "color_data": packed[:27] if len(packed) >= 27 else packed,
+        }
+        state.db.record_audit_event(principal.username, "Read LED status", "success", {
+            "status": status_label,
+            "color_preset": color_preset or "Custom",
+        })
+        return result
     except Exception as exc:
         return {"raw": "", "error": str(exc)}
 
@@ -1498,7 +1524,18 @@ async def bms_status(
 
 
 @app.websocket("/ws/live")
-async def websocket_live(socket: WebSocket) -> None:
+async def websocket_live(
+    socket: WebSocket,
+    session_token: str | None = Cookie(default=None),
+    state: AppState = Depends(get_state),
+) -> None:
+    if not session_token:
+        await socket.close(code=4401, reason="Authentication required")
+        return
+    user = state.db.get_user_by_token(session_token)
+    if not user:
+        await socket.close(code=4401, reason="Authentication required")
+        return
     await socket.accept()
     queue = poller.subscribe()
     try:

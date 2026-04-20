@@ -85,6 +85,7 @@ body {
   background: var(--panel); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); backdrop-filter: blur(18px);
 }
+.auth-panel { overflow: visible; }
 .hero-copy { padding: 1.5rem; }
 .auth-panel { padding: 1rem; }
 .admin-page .auth-panel, .admin-page .hero-copy { display: grid; align-content: start; }
@@ -132,8 +133,10 @@ h3 { font-size: 1rem; }
 .notification-area { position: relative; margin-bottom: 1rem; }
 .notification-button {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  width: 100%; border-radius: 14px;
   background: rgba(255,255,255,0.04); color: var(--text);
   border: 1px solid rgba(138,183,224,0.14); padding: 0.8rem 1rem;
+  cursor: pointer;
 }
 .notification-button.is-alerting {
   border-color: rgba(255,102,124,0.32);
@@ -596,6 +599,118 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   border-top: 1px solid var(--border); margin-top: 0.3rem;
 }
 .sub-nav-group-label:first-child { border-top: none; margin-top: 0; padding-top: 0; }
+
+/* ── Light theme overrides ─────────────────────────────────────── */
+:root[data-theme="light"] .metric-card,
+:root[data-theme="light"] .stat-card,
+:root[data-theme="light"] .feature-callout {
+  background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(245,249,255,0.94));
+  border-color: rgba(86,122,168,0.18);
+}
+:root[data-theme="light"] .metric-card::before,
+:root[data-theme="light"] .stat-card::before,
+:root[data-theme="light"] .feature-callout::before {
+  background: linear-gradient(135deg, rgba(14,159,149,0.06), transparent 42%, rgba(241,122,43,0.06));
+}
+:root[data-theme="light"] .stat-card-muted,
+:root[data-theme="light"] .metric-card-wide {
+  background: linear-gradient(180deg, rgba(245,249,255,0.96), rgba(235,242,252,0.92));
+}
+:root[data-theme="light"] .accent-card {
+  background: linear-gradient(180deg, rgba(230,244,255,0.98), rgba(220,238,255,0.94));
+}
+:root[data-theme="light"] .accent-card-alt {
+  background: linear-gradient(180deg, rgba(225,248,240,0.98), rgba(215,242,235,0.94));
+}
+:root[data-theme="light"] .notification-panel {
+  background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(245,249,255,0.98));
+  border-color: rgba(86,122,168,0.2);
+}
+:root[data-theme="light"] .notification-item,
+:root[data-theme="light"] .notification-empty {
+  background: rgba(245,249,255,0.7);
+  border-color: rgba(86,122,168,0.15);
+}
+:root[data-theme="light"] .notification-button {
+  background: rgba(245,249,255,0.6);
+  border-color: rgba(86,122,168,0.18);
+}
+:root[data-theme="light"] .notification-count {
+  background: rgba(86,122,168,0.12);
+}
+:root[data-theme="light"] .mini-stat {
+  background: rgba(245,249,255,0.7);
+  border-color: rgba(86,122,168,0.12);
+}
+:root[data-theme="light"] .chip {
+  background: rgba(86,122,168,0.08);
+  border-color: rgba(86,122,168,0.15);
+}
+:root[data-theme="light"] .plain-list li,
+:root[data-theme="light"] .empty-state {
+  background: rgba(245,249,255,0.6);
+  border-color: rgba(86,122,168,0.12);
+}
+:root[data-theme="light"] .code-block {
+  background: rgba(245,249,255,0.95);
+  color: var(--text);
+  border-color: rgba(86,122,168,0.15);
+}
+:root[data-theme="light"] .admin-summary-card,
+:root[data-theme="light"] .admin-section-card,
+:root[data-theme="light"] .admin-readout,
+:root[data-theme="light"] .info-banner {
+  background: linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,251,255,0.98));
+  border-color: rgba(86,122,168,0.15);
+}
+:root[data-theme="light"] .preset-button {
+  background: linear-gradient(180deg, rgba(230,244,255,0.98), rgba(240,248,255,0.98));
+  border-color: rgba(14,159,149,0.2);
+  color: var(--text);
+}
+:root[data-theme="light"] .data-table {
+  background: rgba(255,255,255,0.6);
+}
+:root[data-theme="light"] .data-table th {
+  background: rgba(245,249,255,0.9);
+}
+:root[data-theme="light"] .session-bar {
+  background: rgba(245,249,255,0.7);
+  border-color: rgba(86,122,168,0.12);
+}
+:root[data-theme="light"] .top-nav {
+  background: rgba(86,122,168,0.06);
+  border-color: rgba(86,122,168,0.15);
+}
+:root[data-theme="light"] .ghost-button,
+:root[data-theme="light"] .ghost-link {
+  background: rgba(245,249,255,0.6);
+  border-color: rgba(86,122,168,0.2);
+}
+:root[data-theme="light"] .ops-card {
+  background: rgba(245,249,255,0.7);
+  border-color: rgba(86,122,168,0.12);
+}
+:root[data-theme="light"] .admin-subnav {
+  background: rgba(245,249,255,0.7);
+  border-color: rgba(86,122,168,0.15);
+}
+:root[data-theme="light"] #trend-chart {
+  background: linear-gradient(180deg, rgba(245,249,255,0.6), rgba(255,255,255,0.4)), rgba(230,238,250,0.3);
+  border-color: rgba(86,122,168,0.12);
+}
+:root[data-theme="light"] .sub-nav-link {
+  background: rgba(245,249,255,0.6);
+  border-color: rgba(86,122,168,0.12);
+}
+:root[data-theme="light"] .audit-table th {
+  background: rgba(245,249,255,0.95);
+}
+:root[data-theme="light"] .table-search-input,
+:root[data-theme="light"] .login-inline input {
+  background: rgba(255,255,255,0.9);
+  border-color: rgba(86,122,168,0.2);
+}
 
 /* ── Theme switch ──────────────────────────────────────────────── */
 .theme-switch { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.85rem; }
