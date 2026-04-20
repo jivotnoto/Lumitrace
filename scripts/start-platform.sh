@@ -14,11 +14,11 @@ USB_VENDOR_ID="${USB_VENDOR_ID:-0665}"
 USB_PRODUCT_ID="${USB_PRODUCT_ID:-5161}"
 
 log() {
-  printf '[axpert-platform] %s\n' "$*"
+  printf '[lumitrace] %s\n' "$*"
 }
 
 fail() {
-  printf '[axpert-platform] ERROR: %s\n' "$*" >&2
+  printf '[lumitrace] ERROR: %s\n' "$*" >&2
   exit 1
 }
 
@@ -156,8 +156,8 @@ EOF
   ensure_env_key "AXPERT_MQTT_HOST" "mosquitto"
   ensure_env_key "AXPERT_MQTT_PORT" "1883"
   ensure_env_key "AXPERT_MQTT_PREFIX" "axpert_platform"
-  ensure_env_key "AXPERT_MQTT_CLIENT_ID" "axpert-platform"
-  ensure_env_key "AXPERT_MQTT_DEVICE_NAME" "Axpert Platform"
+  ensure_env_key "AXPERT_MQTT_CLIENT_ID" "lumitrace"
+  ensure_env_key "AXPERT_MQTT_DEVICE_NAME" "Lumitrace"
   ensure_env_key "AXPERT_MQTT_DISCOVERY_ENABLED" "true"
   ensure_env_key "AXPERT_MQTT_DISCOVERY_PREFIX" "homeassistant"
   ensure_env_key "AXPERT_MQTT_ENABLE_COMMANDS" "false"

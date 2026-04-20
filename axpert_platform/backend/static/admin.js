@@ -1,6 +1,6 @@
 const state = {
   session: { username: "guest", role: "guest", authenticated: false },
-  config: { scan_interval: 2, mqtt_enabled: false, mqtt_host: "mosquitto", mqtt_port: 1883, mqtt_username: "axpert", mqtt_password_configured: false, mqtt_topic_prefix: "axpert_platform", mqtt_client_id: "axpert-platform", mqtt_device_name: "Axpert Platform", mqtt_discovery_enabled: true, mqtt_discovery_prefix: "homeassistant", mqtt_enable_commands: false, mqtt_connected: false, mqtt_local_broker_managed: false },
+  config: { scan_interval: 2, mqtt_enabled: false, mqtt_host: "mosquitto", mqtt_port: 1883, mqtt_username: "axpert", mqtt_password_configured: false, mqtt_topic_prefix: "axpert_platform", mqtt_client_id: "lumitrace", mqtt_device_name: "Lumitrace", mqtt_discovery_enabled: true, mqtt_discovery_prefix: "homeassistant", mqtt_enable_commands: false, mqtt_connected: false, mqtt_local_broker_managed: false },
   inverterSettingOptions: {},
   numericSettings: {},
   currentBatterySettings: { configured: {}, live: {} },

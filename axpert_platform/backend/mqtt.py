@@ -158,7 +158,7 @@ class MqttPublisher:
         if not self.enabled:
             return
         self._loop = asyncio.get_running_loop()
-        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=str(self._config.get("client_id") or "axpert-platform"))
+        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=str(self._config.get("client_id") or "lumitrace"))
         self.client.enable_logger(_LOGGER)
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
@@ -299,7 +299,7 @@ class MqttPublisher:
                 self.client.publish(topic, json.dumps(payload), retain=True)
 
         self._discovery_published = True
-        _LOGGER.info("Published Home Assistant MQTT discovery for Axpert Platform")
+        _LOGGER.info("Published Home Assistant MQTT discovery for Lumitrace")
 
     def _topic_prefix(self) -> str:
         return str(self._config.get("topic_prefix") or "axpert_platform").rstrip("/")
@@ -308,8 +308,8 @@ class MqttPublisher:
         snapshot = self._last_snapshot or {}
         static_info = snapshot.get("static_info", {}) or {}
         return {
-            "identifiers": ["axpert-platform"],
-            "name": str(self._config.get("device_name") or "Axpert Platform"),
+            "identifiers": ["lumitrace"],
+            "name": str(self._config.get("device_name") or "Lumitrace"),
             "manufacturer": "Voltronic / EASUN clone",
             "model": static_info.get("model_name") or "Axpert-compatible inverter",
             "sw_version": static_info.get("firmware_version") or "unknown",

@@ -7,7 +7,7 @@ from pathlib import Path
 
 @dataclass(slots=True)
 class Settings:
-    app_name: str = "Axpert Platform"
+    app_name: str = "Lumitrace"
     host: str = os.getenv("AXPERT_HOST", "0.0.0.0")
     port: int = int(os.getenv("AXPERT_PORT", "8000"))
     https_port: int = int(os.getenv("AXPERT_HTTPS_PORT", "8443"))
@@ -22,8 +22,8 @@ class Settings:
     mqtt_username: str = os.getenv("AXPERT_MQTT_USERNAME", "")
     mqtt_password: str = os.getenv("AXPERT_MQTT_PASSWORD", "")
     mqtt_topic_prefix: str = os.getenv("AXPERT_MQTT_PREFIX", "axpert_platform")
-    mqtt_client_id: str = os.getenv("AXPERT_MQTT_CLIENT_ID", "axpert-platform")
-    mqtt_device_name: str = os.getenv("AXPERT_MQTT_DEVICE_NAME", "Axpert Platform")
+    mqtt_client_id: str = os.getenv("AXPERT_MQTT_CLIENT_ID", "lumitrace")
+    mqtt_device_name: str = os.getenv("AXPERT_MQTT_DEVICE_NAME", "Lumitrace")
     mqtt_discovery_enabled: bool = os.getenv("AXPERT_MQTT_DISCOVERY_ENABLED", "true").lower() == "true"
     mqtt_discovery_prefix: str = os.getenv("AXPERT_MQTT_DISCOVERY_PREFIX", "homeassistant")
     mqtt_enable_commands: bool = os.getenv("AXPERT_MQTT_ENABLE_COMMANDS", "false").lower() == "true"

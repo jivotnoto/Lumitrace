@@ -3,9 +3,9 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "axpert-platform"
+name = "lumitrace"
 version = "0.1.0"
-description = "Local-first monitoring platform for Voltronic/Axpert-compatible inverters."
+description = "Lumitrace — local-first monitoring platform for Voltronic/Axpert-compatible inverters."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

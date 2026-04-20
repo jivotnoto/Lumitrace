@@ -1,4 +1,4 @@
-# Axpert Platform
+# Lumitrace
 
 > **⚠️ DISCLAIMER — PLEASE READ BEFORE USE**
 >
@@ -19,7 +19,7 @@
 
 ---
 
-Axpert Platform is a local inverter monitoring system for Voltronic and EASUN-style hybrid inverters.
+Lumitrace is a local inverter monitoring system for Voltronic and EASUN-style hybrid inverters.
 
 It is designed to run on your local Linux machine, talk to the inverter over USB, and give you:
 
@@ -104,8 +104,8 @@ AXPERT_MQTT_PORT=1883
 AXPERT_MQTT_USERNAME=
 AXPERT_MQTT_PASSWORD=
 AXPERT_MQTT_PREFIX=axpert_platform
-AXPERT_MQTT_CLIENT_ID=axpert-platform
-AXPERT_MQTT_DEVICE_NAME=Axpert Platform
+AXPERT_MQTT_CLIENT_ID=lumitrace
+AXPERT_MQTT_DEVICE_NAME=Lumitrace
 AXPERT_MQTT_DISCOVERY_ENABLED=true
 AXPERT_MQTT_DISCOVERY_PREFIX=homeassistant
 AXPERT_MQTT_ENABLE_COMMANDS=false
@@ -132,7 +132,7 @@ cd /root/volmon-work
 ./scripts/start-platform.sh --start
 ```
 
-4. In Home Assistant, look for the `Axpert Platform` device under MQTT-discovered devices.
+4. In Home Assistant, look for the `Lumitrace` device under MQTT-discovered devices.
 
 The discovered entities include live power, voltage, current, battery, inverter mode, warnings, stale state, and total energy counters.
 
