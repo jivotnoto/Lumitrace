@@ -43,9 +43,10 @@ Yes, the API already protects inverter setting changes from unauthorized users.
 
 Current protection model:
 
-- guest users can only read monitoring data
+- all API endpoints require authentication — no anonymous access
 - authenticated `viewer` users can only read monitoring data
 - only `operator` and `admin` users can access write-command endpoints
+- WebSocket live data feed requires an authenticated session
 - every write action also requires a second confirmation secret:
   - action PIN, or
   - account password
@@ -66,7 +67,6 @@ That means:
 - do not expose it directly to the internet yet
 - use it only on your LAN for now
 - change the bootstrap admin credentials immediately
-- keep guest access enabled only if you want anonymous read-only monitoring
 - leave MQTT command topics disabled unless you want Home Assistant to change inverter settings
 
 ## Home Assistant MQTT
@@ -147,10 +147,11 @@ Prometheus scrapes the backend every `2 seconds` from the `/metrics` endpoint, s
 
 The provided Grafana dashboard includes:
 
-- PV, load, grid, battery, and temperature stat panels
-- live power-flow trend charts
+- PV Total, PV1, PV2 power stat panels
+- load, grid, battery, and temperature stat panels
+- live power-flow trend charts with PV1 + PV2 breakdown
 - battery and temperature trend charts
-- lifetime energy totals
+- lifetime energy totals (using both PV strings)
 - backend state and stale-data indicators
 
 The built-in Statistics page now also includes direct links to Grafana and Prometheus.
@@ -245,20 +246,55 @@ Supported range:
 
 ## Dashboard Pages
 
-The web UI now has three main pages:
+The web UI now has five main pages:
 
 - `Dashboard`
-  live power, battery SOC ring, warnings, system overview
+  live power, battery SOC ring with time-to-empty/full estimate, PV1 + PV2 string monitoring, warnings, system overview
 - `Statistics`
   daily / weekly / monthly / yearly totals and grouped history tables
 - `Admin`
-  users, protected commands, audit feed, polling interval, TLS / HTTPS
+  users, protected commands, LED status, audit feed, polling interval, TLS / HTTPS
 - `BMS`
   battery profile, top-balance template, CAN interface configuration, live battery summary
+- `Audit`
+  searchable audit log with timestamps, actors, actions, and status
 
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
 
-## Latest UX Improvements (2026-04-17)
+## Latest UX Improvements (2026-04-20)
+
+### Dual PV String Support
+
+- QPIGS2 command is polled alongside QPIGS for inverters with two PV input strings
+- PV1 and PV2 voltage, current, and power are tracked separately
+- `pv_total_power` combines both strings for accurate energy accounting
+- retry logic (up to 3 attempts) handles USB HID frame-drop on QPIGS2
+- grid power formula uses total PV to avoid false grid readings
+
+### Dashboard
+
+- PV1 and PV2 current cards added to the summary grid
+- battery panel shows time-to-empty (discharging) or time-to-full (charging) estimate
+- system overview shows human-readable labels for output priority, charger priority, AC input range, and machine type
+- all API endpoints require authentication — no anonymous access
+- light theme fully supported with proper card and panel backgrounds
+
+### Admin
+
+- LED status card shows enable/disable, effect (Breathing / Solid / Right Scrolling), color preset, and RGB swatches
+- battery type dropdown includes all supported types (AGM, Flooded, User, Pylon, Weco, Soltaro, BAK, LG Resu, BYD)
+- LED reads are recorded in the audit log
+
+### Android App
+
+- hardware back button navigates within WebView history before exiting
+
+### Grafana
+
+- overview dashboard tracks PV Total, PV1, and PV2 power separately
+- energy-history dashboard uses `pv_total_power` for accurate solar production
+
+## Earlier UX Improvements (2026-04-17)
 
 ### Android App
 
@@ -273,11 +309,14 @@ The dashboard is inspired by the Solar Assistant layout style, but built locally
 - alert popup panel was tuned for small screens (bounded height + scroll + better positioning)
 - live trend graph now has visible grid lines and quick filters for history window and flow group
 - statistics page now includes energy-series filtering (all, solar/load, battery-only, grid-only)
-- added built-in theme switcher with four modes:
+- added built-in theme switcher with seven modes:
   - Automatic (system-based)
   - Dark
   - White
   - Cool Neon
+  - Ember (warm amber/orange)
+  - Forest (green-tinted)
+  - Midnight (deep blue)
 - added integrated solar-themed artwork for a cleaner, modern visual style
 
 ## Deployment Safety (Do Not Reset Data)
@@ -345,9 +384,15 @@ Current presets include:
   - `PCP02`
   - `PCP03`
 - battery type
-  - `PBT00`
-  - `PBT01`
-  - `PBT02`
+  - `PBT00` — AGM
+  - `PBT01` — Flooded
+  - `PBT02` — User / Lithium custom
+  - `PBT03` — Pylon
+  - `PBT04` — Weco
+  - `PBT05` — Soltaro
+  - `PBT06` — BAK
+  - `PBT07` — LG Resu
+  - `PBT08` — BYD
 
 These are exposed as quick buttons in the dashboard and can still be sent manually with the raw command field.
 
@@ -503,3 +548,4 @@ Current target:
 - local HTTPS/web dashboard access from phone
 - dedicated in-app server settings screen
 - durable WebView session cookies with manual "Clear Session" control
+- hardware back button navigates within WebView before exiting app
