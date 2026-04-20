@@ -219,7 +219,7 @@
       },
       "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "table", "placement": "right", "calcs": ["min", "mean", "max", "lastNotNull"] } },
       "targets": [
-        { "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "PV Total", "refId": "A" },
         { "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid", "refId": "B" },
         { "expr": "axpert_inverter_metric{metric=\"battery_discharge_power\"}", "legendFormat": "Battery Discharge", "refId": "C" }
       ]
@@ -242,7 +242,7 @@
         }
       },
       "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "list", "placement": "bottom" } },
-      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_power\"} / clamp_min(axpert_inverter_metric{metric=\"ac_output_active_power\"}, 1)", "legendFormat": "PV / Load", "refId": "A" }]
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_total_power\"} / clamp_min(axpert_inverter_metric{metric=\"ac_output_active_power\"}, 1)", "legendFormat": "PV / Load", "refId": "A" }]
     }
   ],
   "schemaVersion": 39,

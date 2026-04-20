@@ -11,8 +11,10 @@ const state = {
 const summaryKeys = [
   ["pv_total_power", "PV Total", "W"],
   ["pv_input_voltage", "PV1 Voltage", "V"],
+  ["pv_input_current", "PV1 Current", "A"],
   ["pv_power", "PV1 Power", "W"],
   ["pv2_input_voltage", "PV2 Voltage", "V"],
+  ["pv2_input_current", "PV2 Current", "A"],
   ["pv2_power", "PV2 Power", "W"],
   ["ac_output_active_power", "Load", "W"],
   ["grid_power", "Grid", "W"],
@@ -111,6 +113,44 @@ function updateBatteryPanel(snapshot) {
   document.getElementById("battery-targets").textContent =
     `${formatMetric(metrics.battery_cutoff_voltage, "V")} / ${formatMetric(metrics.battery_bulk_voltage, "V")} / ${formatMetric(metrics.battery_float_voltage, "V")}`;
   document.getElementById("battery-mode").textContent = alerts.mode ? `Mode ${alerts.mode}` : "Mode unknown";
+
+  // Battery time estimate — show time to empty (discharging) or time to full (charging)
+  const battTimeLabel = document.getElementById("battery-time-label");
+  const battTimeValue = document.getElementById("battery-time-value");
+  const nominalVoltage = numValue(metrics.battery_nominal_voltage) || 48;
+  // Estimate usable Wh from nominal voltage (typical: 48V × 100Ah = 4800Wh)
+  const maxChargingCurrent = numValue(metrics.max_charging_current) || 100;
+  const packWhEstimate = nominalVoltage * maxChargingCurrent;
+  const discharging = dischargeCurrent > 0 && chargeCurrent <= 0;
+  const charging = chargeCurrent > 0 && dischargeCurrent <= 0;
+  if (discharging && dischargePower > 0 && soc > 0) {
+    // Cutoff SOC approximation: use cutoff voltage / bulk voltage ratio × 100 as floor
+    const cutoffV = numValue(metrics.battery_cutoff_voltage) || 44;
+    const bulkV = numValue(metrics.battery_bulk_voltage) || 56;
+    const minSoc = Math.max(Math.round((cutoffV / bulkV) * 100) - 10, 5);
+    const usableSoc = Math.max(soc - minSoc, 0);
+    const usableWh = (usableSoc / 100) * packWhEstimate;
+    const hoursLeft = usableWh / dischargePower;
+    battTimeLabel.textContent = "Time to Empty";
+    if (hoursLeft >= 1) {
+      battTimeValue.textContent = `~${Math.floor(hoursLeft)}h ${Math.round((hoursLeft % 1) * 60)}m`;
+    } else {
+      battTimeValue.textContent = `~${Math.round(hoursLeft * 60)}m`;
+    }
+  } else if (charging && chargePower > 0 && soc < 100) {
+    const remainingSoc = 100 - soc;
+    const remainingWh = (remainingSoc / 100) * packWhEstimate;
+    const hoursLeft = remainingWh / chargePower;
+    battTimeLabel.textContent = "Time to Full";
+    if (hoursLeft >= 1) {
+      battTimeValue.textContent = `~${Math.floor(hoursLeft)}h ${Math.round((hoursLeft % 1) * 60)}m`;
+    } else {
+      battTimeValue.textContent = `~${Math.round(hoursLeft * 60)}m`;
+    }
+  } else {
+    battTimeLabel.textContent = "Battery Estimate";
+    battTimeValue.textContent = "Idle";
+  }
 }
 
 function renderSystemOverview(snapshot) {

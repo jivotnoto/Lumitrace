@@ -323,7 +323,7 @@ class PollingService:
             def integrate(key: str) -> float:
                 return ((float(prev_metrics.get(key, 0) or 0) + float(curr_metrics.get(key, 0) or 0)) / 2.0) * hours_delta / 1000.0
 
-            totals["pv_produced"] += integrate("pv_power")
+            totals["pv_produced"] += integrate("pv_total_power")
             totals["load_consumed"] += integrate("ac_output_active_power")
             totals["grid_imported"] += integrate("grid_power")
             totals["battery_charge"] += integrate("battery_charge_power")

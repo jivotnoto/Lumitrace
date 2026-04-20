@@ -118,6 +118,16 @@ class MainActivity : AppCompatActivity() {
         webView.onPause()
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
     private fun loadConfiguredServer() {
         val serverUrl = loadSavedServerUrl(this)
         if (serverUrl.isNullOrBlank()) {

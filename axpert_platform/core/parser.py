@@ -271,17 +271,12 @@ def add_derived_metrics(data: dict[str, Any]) -> None:
     data["battery_discharge_power"] = round(discharge_power, 1)
 
     grid_voltage = float(data.get("grid_voltage", 0) or 0)
-    # Only compute grid power when grid is actually connected (grid_voltage present).
-    # When off-grid (grid_voltage < 50 V) the energy-balance formula is invalid
-    # because PV string 2 may not be fully accounted for.
-    if grid_voltage >= 50:
-        total_pv = pv1_power + pv2_power
-        grid_power = active + charge_power - discharge_power - total_pv
-        data["grid_power"] = round(max(grid_power, 0.0), 1)
-        data["grid_current"] = round(data["grid_power"] / grid_voltage, 1)
-    else:
-        data["grid_power"] = 0.0
-        data["grid_current"] = 0.0
+    # Compute grid power using energy balance. Always compute it;
+    # the formula is valid as long as both PV strings are accounted for.
+    total_pv = pv1_power + pv2_power
+    grid_power = active + charge_power - discharge_power - total_pv
+    data["grid_power"] = round(max(grid_power, 0.0), 1)
+    data["grid_current"] = round(data["grid_power"] / grid_voltage, 1) if grid_voltage >= 10 else 0.0
 
 
 def build_snapshot(

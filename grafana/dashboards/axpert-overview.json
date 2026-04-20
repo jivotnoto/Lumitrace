@@ -32,7 +32,25 @@
         }
       },
       "options": { "colorMode": "background_solid", "graphMode": "area", "textMode": "value_and_name", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV", "refId": "A" }]
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "PV", "refId": "A" }]
+    },
+    {
+      "id": 50, "type": "stat",
+      "title": "PV1 Power",
+      "gridPos": { "h": 4, "w": 2, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ffb224" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "#ffb224", "value": null }] } } },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV1", "refId": "A" }]
+    },
+    {
+      "id": 51, "type": "stat",
+      "title": "PV2 Power",
+      "gridPos": { "h": 4, "w": 2, "x": 2, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ff8a3d" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff8a3d", "value": null }] } } },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv2_power\"}", "legendFormat": "PV2", "refId": "A" }]
     },
     {
       "id": 3, "type": "stat",
@@ -134,7 +152,9 @@
       },
       "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "list", "placement": "bottom" } },
       "targets": [
-        { "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "PV Total", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV1", "refId": "D" },
+        { "expr": "axpert_inverter_metric{metric=\"pv2_power\"}", "legendFormat": "PV2", "refId": "E" },
         { "expr": "axpert_inverter_metric{metric=\"ac_output_active_power\"}", "legendFormat": "Load", "refId": "B" },
         { "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid", "refId": "C" }
       ]
