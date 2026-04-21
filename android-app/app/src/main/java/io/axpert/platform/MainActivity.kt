@@ -9,11 +9,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -22,6 +25,8 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
@@ -39,6 +44,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var serverStatusText: TextView
     private lateinit var cookieManager: CookieManager
+    private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private lateinit var fileChooserLauncher: ActivityResultLauncher<Intent>
     private var activeServerUrl: String? = null
     private var autoLoginDone = false
     private var wasBackgrounded = false
@@ -48,6 +55,18 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        fileChooserLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val resultUri = if (result.resultCode == RESULT_OK) {
+                result.data?.let { intent ->
+                    intent.clipData?.let { clip ->
+                        Array(clip.itemCount) { i -> clip.getItemAt(i).uri }
+                    } ?: intent.data?.let { arrayOf(it) }
+                }
+            } else null
+            fileUploadCallback?.onReceiveValue(resultUri ?: emptyArray())
+            fileUploadCallback = null
+        }
 
         webView = findViewById(R.id.main_webview)
         serverStatusText = findViewById(R.id.server_status_text)
@@ -117,6 +136,23 @@ class MainActivity : AppCompatActivity() {
                     .setPositiveButton("Trust once") { _, _ -> handler.proceed() }
                     .setNegativeButton("Cancel") { _, _ -> handler.cancel() }
                     .show()
+            }
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                fileUploadCallback?.onReceiveValue(null)
+                fileUploadCallback = filePathCallback
+                val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "*/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                fileChooserLauncher.launch(intent)
+                return true
             }
         }
 

@@ -146,14 +146,15 @@ The stack now includes:
 
 Prometheus scrapes the backend every `2 seconds` from the `/metrics` endpoint, so Grafana can show live and historical charts without depending only on the app database.
 
-The provided Grafana dashboard includes:
+Five pre-provisioned dashboards are included:
 
-- PV Total, PV1, PV2 power stat panels
-- load, grid, battery, and temperature stat panels
-- live power-flow trend charts with PV1 + PV2 breakdown
-- battery and temperature trend charts
-- lifetime energy totals (using both PV strings)
-- backend state and stale-data indicators
+1. **Solar Overview — Live** — real-time stat panels for PV total/PV1/PV2, load, grid, battery SOC, temperature; live power-flow and battery trend charts; backend state indicators
+2. **Battery Analytics** — SOC gauge, voltage, charge/discharge current and power, SCC/bus voltage, SOC and current trends over time
+3. **Energy Totals & History** — lifetime PV/load/grid/battery energy counters, solar coverage and self-sufficiency ratios, daily production/consumption increase charts, stacked power comparison
+4. **System Efficiency & Economics** — power factor / load utilization / solar coverage / inverter efficiency gauges, active vs apparent vs reactive power trends, solar coverage ratio over time, energy source mix donut chart, battery round-trip efficiency, temperature-vs-load correlation, SOC-vs-PV overlay
+5. **Grid Interaction & Power Quality** — grid voltage/frequency stat panels with threshold coloring, grid online/offline indicator, voltage and frequency stability charts with dashed threshold bands, AC output vs grid voltage/frequency comparison, grid power import bars, stacked power source chart (PV + battery + grid vs load), DC bus voltage, SCC voltage, system health status row (backend / stale / MQTT / warnings / poll success & failures)
+
+All dashboards include navigation links to each other for quick switching.
 
 The built-in Statistics page now also includes direct links to Grafana and Prometheus.
 
@@ -178,11 +179,13 @@ GRAFANA_ADMIN_USER=admin
 GRAFANA_ADMIN_PASSWORD=<generated>
 ```
 
-The pre-provisioned dashboard is:
+The pre-provisioned dashboards are:
 
-```text
-Volmon / Volmon Inverter Overview
-```
+- `Solar Overview — Live`
+- `Battery Analytics`
+- `Energy Totals & History`
+- `System Efficiency & Economics`
+- `Grid Interaction & Power Quality`
 
 ## Why The Old Startup Failed
 
@@ -262,7 +265,27 @@ The web UI now has five main pages:
 
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
 
-## Latest UX Improvements (2026-04-21)
+## Latest Improvements (2026-04-21)
+
+### TLS Certificate Import Fix
+
+- fixed `Internal Server Error` when importing TLS certificate and key files
+- root cause: response model declared `dict[str, str]` but returned `bool` and `int` values (`restart_required: True`, `https_port: 8443`), causing FastAPI `ResponseValidationError`
+- both `tls_generate` and `tls_import` endpoints are now fixed
+- added `try/except` error handling — returns HTTP 400 with descriptive message instead of 500
+- `import_material()` now strips BOM/whitespace from PEM content, validates non-empty files, and sets `chmod 600` on the private key
+
+### Android File Picker
+
+- fixed file picker not opening when selecting certificate files for upload in the Android app
+- added `WebChromeClient` with `onShowFileChooser()` override and `ActivityResultLauncher` for proper `<input type="file">` support
+- handles single and multi-file selection, plus cancellation
+
+### New Grafana Dashboards
+
+- added **System Efficiency & Economics** dashboard — power factor gauge, load utilization, solar coverage ratio, inverter efficiency, active/apparent/reactive power trends, energy source mix pie chart, battery round-trip efficiency, temperature-vs-load correlation
+- added **Grid Interaction & Power Quality** dashboard — grid voltage/frequency stability with threshold bands, grid online/offline indicator, stacked power source chart, DC bus voltage, SCC voltage, full system health status row
+- all five dashboards now include navigation links to each other
 
 ### Night Tariff Automation (Dashboard)
 

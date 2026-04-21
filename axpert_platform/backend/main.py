@@ -1941,7 +1941,7 @@ async def tls_status(
 async def tls_generate(
     principal: Principal = Depends(require_role("admin")),
     state: AppState = Depends(get_state),
-) -> dict[str, str]:
+):
     cert_path, key_path = state.tls.ensure_self_signed()
     state.db.record_audit_event(principal.username, "tls_generate", "success", {"cert_path": str(cert_path)})
     return {"cert_path": str(cert_path), "key_path": str(key_path), "restart_required": True, "https_port": settings.https_port}
@@ -1953,8 +1953,12 @@ async def tls_import(
     key: UploadFile = File(...),
     principal: Principal = Depends(require_role("admin")),
     state: AppState = Depends(get_state),
-) -> dict[str, str]:
-    cert_path, key_path = state.tls.import_material(await cert.read(), await key.read())
+):
+    try:
+        cert_path, key_path = state.tls.import_material(await cert.read(), await key.read())
+    except Exception as exc:
+        state.db.record_audit_event(principal.username, "tls_import", "failure", {"error": str(exc)})
+        raise HTTPException(status_code=400, detail=f"Invalid certificate or key: {exc}")
     state.db.record_audit_event(principal.username, "tls_import", "success", {"cert_path": str(cert_path)})
     return {"cert_path": str(cert_path), "key_path": str(key_path), "restart_required": True, "https_port": settings.https_port}
 

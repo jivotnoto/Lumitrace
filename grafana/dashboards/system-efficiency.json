@@ -1,0 +1,473 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "uid": "volmon-efficiency",
+  "title": "System Efficiency & Economics",
+  "description": "Power efficiency analysis, solar self-sufficiency trends, apparent vs active power, and estimated savings.",
+  "tags": ["solar", "axpert", "efficiency", "economics"],
+  "timezone": "browser",
+  "refresh": "10s",
+  "time": { "from": "now-24h", "to": "now" },
+  "timepicker": {
+    "refresh_intervals": ["5s", "10s", "30s", "1m", "5m"],
+    "time_options": ["1h", "6h", "12h", "24h", "2d", "7d", "30d"]
+  },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1, "type": "row",
+      "title": "⚡ Efficiency Gauges",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 2, "type": "gauge",
+      "title": "Power Factor",
+      "description": "Ratio of active power to apparent power. Higher is better — 100% means all power is useful work.",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 60 },
+              { "color": "#73bf69", "value": 85 },
+              { "color": "#37872d", "value": 95 }
+            ]
+          }
+        }
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdLabels": false, "showThresholdMarkers": true, "orientation": "auto" },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"power_factor\"}", "legendFormat": "PF", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "gauge",
+      "title": "Load Utilization",
+      "description": "Current load as percentage of inverter rated capacity.",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#73bf69", "value": null },
+              { "color": "#ff9830", "value": 70 },
+              { "color": "#f2495c", "value": 90 }
+            ]
+          }
+        }
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdLabels": false, "showThresholdMarkers": true },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"output_load_percent\"}", "legendFormat": "Load %", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "gauge",
+      "title": "Solar Coverage (now)",
+      "description": "Percentage of current load supplied by solar PV. 100% = fully solar powered.",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 30 },
+              { "color": "#73bf69", "value": 70 },
+              { "color": "#37872d", "value": 95 }
+            ]
+          }
+        }
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdLabels": false, "showThresholdMarkers": true },
+      "targets": [{ "expr": "clamp_max(axpert_inverter_metric{metric=\"pv_total_power\"} / clamp_min(axpert_inverter_metric{metric=\"ac_output_active_power\"}, 1) * 100, 100)", "legendFormat": "Solar %", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "gauge",
+      "title": "Inverter Efficiency",
+      "description": "Active power output relative to apparent power. Measures how efficiently the inverter converts power.",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 70 },
+              { "color": "#73bf69", "value": 85 },
+              { "color": "#37872d", "value": 95 }
+            ]
+          }
+        }
+      },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"] }, "showThresholdLabels": false, "showThresholdMarkers": true },
+      "targets": [{ "expr": "clamp_max(axpert_inverter_metric{metric=\"ac_output_active_power\"} / clamp_min(axpert_inverter_metric{metric=\"ac_output_apparent_power\"}, 1) * 100, 100)", "legendFormat": "Efficiency", "refId": "A" }]
+    },
+    {
+      "id": 10, "type": "row",
+      "title": "📊 Power Breakdown & Trends",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 7 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 11, "type": "timeseries",
+      "title": "Active vs Apparent vs Reactive Power",
+      "description": "Comparison of power components. The gap between apparent and active power is wasted as reactive power.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 15, "pointSize": 3, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Active" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73bf69" } }] },
+          { "matcher": { "id": "byName", "options": "Apparent" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } }] },
+          { "matcher": { "id": "byName", "options": "Reactive" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff9830" } }, { "id": "custom.fillOpacity", "value": 5 }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max", "lastNotNull"] } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_active_power\"}", "legendFormat": "Active", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_apparent_power\"}", "legendFormat": "Apparent", "refId": "B" },
+        { "expr": "axpert_inverter_metric{metric=\"reactive_power\"}", "legendFormat": "Reactive", "refId": "C" }
+      ]
+    },
+    {
+      "id": 12, "type": "timeseries",
+      "title": "Power Factor Over Time",
+      "description": "Power factor trend. Drops indicate reactive/inductive loads (motors, pumps, etc.).",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 60 },
+              { "color": "#73bf69", "value": 85 }
+            ]
+          },
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 20, "gradientMode": "scheme", "pointSize": 3, "showPoints": "never", "spanNulls": true, "thresholdsStyle": { "mode": "area" } }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "min", "max"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"power_factor\"}", "legendFormat": "Power Factor", "refId": "A" }]
+    },
+    {
+      "id": 13, "type": "timeseries",
+      "title": "Solar Coverage Ratio Over Time",
+      "description": "What percentage of load is covered by PV at any given moment. Yellow = PV power, green fill = coverage ratio.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100 },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Solar Coverage %" }, "properties": [
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#37872d" } },
+            { "id": "custom.fillOpacity", "value": 30 },
+            { "id": "custom.drawStyle", "value": "line" },
+            { "id": "custom.lineWidth", "value": 2 },
+            { "id": "custom.gradientMode", "value": "opacity" }
+          ]}
+        ]
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "min", "max"] } },
+      "targets": [{ "expr": "clamp_max(axpert_inverter_metric{metric=\"pv_total_power\"} / clamp_min(axpert_inverter_metric{metric=\"ac_output_active_power\"}, 1) * 100, 100)", "legendFormat": "Solar Coverage %", "refId": "A" }]
+    },
+    {
+      "id": 14, "type": "timeseries",
+      "title": "Load Utilization Over Time",
+      "description": "How heavily the inverter is loaded. Sustained >80% may indicate under-sized inverter.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#73bf69", "value": null },
+              { "color": "#ff9830", "value": 70 },
+              { "color": "#f2495c", "value": 90 }
+            ]
+          },
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 20, "gradientMode": "scheme", "spanNulls": true, "thresholdsStyle": { "mode": "area" } }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max", "lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"output_load_percent\"}", "legendFormat": "Load %", "refId": "A" }]
+    },
+    {
+      "id": 20, "type": "row",
+      "title": "🏷️ Energy Economics",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 21, "type": "stat",
+      "title": "Self-Sufficiency",
+      "description": "How much of your total consumption comes from solar + battery (not grid).",
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 30 },
+              { "color": "#73bf69", "value": 60 },
+              { "color": "#37872d", "value": 80 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "clamp_max((1 - axpert_energy_total_kwh{kind=\"grid_imported\"} / clamp_min(axpert_energy_total_kwh{kind=\"load_consumed\"}, 0.001)) * 100, 100)", "legendFormat": "Self-Suff.", "refId": "A" }]
+    },
+    {
+      "id": 22, "type": "stat",
+      "title": "Solar Fraction",
+      "description": "Total PV energy produced vs total load consumed.",
+      "gridPos": { "h": 5, "w": 4, "x": 4, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 20 },
+              { "color": "#73bf69", "value": 50 },
+              { "color": "#37872d", "value": 80 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "clamp_max(axpert_energy_total_kwh{kind=\"pv_produced\"} / clamp_min(axpert_energy_total_kwh{kind=\"load_consumed\"}, 0.001) * 100, 100)", "legendFormat": "Solar %", "refId": "A" }]
+    },
+    {
+      "id": 23, "type": "stat",
+      "title": "Battery Round-Trip",
+      "description": "Energy discharged vs energy charged. Indicates battery cycling efficiency.",
+      "gridPos": { "h": 5, "w": 4, "x": 8, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 70 },
+              { "color": "#73bf69", "value": 85 },
+              { "color": "#37872d", "value": 92 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "clamp_max(axpert_energy_total_kwh{kind=\"battery_discharge\"} / clamp_min(axpert_energy_total_kwh{kind=\"battery_charge\"}, 0.001) * 100, 100)", "legendFormat": "Round-Trip", "refId": "A" }]
+    },
+    {
+      "id": 24, "type": "stat",
+      "title": "PV Produced (Total)",
+      "gridPos": { "h": 5, "w": 4, "x": 12, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "#ffb224" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ffb224", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"pv_produced\"}", "legendFormat": "PV", "refId": "A" }]
+    },
+    {
+      "id": 25, "type": "stat",
+      "title": "Grid Imported (Total)",
+      "gridPos": { "h": 5, "w": 4, "x": 16, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "#5794f2" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#5794f2", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"grid_imported\"}", "legendFormat": "Grid", "refId": "A" }]
+    },
+    {
+      "id": 26, "type": "stat",
+      "title": "Load Consumed (Total)",
+      "gridPos": { "h": 5, "w": 4, "x": 20, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "#f2495c" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#f2495c", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"load_consumed\"}", "legendFormat": "Load", "refId": "A" }]
+    },
+    {
+      "id": 30, "type": "piechart",
+      "title": "Energy Source Mix (Lifetime)",
+      "description": "Breakdown of where your energy came from: Solar PV vs Grid Import vs Battery Discharge.",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 30 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "kwatth", "decimals": 1 },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Solar PV" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }] },
+          { "matcher": { "id": "byName", "options": "Grid Import" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } }] },
+          { "matcher": { "id": "byName", "options": "Battery" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73bf69" } }] }
+        ]
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "pieType": "donut",
+        "tooltip": { "mode": "single" },
+        "legend": { "displayMode": "table", "placement": "right", "values": ["value", "percent"] }
+      },
+      "targets": [
+        { "expr": "axpert_energy_total_kwh{kind=\"pv_produced\"}", "legendFormat": "Solar PV", "refId": "A" },
+        { "expr": "axpert_energy_total_kwh{kind=\"grid_imported\"}", "legendFormat": "Grid Import", "refId": "B" },
+        { "expr": "axpert_energy_total_kwh{kind=\"battery_discharge\"}", "legendFormat": "Battery", "refId": "C" }
+      ]
+    },
+    {
+      "id": 31, "type": "timeseries",
+      "title": "Cumulative Energy — All Sources",
+      "description": "Growing total of PV produced, load consumed, and grid imported over time.",
+      "gridPos": { "h": 8, "w": 16, "x": 8, "y": 30 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 2,
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "pointSize": 3, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "PV Produced" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }] },
+          { "matcher": { "id": "byName", "options": "Grid Imported" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } }] },
+          { "matcher": { "id": "byName", "options": "Load Consumed" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#f2495c" } }] },
+          { "matcher": { "id": "byName", "options": "Batt Charged" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73bf69" } }] },
+          { "matcher": { "id": "byName", "options": "Batt Discharged" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#b877d9" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "axpert_energy_total_kwh{kind=\"pv_produced\"}", "legendFormat": "PV Produced", "refId": "A" },
+        { "expr": "axpert_energy_total_kwh{kind=\"load_consumed\"}", "legendFormat": "Load Consumed", "refId": "B" },
+        { "expr": "axpert_energy_total_kwh{kind=\"grid_imported\"}", "legendFormat": "Grid Imported", "refId": "C" },
+        { "expr": "axpert_energy_total_kwh{kind=\"battery_charge\"}", "legendFormat": "Batt Charged", "refId": "D" },
+        { "expr": "axpert_energy_total_kwh{kind=\"battery_discharge\"}", "legendFormat": "Batt Discharged", "refId": "E" }
+      ]
+    },
+    {
+      "id": 40, "type": "row",
+      "title": "🌡️ Thermal & Health",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 38 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 41, "type": "timeseries",
+      "title": "Temperature vs Load Correlation",
+      "description": "Inverter heat sink temperature plotted against load %. High temps at low load may indicate ventilation issues.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 39 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "pointSize": 3, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Temperature" }, "properties": [
+            { "id": "unit", "value": "celsius" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#f2495c" } },
+            { "id": "custom.axisPlacement", "value": "left" }
+          ]},
+          { "matcher": { "id": "byName", "options": "Load %" }, "properties": [
+            { "id": "unit", "value": "percent" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ]}
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"heat_sink_temperature\"}", "legendFormat": "Temperature", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"output_load_percent\"}", "legendFormat": "Load %", "refId": "B" }
+      ]
+    },
+    {
+      "id": 42, "type": "timeseries",
+      "title": "Battery SOC vs Solar Production",
+      "description": "SOC overlaid with PV power — see how solar production charges the battery through the day.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 39 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "SOC" }, "properties": [
+            { "id": "unit", "value": "percent" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#73bf69" } },
+            { "id": "custom.axisPlacement", "value": "left" },
+            { "id": "custom.fillOpacity", "value": 20 }
+          ]},
+          { "matcher": { "id": "byName", "options": "PV Power" }, "properties": [
+            { "id": "unit", "value": "watt" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } },
+            { "id": "custom.axisPlacement", "value": "right" },
+            { "id": "custom.fillOpacity", "value": 30 },
+            { "id": "custom.gradientMode", "value": "opacity" }
+          ]}
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"battery_capacity\"}", "legendFormat": "SOC", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "PV Power", "refId": "B" }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "links": [
+    { "title": "Solar Overview", "url": "/grafana/d/volmon-overview", "type": "link", "icon": "bolt" },
+    { "title": "Battery Analytics", "url": "/grafana/d/volmon-battery", "type": "link", "icon": "battery-full" },
+    { "title": "Energy History", "url": "/grafana/d/volmon-energy", "type": "link", "icon": "chart-line" },
+    { "title": "Grid & Power Quality", "url": "/grafana/d/volmon-grid-quality", "type": "link", "icon": "plug" }
+  ]
+}

@@ -44,8 +44,14 @@ class TlsManager:
         return self.cert_path, self.key_path
 
     def import_material(self, cert_pem: bytes, key_pem: bytes) -> tuple[Path, Path]:
+        # Strip BOM and whitespace that browsers/editors may introduce
+        cert_pem = cert_pem.strip()
+        key_pem = key_pem.strip()
+        if not cert_pem or not key_pem:
+            raise ValueError("Certificate and key files must not be empty")
         self.cert_path.write_bytes(cert_pem)
         self.key_path.write_bytes(key_pem)
+        self.key_path.chmod(0o600)
         self.validate_pair(self.cert_path, self.key_path)
         return self.cert_path, self.key_path
 
