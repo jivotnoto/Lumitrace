@@ -281,6 +281,12 @@ The dashboard is inspired by the Solar Assistant layout style, but built locally
 - added `WebChromeClient` with `onShowFileChooser()` override and `ActivityResultLauncher` for proper `<input type="file">` support
 - handles single and multi-file selection, plus cancellation
 
+### Android Test Connection Fix
+
+- fixed "Test Connection" returning 401 because it was hitting an authenticated endpoint
+- test connection now hits the root URL which serves the login page (no auth required)
+- removed the `isConnectionVerified` initial gate — saved URLs enable login/save buttons immediately
+
 ### New Grafana Dashboards
 
 - added **System Efficiency & Economics** dashboard — power factor gauge, load utilization, solar coverage ratio, inverter efficiency, active/apparent/reactive power trends, energy source mix pie chart, battery round-trip efficiency, temperature-vs-load correlation
@@ -581,7 +587,11 @@ I also added a migration and parity note based on the extracted Solar Assistant 
 
 ## Android App
 
-The Android shell app lives in:
+A pre-built APK is included in the repository root:
+
+[`Lumitrace.apk`](Lumitrace.apk)
+
+The Android source project lives in:
 
 [`android-app`](android-app)
 
@@ -590,5 +600,7 @@ Current target:
 - Android 10 and newer
 - local HTTPS/web dashboard access from phone
 - dedicated in-app server settings screen
+- test connection works without authentication
+- file picker support for certificate upload
 - durable WebView session cookies with manual "Clear Session" control
 - hardware back button navigates within WebView before exiting app

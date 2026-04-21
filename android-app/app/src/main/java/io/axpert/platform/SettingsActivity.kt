@@ -40,9 +40,10 @@ class SettingsActivity : AppCompatActivity() {
             usernameInput.setText(creds.first)
             passwordInput.setText(creds.second)
         }
-        if (isConnectionVerified(this)) {
+        val savedUrl = loadSavedServerUrl(this)
+        if (!savedUrl.isNullOrBlank()) {
             connectionOk = true
-            verifiedUrl = loadSavedServerUrl(this)
+            verifiedUrl = savedUrl
             testLoginButton.isEnabled = true
             saveButton.isEnabled = true
         }
@@ -62,15 +63,14 @@ class SettingsActivity : AppCompatActivity() {
 
             Thread {
                 try {
-                    val statusUrl = normalizedUrl + "api/v1/system/status"
-                    val conn = openConnection(statusUrl)
+                    val conn = openConnection(normalizedUrl)
                     conn.requestMethod = "GET"
                     conn.connectTimeout = 8000
                     conn.readTimeout = 8000
+                    conn.instanceFollowRedirects = true
                     val code = conn.responseCode
-                    val body = readBody(conn)
                     conn.disconnect()
-                    if (code == 200 && body.contains("service")) {
+                    if (code in 200..399) {
                         runOnUiThread {
                             connectionOk = true
                             verifiedUrl = normalizedUrl
