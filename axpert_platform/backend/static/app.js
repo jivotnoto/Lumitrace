@@ -2,6 +2,9 @@ const state = {
   history: [],
   session: { username: "guest", role: "guest", authenticated: false },
   config: { scan_interval: 2, https_enabled: false, https_port: 8443 },
+  nightTariffAutomation: null,
+  nightTariffFormDirty: false,
+  nightTariffFormHasFocus: false,
   systemStatus: { last_error: null },
   latestSnapshot: null,
   trendWindow: 60,
@@ -221,6 +224,123 @@ function renderTotals(totals) {
   ].join("");
 }
 
+function renderNightTariffAutomation(data) {
+  state.nightTariffAutomation = data;
+  const config = data?.config || {};
+  const runtime = data?.runtime || {};
+  const lastRuns = runtime.last_runs || {};
+  const isAdmin = state.session?.role === "admin";
+
+  const enabledSelect = document.getElementById("night-tariff-enabled");
+  const summerInput = document.getElementById("night-tariff-summer-time");
+  const winterInput = document.getElementById("night-tariff-winter-time");
+  const nightOutputPrioritySelect = document.getElementById("night-tariff-night-output-priority");
+  const nightChargerPrioritySelect = document.getElementById("night-tariff-night-charger-priority");
+  const morningEnabledSelect = document.getElementById("night-tariff-morning-enabled");
+  const summerRevertInput = document.getElementById("night-tariff-summer-revert-time");
+  const winterRevertInput = document.getElementById("night-tariff-winter-revert-time");
+  const morningOutputPrioritySelect = document.getElementById("night-tariff-morning-output-priority");
+  const morningChargerPrioritySelect = document.getElementById("night-tariff-morning-charger-priority");
+  const saveButton = document.getElementById("night-tariff-save");
+  const secretInput = document.querySelector("#night-tariff-form input[name='action_secret']");
+  const shouldHydrateForm = !state.nightTariffFormDirty && !state.nightTariffFormHasFocus;
+
+  if (shouldHydrateForm) {
+    if (enabledSelect) enabledSelect.value = String(Boolean(config.enabled));
+    if (summerInput) summerInput.value = String(config.summer_trigger_time || "23:00");
+    if (winterInput) winterInput.value = String(config.winter_trigger_time || "22:00");
+    if (nightOutputPrioritySelect) nightOutputPrioritySelect.value = String(config.night_output_source_priority || "0");
+    if (nightChargerPrioritySelect) nightChargerPrioritySelect.value = String(config.night_charger_source_priority || "0");
+    if (morningEnabledSelect) morningEnabledSelect.value = String(Boolean(config.morning_revert_enabled));
+    if (summerRevertInput) summerRevertInput.value = String(config.summer_revert_time || "07:00");
+    if (winterRevertInput) winterRevertInput.value = String(config.winter_revert_time || "07:00");
+    if (morningOutputPrioritySelect) morningOutputPrioritySelect.value = String(config.morning_output_source_priority || "1");
+    if (morningChargerPrioritySelect) morningChargerPrioritySelect.value = String(config.morning_charger_source_priority || "1");
+  }
+  if (enabledSelect) enabledSelect.disabled = !isAdmin;
+  if (summerInput) summerInput.disabled = !isAdmin;
+  if (winterInput) winterInput.disabled = !isAdmin;
+  if (nightOutputPrioritySelect) nightOutputPrioritySelect.disabled = !isAdmin;
+  if (nightChargerPrioritySelect) nightChargerPrioritySelect.disabled = !isAdmin;
+  if (morningEnabledSelect) morningEnabledSelect.disabled = !isAdmin;
+  if (summerRevertInput) summerRevertInput.disabled = !isAdmin;
+  if (winterRevertInput) winterRevertInput.disabled = !isAdmin;
+  if (morningOutputPrioritySelect) morningOutputPrioritySelect.disabled = !isAdmin;
+  if (morningChargerPrioritySelect) morningChargerPrioritySelect.disabled = !isAdmin;
+  if (saveButton) saveButton.disabled = !isAdmin;
+  if (secretInput) secretInput.disabled = !isAdmin;
+
+  const statusCards = document.getElementById("automation-status-cards");
+  const commandPreview = document.getElementById("night-tariff-command-preview");
+  const lastNight = lastRuns.night_start || {};
+  const lastMorning = lastRuns.morning_revert || {};
+  const cards = [
+    ["Current Season", runtime.is_summer_time ? "Summer time" : "Winter time"],
+    ["Night Trigger", runtime.active_night_trigger_time || "n/a"],
+    ["Morning Trigger", runtime.active_morning_trigger_time || "n/a"],
+    ["Timezone", runtime.timezone || "Europe/Sofia"],
+    ["Next Night Trigger", runtime.next_night_trigger_local || "n/a"],
+    ["Next Morning Trigger", runtime.next_morning_trigger_local || "n/a"],
+    ["Last Night Run", lastNight.last_run_at_local || "Never"],
+    ["Last Night Status", lastNight.last_status || "n/a"],
+    ["Last Morning Run", lastMorning.last_run_at_local || "Never"],
+    ["Last Morning Status", lastMorning.last_status || "n/a"],
+  ];
+  if (statusCards) {
+    statusCards.innerHTML = cards
+      .map(([label, value]) => `<article class="stat-card"><span>${label}</span><strong>${value}</strong></article>`)
+      .join("");
+  }
+  
+  const statusMessage = document.getElementById("night-tariff-status-message");
+  if (statusMessage && runtime.current_status_message) {
+    statusMessage.textContent = runtime.current_status_message;
+  }
+  
+  renderNightTariffActionLog(lastRuns);
+  
+  if (commandPreview) {
+    updateNightTariffCommandPreviewFromForm();
+  }
+}
+
+function renderNightTariffActionLog(lastRuns) {
+  const container = document.getElementById("night-tariff-action-log");
+  if (!container) return;
+  const entries = [];
+  for (const [key, run] of Object.entries(lastRuns || {})) {
+    if (!run || !run.last_run_at_local) continue;
+    const label = key === "night_start" ? "Night Trigger" : key === "morning_revert" ? "Morning Revert" : key;
+    const statusClass = run.last_status === "success" ? "chip-ok" : "chip-warn";
+    const commands = (run.commands || []).map(c => {
+      const ack = String(c.response || "").toUpperCase();
+      const icon = ack === "ACK" ? "\u2705" : "\u274C";
+      return `<span style="margin-right:0.5rem;">${icon} <code>${c.command}</code> \u2192 <strong>${ack}</strong></span>`;
+    }).join("");
+    const time = run.last_run_at_local ? new Date(run.last_run_at_local).toLocaleString() : "Unknown";
+    const errorLine = run.last_error ? `<div style="color:var(--color-danger);margin-top:0.25rem;">Error: ${run.last_error}</div>` : "";
+    entries.push({ time: run.last_run_at_local, html: `<div style="padding:0.5rem 0.75rem;margin-bottom:0.5rem;background:var(--color-surface);border-radius:0.25rem;border-left:4px solid ${run.last_status === 'success' ? 'var(--color-ok, #4caf50)' : 'var(--color-danger, #f44336)'};"><div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;"><strong>${label}</strong><span class="chip ${statusClass}" style="font-size:0.75rem;">${run.last_status}</span><span style="font-size:0.8rem;color:var(--color-text-secondary);">${time}</span></div><div style="margin-top:0.35rem;font-size:0.85rem;">${commands}</div>${errorLine}</div>` });
+  }
+  if (entries.length === 0) {
+    container.innerHTML = '<p style="font-size:0.85rem;color:var(--color-text-secondary);">No automation actions executed yet.</p>';
+    return;
+  }
+  entries.sort((a, b) => (b.time || "").localeCompare(a.time || ""));
+  container.innerHTML = '<p style="margin:0 0 0.5rem;font-size:0.9rem;color:var(--color-text-secondary);"><strong>Execution Log:</strong></p>' + entries.map(e => e.html).join("");
+}
+
+function updateNightTariffCommandPreviewFromForm() {
+  const outputCommands = { "0": "POP00", "1": "POP01", "2": "POP02" };
+  const chargerCommands = { "0": "PCP00", "1": "PCP01", "2": "PCP02", "3": "PCP03" };
+  const outputSelect = document.getElementById("night-tariff-night-output-priority");
+  const chargerSelect = document.getElementById("night-tariff-night-charger-priority");
+  const commandPreview = document.getElementById("night-tariff-command-preview");
+  if (!outputSelect || !chargerSelect || !commandPreview) return;
+  const outputCommand = outputCommands[String(outputSelect.value || "0")] || "POP00";
+  const chargerCommand = chargerCommands[String(chargerSelect.value || "0")] || "PCP00";
+  commandPreview.textContent = `Next night trigger command preview: ${outputCommand} + ${chargerCommand}`;
+}
+
 function renderStats(data) {
   const entries = Object.entries(data.metrics || {});
   document.getElementById("stats-list").innerHTML = entries.slice(0, 10)
@@ -394,6 +514,16 @@ async function refreshConfig() {
   renderConfig(status);
 }
 
+async function refreshNightTariffAutomation() {
+  try {
+    const automation = await api("/api/v1/automation/night-tariff");
+    renderNightTariffAutomation(automation);
+  } catch (error) {
+    const statusEl = document.getElementById("night-tariff-status");
+    if (statusEl) { statusEl.style.display = "block"; statusEl.textContent = error.message; }
+  }
+}
+
 async function refreshSession() {
   try {
     const session = await api("/api/v1/users/me");
@@ -475,6 +605,56 @@ document.getElementById("trend-view-select").addEventListener("change", (event) 
   drawTrendChart();
 });
 
+document.getElementById("night-tariff-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const formData = new FormData(event.target);
+  const payload = {
+    enabled: String(formData.get("enabled")) === "true",
+    summer_trigger_time: String(formData.get("summer_trigger_time") || "23:00"),
+    winter_trigger_time: String(formData.get("winter_trigger_time") || "22:00"),
+    night_output_source_priority: String(formData.get("night_output_source_priority") || "0"),
+    night_charger_source_priority: String(formData.get("night_charger_source_priority") || "0"),
+    morning_revert_enabled: String(formData.get("morning_revert_enabled")) === "true",
+    summer_revert_time: String(formData.get("summer_revert_time") || "07:00"),
+    winter_revert_time: String(formData.get("winter_revert_time") || "07:00"),
+    morning_output_source_priority: String(formData.get("morning_output_source_priority") || "1"),
+    morning_charger_source_priority: String(formData.get("morning_charger_source_priority") || "1"),
+    timezone: "Europe/Sofia",
+    action_secret: String(formData.get("action_secret") || ""),
+  };
+  try {
+    const result = await api("/api/v1/automation/night-tariff", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.nightTariffFormDirty = false;
+    renderNightTariffAutomation(result);
+    const statusEl = document.getElementById("night-tariff-status");
+    if (statusEl) { statusEl.style.display = "block"; statusEl.textContent = "\u2705 Automation settings saved successfully."; setTimeout(() => { statusEl.style.display = "none"; statusEl.textContent = ""; }, 8000); }
+    event.target.elements.namedItem("action_secret").value = "";
+  } catch (error) {
+    const statusEl = document.getElementById("night-tariff-status");
+    if (statusEl) { statusEl.style.display = "block"; statusEl.textContent = "\u274C " + error.message; }
+  }
+});
+
+document.getElementById("night-tariff-form").addEventListener("input", () => {
+  state.nightTariffFormDirty = true;
+  updateNightTariffCommandPreviewFromForm();
+});
+
+document.getElementById("night-tariff-form").addEventListener("focusin", () => {
+  state.nightTariffFormHasFocus = true;
+});
+
+document.getElementById("night-tariff-form").addEventListener("focusout", (event) => {
+  const form = document.getElementById("night-tariff-form");
+  if (!form.contains(event.relatedTarget)) {
+    state.nightTariffFormHasFocus = false;
+  }
+});
+
 document.addEventListener("click", (event) => {
   const area = document.querySelector(".notification-area");
   const panel = document.getElementById("notification-panel");
@@ -489,10 +669,11 @@ async function boot() {
     // Show only login form until authenticated
     return;
   }
-  await Promise.allSettled([refreshConfig(), refreshCurrent(), refreshStatistics(), refreshTotals()]);
+  await Promise.allSettled([refreshConfig(), refreshCurrent(), refreshStatistics(), refreshTotals(), refreshNightTariffAutomation()]);
   setupWebsocket();
   window.setInterval(() => {
     refreshConfig().catch(() => undefined);
+    refreshNightTariffAutomation().catch(() => undefined);
   }, 10000);
 }
 

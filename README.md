@@ -24,6 +24,7 @@ Lumitrace is a local inverter monitoring system for Voltronic and EASUN-style hy
 It is designed to run on your local Linux machine, talk to the inverter over USB, and give you:
 
 - a local web dashboard with 2-second live updates
+- built-in night tariff automation with configurable output and charger priorities, DST-aware scheduling (summer/winter), morning revert, and persistent execution log
 - a separate statistics page with daily, weekly, monthly, and yearly filters
 - a separate admin page for user management, HTTPS, audit logs, and protected controls
 - a separate BMS page for CAN configuration and battery-profile planning
@@ -249,7 +250,7 @@ Supported range:
 The web UI now has five main pages:
 
 - `Dashboard`
-  live power, battery SOC ring with time-to-empty/full estimate, PV1 + PV2 string monitoring, warnings, system overview
+  live power, battery SOC ring with time-to-empty/full estimate, PV1 + PV2 string monitoring, warnings, system overview, `Automation -> Night Tariff Grid Charging` with persistent execution log
 - `Statistics`
   daily / weekly / monthly / yearly totals and grouped history tables
 - `Admin`
@@ -261,7 +262,26 @@ The web UI now has five main pages:
 
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
 
-## Latest UX Improvements (2026-04-20)
+## Latest UX Improvements (2026-04-21)
+
+### Night Tariff Automation (Dashboard)
+
+- added `Night Tariff Grid Charging` section to the Dashboard
+- DST-aware scheduling for `Europe/Sofia` (summer/winter time)
+- configurable summer and winter trigger times
+- configurable night output source priority and charger source priority (POP/PCP)
+- configurable morning revert output and charger priorities
+- disabling the automation automatically reverts to Solar first (POP01 + PCP03)
+- persistent execution log with ACK/NAK status per command (survives page refresh)
+- current configuration status display with human-readable labels (e.g. "Utility First (POP00)")
+- save confirmation auto-hides after 8 seconds
+
+### Statistics
+
+- added `1 day` option in the daily filter
+- `Daily` period now defaults to `1 day`
+
+## UX Improvements (2026-04-20)
 
 ### Dual PV String Support
 

@@ -37,6 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from axpert_platform.core import AxpertClient, CommandRequest
 from axpert_platform.core.models import utc_now
 
+from .automation import NightTariffAutomationService
 from .auth import Principal, hash_secret, verify_secret
 from .bms_ble import BmsBluetoothService
 from .config import settings
@@ -309,6 +310,7 @@ class AppState:
     db: Database
     poller: PollingService
     bms_ble: BmsBluetoothService
+    automation: NightTariffAutomationService
     mqtt: MqttPublisher
     metrics: AppMetrics
     tls: TlsManager
@@ -328,6 +330,7 @@ saved_scan_interval = database.get_setting("scan_interval")
 initial_scan_interval = int(saved_scan_interval) if saved_scan_interval and saved_scan_interval.isdigit() else settings.scan_interval
 poller = PollingService(AxpertClient(), database, mqtt, metrics, initial_scan_interval)
 bms_ble = BmsBluetoothService(database)
+automation = NightTariffAutomationService(database, poller)
 tls = TlsManager(settings.tls_dir, settings.tls_common_name)
 
 app = FastAPI(title=settings.app_name)
@@ -380,17 +383,19 @@ async def startup() -> None:
         _LOGGER.warning("MQTT startup connection failed; continuing without MQTT: %s", mqtt_error)
     await poller.start()
     await bms_ble.start()
+    await automation.start()
 
 
 @app.on_event("shutdown")
 async def shutdown() -> None:
+    await automation.stop()
     await bms_ble.stop()
     await poller.stop()
     mqtt.disconnect()
 
 
 def get_state() -> AppState:
-    return AppState(db=database, poller=poller, bms_ble=bms_ble, mqtt=mqtt, metrics=metrics, tls=tls)
+    return AppState(db=database, poller=poller, bms_ble=bms_ble, automation=automation, mqtt=mqtt, metrics=metrics, tls=tls)
 
 
 def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dict[str, Any]:
@@ -900,6 +905,32 @@ async def inverter_totals(hours: int = 24, principal: Principal = Depends(princi
 async def dashboard_summary(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
     _enforce_guest_read(principal)
     return state.poller.get_dashboard_summary()
+
+
+@app.get("/api/v1/automation/night-tariff")
+async def get_night_tariff_automation(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return state.automation.get_status()
+
+
+@app.put("/api/v1/automation/night-tariff")
+async def set_night_tariff_automation(
+    payload: dict[str, Any] = Body(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    require_action_secret(state, principal, str(payload.get("action_secret", "")))
+    clean_payload = dict(payload)
+    clean_payload.pop("action_secret", None)
+    try:
+        config = state.automation.update_config(clean_payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    state.db.record_audit_event(principal.username, "set_night_tariff_automation", "success", config)
+    return state.automation.get_status()
 
 
 @app.get("/api/v1/inverter/command-presets")

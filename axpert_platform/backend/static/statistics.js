@@ -15,6 +15,7 @@ const bmsHealthCaption = document.getElementById("bms-health-caption");
 const windowForm = document.getElementById("window-form");
 const periodSelect = document.getElementById("period-select");
 const pointsSelect = document.getElementById("points-select");
+const pointsLabelText = document.getElementById("points-label-text");
 const pointsLabel = document.getElementById("points-label");
 const dateRangeSection = document.getElementById("date-range-section");
 const dateFromInput = document.getElementById("date-from-input");
@@ -439,7 +440,7 @@ const UNIT_LABELS = {
 };
 
 const POINTS_BY_PERIOD = {
-  daily:   ["7", "14", "30", "60", "90"],
+  daily:   ["1", "7", "14", "30", "60", "90"],
   weekly:  ["4", "8", "12", "26", "52"],
   monthly: ["6", "12", "24", "36"],
   yearly:  ["3", "5", "10", "15"],
@@ -448,6 +449,7 @@ const POINTS_BY_PERIOD = {
 function syncPointsOptions(period) {
   if (period === "custom") {
     pointsLabel.style.display = "none";
+    if (pointsLabelText) pointsLabelText.textContent = "Show last";
     dateRangeSection.style.display = "";
     // Default date range to last 30 days if not already set
     if (!dateToInput.value) {
@@ -462,6 +464,9 @@ function syncPointsOptions(period) {
     return;
   }
   pointsLabel.style.display = "";
+  if (pointsLabelText) {
+    pointsLabelText.textContent = period === "daily" ? "Show last (default 1 day)" : "Show last";
+  }
   dateRangeSection.style.display = "none";
   const unit = UNIT_LABELS[period] || "entries";
   const values = POINTS_BY_PERIOD[period] || ["30"];
@@ -469,7 +474,7 @@ function syncPointsOptions(period) {
   pointsSelect.innerHTML = values.map((v) => `<option value="${v}">${v} ${unit}</option>`).join("");
   // Keep previous value if it still exists in new options
   const prevMatch = values.find((v) => v === current);
-  pointsSelect.value = prevMatch || (values[1] || values[0]);
+  pointsSelect.value = prevMatch || values[0];
 }
 
 /* ── Main data loader ──────────────────────────────────────────── */

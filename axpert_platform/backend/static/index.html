@@ -70,6 +70,94 @@
       <section class="panel summary-grid" id="summary-grid"></section>
       <section class="panel totals-grid" id="totals-grid"></section>
 
+      <section class="panel" id="automation-section">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Automation</p>
+            <h2>Night Tariff Grid Charging</h2>
+          </div>
+          <p>Bulgaria DST aware (Europe/Sofia)</p>
+        </div>
+        <div id="automation-status-cards" class="stats-grid"></div>
+        <div id="night-tariff-current-status" class="info-box" style="margin: 1rem 0; padding: 0.75rem; background: var(--color-surface); border-left: 4px solid var(--color-accent); border-radius: 0.25rem;">
+          <p style="margin: 0; font-size: 0.9rem; color: var(--color-text-secondary);"><strong>Current Configuration:</strong></p>
+          <p id="night-tariff-status-message" style="margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--color-text);"></p>
+        </div>
+        <p id="night-tariff-command-preview" class="session-state"></p>
+        <form id="night-tariff-form" class="stacked inline-top-gap">
+          <div class="form-grid three-col">
+            <label>
+              <span>Automation Enabled</span>
+              <select name="enabled" id="night-tariff-enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label>
+              <span>Summer Trigger Time</span>
+              <input type="time" name="summer_trigger_time" id="night-tariff-summer-time" required>
+            </label>
+            <label>
+              <span>Winter Trigger Time</span>
+              <input type="time" name="winter_trigger_time" id="night-tariff-winter-time" required>
+            </label>
+            <label>
+              <span>Night Output Priority</span>
+              <select name="night_output_source_priority" id="night-tariff-night-output-priority">
+                <option value="0">Utility first</option>
+                <option value="1">Solar first</option>
+                <option value="2">SBU priority</option>
+              </select>
+            </label>
+            <label>
+              <span>Night Charger Priority</span>
+              <select name="night_charger_source_priority" id="night-tariff-night-charger-priority">
+                <option value="0">Utility first</option>
+                <option value="1">Solar first</option>
+                <option value="2">Solar + Utility</option>
+                <option value="3">Solar only</option>
+              </select>
+            </label>
+            <label>
+              <span>Morning Revert Enabled</span>
+              <select name="morning_revert_enabled" id="night-tariff-morning-enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label>
+              <span>Summer Revert Time</span>
+              <input type="time" name="summer_revert_time" id="night-tariff-summer-revert-time" required>
+            </label>
+            <label>
+              <span>Winter Revert Time</span>
+              <input type="time" name="winter_revert_time" id="night-tariff-winter-revert-time" required>
+            </label>
+            <label>
+              <span>Morning Output Priority</span>
+              <select name="morning_output_source_priority" id="night-tariff-morning-output-priority">
+                <option value="0">Utility first</option>
+                <option value="1">Solar first</option>
+                <option value="2">SBU priority</option>
+              </select>
+            </label>
+            <label>
+              <span>Morning Charger Priority</span>
+              <select name="morning_charger_source_priority" id="night-tariff-morning-charger-priority">
+                <option value="0">Utility first</option>
+                <option value="1">Solar first</option>
+                <option value="2">Solar + Utility</option>
+                <option value="3">Solar only</option>
+              </select>
+            </label>
+          </div>
+          <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+          <button type="submit" id="night-tariff-save">Save Automation</button>
+        </form>
+        <div id="night-tariff-action-log" style="margin-top: 1rem;"></div>
+        <pre id="night-tariff-status" class="code-block" style="display: none;"></pre>
+      </section>
+
       <section class="panel split split-hero">
         <div class="battery-panel">
           <div class="panel-header">
