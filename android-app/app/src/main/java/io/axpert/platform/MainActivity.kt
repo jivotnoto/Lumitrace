@@ -229,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         activeServerUrl = serverUrl
         serverStatusText.text = "Server: $serverUrl"
         webView.loadUrl(serverUrl)
+        LumitraceWidget.requestRefresh(this)
     }
 
     private fun attemptAutoLogin() {

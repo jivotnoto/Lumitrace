@@ -154,4 +154,14 @@
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_status_line"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Open the app to configure the widget"
+        android:textColor="#C8D6E5"
+        android:textSize="11sp"
+        android:maxLines="2" />
 </LinearLayout>

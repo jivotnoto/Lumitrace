@@ -157,6 +157,7 @@ class SettingsActivity : AppCompatActivity() {
             if (username.isNotBlank() && password.isNotBlank()) {
                 saveCredentials(this, username, password)
             }
+            LumitraceWidget.requestRefresh(this)
             settingsStatus.text = "Saved"
             setResult(RESULT_OK)
             finish()
