@@ -1,6 +1,14 @@
 const THEME_STORAGE_KEY = "axpert_theme_mode";
 const THEME_OPTIONS = ["auto", "dark", "light", "cool", "ember", "forest", "midnight"];
 
+/* ── Licence overlay (shared across all pages) ──────────────── */
+function showLicenseOverlay(msg) {
+  if (document.getElementById('license-overlay')) return;
+  const o = document.createElement('div'); o.id = 'license-overlay';
+  o.innerHTML = `<div class="license-overlay-box"><h2>\u26a0\ufe0f Licence Required</h2><p>${msg || 'No valid licence installed.'}</p><p>Upload a licence file via <a href="/admin">Admin \u2192 Licence</a>.</p></div>`;
+  document.body.appendChild(o);
+}
+
 function resolveAutoTheme() {
   return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }

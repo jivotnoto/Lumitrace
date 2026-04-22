@@ -1,5 +1,8 @@
 async function api(path) {
   const response = await fetch(path, { credentials: "same-origin" });
+  if (response.status === 403) {
+    try { const j = await response.clone().json(); if (j.license_required) { if (typeof showLicenseOverlay === 'function') showLicenseOverlay(j.detail); throw new Error(j.detail); } } catch(e) { if (e.message && e.message.includes('licence')) throw e; }
+  }
   if (!response.ok) throw new Error(await response.text());
   return response.json();
 }
@@ -43,10 +46,6 @@ if (typeof Chart !== "undefined") {
 }
 
 /* ── Helpers ───────────────────────────────────────────────────── */
-function configureObservabilityLinks() {
-  document.getElementById("grafana-link").href = "/grafana/d/volmon-overview";
-  document.getElementById("prometheus-link").href = "/prometheus/";
-}
 
 function setSummary(message, tone = "idle") {
   statisticsSummary.textContent = message;
@@ -578,5 +577,4 @@ exportCsvBtn.addEventListener("click", exportCsv);
 
 /* ── Init ──────────────────────────────────────────────────────── */
 syncPointsOptions(periodSelect.value);
-configureObservabilityLinks();
 load(periodSelect.value, Number(pointsSelect.value));

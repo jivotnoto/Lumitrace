@@ -797,3 +797,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .notification-panel { width: 94vw; }
   .metric-card strong, .stat-card strong { font-size: 0.95rem; }
 }
+
+/* ── Licence overlay ───────────────────────────────────────────── */
+#license-overlay {
+  position: fixed; inset: 0; z-index: 99999;
+  background: rgba(0,0,0,0.85);
+  display: flex; align-items: center; justify-content: center;
+}
+.license-overlay-box {
+  background: var(--panel-strong, #111); color: var(--text, #eef6ff);
+  border: 1px solid var(--accent, #38bdf8); border-radius: 12px;
+  padding: 2.5rem 3rem; text-align: center; max-width: 480px;
+}
+.license-overlay-box h2 { margin: 0 0 1rem; font-size: 1.5rem; }
+.license-overlay-box p { margin: 0.5rem 0; line-height: 1.6; color: var(--muted, #94abc4); }
+.license-overlay-box a { color: var(--accent, #38bdf8); text-decoration: underline; }

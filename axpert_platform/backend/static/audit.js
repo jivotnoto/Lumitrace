@@ -1,5 +1,8 @@
 async function api(path, options = {}) {
   const r = await fetch(path, { credentials: "same-origin", ...options });
+  if (r.status === 403) {
+    try { const j = await r.clone().json(); if (j.license_required) { if (typeof showLicenseOverlay === 'function') showLicenseOverlay(j.detail); throw new Error(j.detail); } } catch(e) { if (e.message && e.message.includes('licence')) throw e; }
+  }
   if (!r.ok) throw new Error(await r.text() || `${r.status}`);
   const ct = r.headers.get("content-type") || "";
   return ct.includes("application/json") ? r.json() : r.text();
