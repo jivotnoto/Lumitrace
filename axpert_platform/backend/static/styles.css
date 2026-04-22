@@ -812,3 +812,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .license-overlay-box h2 { margin: 0 0 1rem; font-size: 1.5rem; }
 .license-overlay-box p { margin: 0.5rem 0; line-height: 1.6; color: var(--muted, #94abc4); }
 .license-overlay-box a { color: var(--accent, #38bdf8); text-decoration: underline; }
+.license-overlay-box .lic-hint { font-size: 0.9rem; margin: 1rem 0 0.4rem; }
+.license-overlay-box form { display: flex; flex-direction: column; gap: 0.5rem; }
+.license-overlay-box input[type="text"],
+.license-overlay-box input[type="password"] {
+  padding: 0.55rem 0.75rem; border-radius: 6px; border: 1px solid var(--border, #334);
+  background: var(--bg-deep, #030814); color: var(--text, #eef6ff); font-size: 0.95rem;
+}
+.license-overlay-box input[type="file"] { color: var(--muted, #94abc4); font-size: 0.9rem; }
+.license-overlay-box button {
+  padding: 0.55rem 1.2rem; border: none; border-radius: 6px; cursor: pointer;
+  background: var(--accent, #38bdf8); color: #000; font-weight: 600; font-size: 0.95rem;
+}
+.license-overlay-box button:hover { filter: brightness(1.15); }
+.lic-status { font-size: 0.85rem; min-height: 1.2em; margin-top: 0.5rem; }
+.lic-ok { color: var(--good, #34d399); }
+.lic-err { color: var(--warn, #f59e0b); }
