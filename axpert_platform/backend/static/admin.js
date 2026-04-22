@@ -55,6 +55,30 @@ function renderTlsStatus(status) {
   renderOperationsSummary();
 }
 
+function renderLicenseInfo(lic) {
+  const el = document.getElementById("license-info");
+  if (!el) return;
+  if (!lic || (!lic.valid && !lic.error)) {
+    el.innerHTML = '<div class="admin-readout"><span>Status</span><strong style="color:var(--muted)">No licence data</strong></div>';
+    return;
+  }
+  const badge = lic.valid
+    ? '<strong style="color:var(--ok)">✓ Licensed</strong>'
+    : `<strong style="color:var(--danger)">✗ ${lic.error || "Unlicensed"}</strong>`;
+  const rows = [
+    `<div class="admin-readout"><span>Status</span>${badge}</div>`,
+  ];
+  if (lic.licensee) rows.push(`<div class="admin-readout"><span>Licensee</span><strong>${lic.licensee}</strong></div>`);
+  if (lic.email) rows.push(`<div class="admin-readout"><span>Email</span><strong>${lic.email}</strong></div>`);
+  if (lic.license_id) rows.push(`<div class="admin-readout"><span>Licence ID</span><strong>${lic.license_id}</strong></div>`);
+  if (lic.license_type) rows.push(`<div class="admin-readout"><span>Type</span><strong>${lic.license_type}</strong></div>`);
+  if (lic.issued_at) rows.push(`<div class="admin-readout"><span>Issued</span><strong>${lic.issued_at}</strong></div>`);
+  rows.push(`<div class="admin-readout"><span>Expires</span><strong>${lic.expires_at || "Never (perpetual)"}</strong></div>`);
+  if (lic.max_inverters) rows.push(`<div class="admin-readout"><span>Max Inverters</span><strong>${lic.max_inverters}</strong></div>`);
+  if (lic.features && lic.features.length) rows.push(`<div class="admin-readout"><span>Features</span><strong>${lic.features.join(", ")}</strong></div>`);
+  el.innerHTML = rows.join("");
+}
+
 function renderConfig(config) {
   state.config = { ...state.config, ...config };
   const si = document.querySelector("#settings-form input[name='scan_interval']");
@@ -373,21 +397,21 @@ function renderOperationsSummary() {
 /* ── Data loading ──────────────────────────────────────────────── */
 async function refreshAdmin() {
   try {
-    const [users, tlsStatus, config, batteryProfile, batteryPresets, currentBattery, inverterOptions, numericOptions, flagData, equalization, ledData, snapshots, bmsConfig] = await Promise.all([
-      api("/api/v1/admin/users"), api("/api/v1/security/tls"), api("/api/v1/config"),
+    const [users, tlsStatus, licenseStatus, config, batteryProfile, batteryPresets, currentBattery, inverterOptions, numericOptions, flagData, equalization, ledData, snapshots, bmsConfig] = await Promise.all([
+      api("/api/v1/admin/users"), api("/api/v1/security/tls"), api("/api/v1/license/status"), api("/api/v1/config"),
       api("/api/v1/battery/profile"), api("/api/v1/battery/presets"),
       api("/api/v1/battery/settings/current"), api("/api/v1/inverter/settings/options"), api("/api/v1/inverter/settings/numeric"),
       api("/api/v1/inverter/settings/flags"), api("/api/v1/inverter/settings/equalization"),
       api("/api/v1/inverter/settings/led"), api("/api/v1/inverter/settings/snapshots"),
       api("/api/v1/bms/config"),
     ]);
-    renderUsers(users); renderTlsStatus(tlsStatus); renderConfig(config);
+    renderUsers(users); renderTlsStatus(tlsStatus); renderLicenseInfo(licenseStatus); renderConfig(config);
     renderBatteryTemplate(batteryProfile); renderBatteryPresets(batteryPresets); renderCurrentBatterySettings(currentBattery);
     renderInverterSettingOptions(inverterOptions); renderNumericSettings(numericOptions);
     renderFlags(flagData); renderEqualization(equalization); renderLed(ledData);
     renderSnapshots(snapshots); renderBmsConfigSummary(bmsConfig);
   } catch (e) {
-    renderUsers([]); renderTlsStatus({ detail: e.message || "Admin access required" });
+    renderUsers([]); renderTlsStatus({ detail: e.message || "Admin access required" }); renderLicenseInfo({});
     renderBatteryPresets([]); renderCurrentBatterySettings({ configured: {}, live: {} }); renderInverterSettingOptions({}); renderNumericSettings({});
     renderFlags({}); renderEqualization({}); renderLed({}); renderSnapshots([]); renderBmsConfigSummary({});
   }
@@ -547,6 +571,19 @@ document.getElementById("restart-stack-form").addEventListener("submit", async (
 
 document.getElementById("generate-cert").addEventListener("click", async () => {
   try { renderTlsStatus(await api("/api/v1/security/tls/generate", { method: "POST" })); } catch (e) { renderTlsStatus({ error: e.message }); }
+});
+
+document.getElementById("license-upload-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const statusEl = document.getElementById("license-status");
+  try {
+    const result = await api("/api/v1/license/install", { method: "POST", body: new FormData(e.target) });
+    renderLicenseInfo(result);
+    statusEl.textContent = "Licence installed successfully.";
+    e.target.reset();
+  } catch (err) {
+    statusEl.textContent = err.message;
+  }
 });
 
 document.getElementById("tls-form").addEventListener("submit", async (e) => {

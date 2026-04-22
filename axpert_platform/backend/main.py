@@ -10,8 +10,6 @@ import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
-
-import httpx
 try:
     from bleak import BleakScanner
 except Exception:
@@ -42,9 +40,10 @@ from .auth import Principal, hash_secret, verify_secret
 from .bms_ble import BmsBluetoothService
 from .config import settings
 from .db import Database
-from .metrics import AppMetrics, CONTENT_TYPE_LATEST
 from .mqtt import MqttPublisher
 from .poller import PollingService
+from .license import LicenseManager
+from .metrics import AppMetrics, CONTENT_TYPE_LATEST
 from .tls import TlsManager
 
 
@@ -124,18 +123,6 @@ DEFAULT_BMS_CONFIG = {
     "poll_interval_seconds": 2,
     "status": "not_configured",
     "notes": "",
-}
-HOP_BY_HOP_HEADERS = {
-    "connection",
-    "content-length",
-    "host",
-    "keep-alive",
-    "proxy-authenticate",
-    "proxy-authorization",
-    "te",
-    "trailer",
-    "transfer-encoding",
-    "upgrade",
 }
 
 BMS_PROTOCOL_OPTIONS = [
@@ -314,6 +301,7 @@ class AppState:
     mqtt: MqttPublisher
     metrics: AppMetrics
     tls: TlsManager
+    license: LicenseManager
 
 
 settings.ensure_directories()
@@ -325,13 +313,15 @@ database.ensure_default_admin(
     hash_secret(settings.bootstrap_admin_pin),
 )
 mqtt = MqttPublisher(settings, INVERTER_SETTING_OPTIONS)
-metrics = AppMetrics()
 saved_scan_interval = database.get_setting("scan_interval")
 initial_scan_interval = int(saved_scan_interval) if saved_scan_interval and saved_scan_interval.isdigit() else settings.scan_interval
+metrics = AppMetrics()
 poller = PollingService(AxpertClient(), database, mqtt, metrics, initial_scan_interval)
 bms_ble = BmsBluetoothService(database)
 automation = NightTariffAutomationService(database, poller)
 tls = TlsManager(settings.tls_dir, settings.tls_common_name)
+license_mgr = LicenseManager(settings.data_dir)
+license_mgr.load()
 
 app = FastAPI(title=settings.app_name)
 app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")), name="static")
@@ -395,7 +385,13 @@ async def shutdown() -> None:
 
 
 def get_state() -> AppState:
-    return AppState(db=database, poller=poller, bms_ble=bms_ble, automation=automation, mqtt=mqtt, metrics=metrics, tls=tls)
+    return AppState(db=database, poller=poller, bms_ble=bms_ble, automation=automation, mqtt=mqtt, metrics=metrics, tls=tls, license=license_mgr)
+
+
+@app.get("/metrics")
+async def prometheus_metrics(state: AppState = Depends(get_state)):
+    body = state.metrics.render()
+    return Response(content=body, media_type=CONTENT_TYPE_LATEST)
 
 
 def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dict[str, Any]:
@@ -692,6 +688,7 @@ async def system_status(
 ) -> dict[str, Any]:
     _enforce_guest_read(principal)
     latest = state.db.get_latest_sample()
+    lic = state.license.current_status()
     return {
         "service": settings.app_name,
         "mqtt_enabled": state.mqtt.enabled,
@@ -700,17 +697,10 @@ async def system_status(
         "scan_interval": state.poller.scan_interval,
         "https_enabled": state.tls.cert_path.exists() and state.tls.key_path.exists(),
         "https_port": settings.https_port,
-        "grafana_url": "/grafana/d/volmon-overview",
-        "prometheus_url": "/prometheus/",
         "latest_sample": latest,
         "last_error": state.poller.last_error,
+        "license": lic.to_dict(),
     }
-
-
-@app.get("/metrics")
-async def prometheus_metrics(state: AppState = Depends(get_state)) -> Response:
-    """Prometheus scrape endpoint – no auth (internal Docker network only)."""
-    return Response(content=state.metrics.render(), media_type=CONTENT_TYPE_LATEST)
 
 
 def _enforce_guest_read(principal: Principal) -> None:
@@ -721,129 +711,6 @@ def _enforce_guest_read(principal: Principal) -> None:
 def _enforce_authenticated(principal: Principal) -> None:
     if not principal.authenticated:
         raise HTTPException(status_code=401, detail="Authentication required")
-
-
-def _grafana_upstream_url(request: Request, path: str = "") -> str:
-    upstream_url = settings.grafana_internal_url.rstrip("/")
-    # Grafana serves from /grafana/ sub-path; map our /grafana/<path> to upstream /grafana/<path>
-    upstream_url = f"{upstream_url}/grafana"
-    if path:
-        upstream_url = f"{upstream_url}/{path.lstrip('/')}"
-    else:
-        upstream_url = f"{upstream_url}/"
-    if request.url.query:
-        upstream_url = f"{upstream_url}?{request.url.query}"
-    return upstream_url
-
-
-def _grafana_proxy_request_headers(request: Request) -> dict[str, str]:
-    headers = {
-        key: value
-        for key, value in request.headers.items()
-        if key.lower() not in HOP_BY_HOP_HEADERS
-    }
-    headers["x-forwarded-host"] = request.headers.get("host", "")
-    headers["x-forwarded-proto"] = request.url.scheme
-    headers["x-forwarded-prefix"] = "/grafana"
-    if request.client:
-        headers["x-real-ip"] = request.client.host
-    return headers
-
-
-def _grafana_proxy_response_headers(upstream_response: httpx.Response) -> dict[str, str]:
-    headers = {
-        key: value
-        for key, value in upstream_response.headers.items()
-        if key.lower() not in HOP_BY_HOP_HEADERS
-    }
-    # Grafana already uses /grafana/ sub-path so Location headers are correct as-is.
-    # Only rewrite internal container URLs if present.
-    location = headers.get("location")
-    upstream_base = settings.grafana_internal_url.rstrip("/")
-    if location and location.startswith(upstream_base):
-        headers["location"] = location.replace(upstream_base, "", 1)
-    return headers
-
-
-async def _proxy_grafana_request(request: Request, path: str, principal: Principal) -> Response:
-    _enforce_authenticated(principal)
-    async with httpx.AsyncClient(follow_redirects=False, timeout=60.0) as client:
-        upstream_response = await client.request(
-            request.method,
-            _grafana_upstream_url(request, path),
-            headers=_grafana_proxy_request_headers(request),
-            content=await request.body(),
-        )
-    return Response(
-        content=upstream_response.content,
-        status_code=upstream_response.status_code,
-        headers=_grafana_proxy_response_headers(upstream_response),
-        media_type=upstream_response.headers.get("content-type"),
-    )
-
-
-@app.api_route("/grafana", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
-async def grafana_proxy_root(request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
-    return await _proxy_grafana_request(request, "", principal)
-
-
-@app.api_route("/grafana/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
-async def grafana_proxy_path(path: str, request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
-    return await _proxy_grafana_request(request, path, principal)
-
-
-# ── Prometheus reverse proxy ──────────────────────────────────────
-
-def _prometheus_upstream_url(request: Request, path: str = "") -> str:
-    upstream = settings.prometheus_internal_url.rstrip("/")
-    if path:
-        upstream = f"{upstream}/{path.lstrip('/')}"
-    else:
-        upstream = f"{upstream}/"
-    if request.url.query:
-        upstream = f"{upstream}?{request.url.query}"
-    return upstream
-
-
-async def _proxy_prometheus_request(request: Request, path: str, principal: Principal) -> Response:
-    _enforce_authenticated(principal)
-    headers = {
-        key: value
-        for key, value in request.headers.items()
-        if key.lower() not in HOP_BY_HOP_HEADERS and key.lower() != "cookie"
-    }
-    headers["x-forwarded-host"] = request.headers.get("host", "")
-    headers["x-forwarded-proto"] = request.url.scheme
-    if request.client:
-        headers["x-real-ip"] = request.client.host
-    async with httpx.AsyncClient(follow_redirects=False, timeout=60.0) as client:
-        upstream_response = await client.request(
-            request.method,
-            _prometheus_upstream_url(request, path),
-            headers=headers,
-            content=await request.body(),
-        )
-    resp_headers = {
-        key: value
-        for key, value in upstream_response.headers.items()
-        if key.lower() not in HOP_BY_HOP_HEADERS
-    }
-    return Response(
-        content=upstream_response.content,
-        status_code=upstream_response.status_code,
-        headers=resp_headers,
-        media_type=upstream_response.headers.get("content-type"),
-    )
-
-
-@app.api_route("/prometheus", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
-async def prometheus_proxy_root(request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
-    return await _proxy_prometheus_request(request, "", principal)
-
-
-@app.api_route("/prometheus/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], include_in_schema=False)
-async def prometheus_proxy_path(path: str, request: Request, principal: Principal = Depends(principal_from_request)) -> Response:
-    return await _proxy_prometheus_request(request, path, principal)
 
 
 @app.get("/api/v1/inverter/current")
@@ -1961,6 +1828,43 @@ async def tls_import(
         raise HTTPException(status_code=400, detail=f"Invalid certificate or key: {exc}")
     state.db.record_audit_event(principal.username, "tls_import", "success", {"cert_path": str(cert_path)})
     return {"cert_path": str(cert_path), "key_path": str(key_path), "restart_required": True, "https_port": settings.https_port}
+
+
+# ── Licensing ─────────────────────────────────────────────────────
+
+
+@app.get("/api/v1/license/status")
+async def license_status(
+    principal: Principal = Depends(principal_from_request),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return state.license.current_status().to_dict()
+
+
+@app.post("/api/v1/license/install")
+async def license_install(
+    license_file: UploadFile = File(...),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+):
+    content = (await license_file.read()).decode("utf-8", errors="replace").strip()
+    result = state.license.install(content)
+    if result.valid:
+        state.db.record_audit_event(principal.username, "license_install", "success", {"license_id": result.license_id, "licensee": result.licensee})
+        return result.to_dict()
+    state.db.record_audit_event(principal.username, "license_install", "failure", {"error": result.error})
+    raise HTTPException(status_code=400, detail=result.error)
+
+
+@app.delete("/api/v1/license")
+async def license_remove(
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, str]:
+    state.license.remove()
+    state.db.record_audit_event(principal.username, "license_remove", "success", {})
+    return {"status": "removed"}
 
 
 @app.post("/api/v1/inverter/commands/{command_name}")

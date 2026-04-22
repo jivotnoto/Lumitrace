@@ -37,6 +37,7 @@
 - [Home Assistant MQTT](#home-assistant-mqtt)
 - [Security Model](#security-model)
 - [Night Tariff Automation](#night-tariff-automation)
+- [Licensing](#licensing)
 - [HTTPS / TLS](#https--tls)
 - [Battery and BMS](#battery-and-bms)
 - [Ready-To-Use Commands](#ready-to-use-commands)
@@ -377,6 +378,32 @@ Features:
 
 ---
 
+## Licensing
+
+Lumitrace includes an Ed25519 digital licence system to prevent unauthorised commercial redistribution.
+
+- Licences are cryptographically signed — they cannot be forged, modified, or transferred without detection
+- The backend contains **only the public key** for verification
+- Licence generation is handled by a separate private repository ([volmon-licensing](https://gitea.localdomain:3333/madh/volmon-licensing))
+- Users upload a `.json` licence file via **Admin → Licence → Install Licence**
+
+### Licence Types
+
+| Type | Purpose |
+|------|--------|
+| `personal` | Single user, 1 inverter |
+| `community` | Shared setup, multiple inverters |
+| `contributor` | Project contributors |
+
+### Licence Status
+
+The current licence status is visible on:
+- The Admin page (Licence section)
+- `GET /api/v1/license/status`
+- System status response (`license` field)
+
+---
+
 ## HTTPS / TLS
 
 You can enable HTTPS from the Admin page:
@@ -467,7 +494,7 @@ Authenticate the change using your current password or PIN.
 
 ```
 axpert_platform/core      — USB communication, protocol handling, parsing
-axpert_platform/backend   — API, polling, storage, auth, MQTT, TLS, web UI
+axpert_platform/backend   — API, polling, storage, auth, MQTT, TLS, licensing, web UI
 android-app               — Android app source (Kotlin)
 grafana/dashboards        — Pre-provisioned Grafana dashboard JSON files
 prometheus                — Prometheus scrape configuration
@@ -594,3 +621,36 @@ When updating code on a running system:
 - Energy-series filtering (all, solar/load, battery-only, grid-only)
 - Theme switcher with 7 modes (Auto, Dark, White, Cool Neon, Ember, Forest, Midnight)
 - Solar-themed artwork for modern visual style
+
+### 2026-04-22
+
+**Live Trend Chart Enhancements**
+
+- Added Y-axis watt scale labels (0 / 25% / 50% / 75% / max with k formatting)
+- Added X-axis time labels (HH:MM from `collected_at`)
+- Added "W" unit indicator at top-left of chart
+- Added legend below chart with live watt values that update every poll cycle
+- Added battery charge power series (`battery_charge_power`) alongside existing discharge
+- "Battery only" filter now shows both charge and discharge
+- New `--batt-charge` CSS colour across all 7 themes
+
+**Licensing Module**
+
+- Ed25519 digital licence verification integrated into backend
+- Public-key-only verification — private key and generator in separate `volmon-licensing` repository
+- New `license.py` module with `LicenseManager` class
+- Admin UI: licence status display, file upload for installation, licence removal
+- API endpoints: `GET /api/v1/license/status`, `POST /api/v1/license/install`, `DELETE /api/v1/license`
+- Licence status included in system status response
+
+**Prometheus Metrics Endpoint**
+
+- Added `GET /metrics` endpoint for Prometheus scraping
+- Fixed `AppMetrics` initialisation and `PollingService` constructor
+
+**Android**
+
+- Fixed SSL certificate trust for user-installed CAs (home CA now trusted without prompt)
+- Added `network_security_config.xml` trusting both system and user certificate stores
+- Fixed widget lifecycle: switched from `thread{}` in `onUpdate()` to `goAsync()` in `onReceive()`
+- Widget SSL now uses proper system+user trust store instead of trust-all

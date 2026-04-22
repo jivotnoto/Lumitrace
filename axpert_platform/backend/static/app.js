@@ -435,27 +435,29 @@ function renderNotifications() {
 function drawTrendChart() {
   const chart = document.getElementById("trend-chart");
   const width = 800;
-  const height = 180;
-  const padTop = 12;
-  const padBottom = 18;
-  const padLeft = 10;
+  const height = 220;
+  const padTop = 14;
+  const padBottom = 24;
+  const padLeft = 52;
   const padRight = 10;
   const history = state.history.slice(-Math.max(10, Number(state.trendWindow) || 60));
   if (!history.length) {
     chart.innerHTML = "";
+    updateTrendLegend([], null);
     return;
   }
   const allSeries = [
-    { key: "pv_power", color: "var(--pv)" },
-    { key: "ac_output_active_power", color: "var(--load)" },
-    { key: "grid_power", color: "var(--grid)" },
-    { key: "battery_discharge_power", color: "var(--batt)" },
+    { key: "pv_power", label: "PV Power", color: "var(--pv)", cls: "pv" },
+    { key: "ac_output_active_power", label: "Load", color: "var(--load)", cls: "load" },
+    { key: "grid_power", label: "Grid", color: "var(--grid)", cls: "grid" },
+    { key: "battery_discharge_power", label: "Batt Discharge", color: "var(--batt)", cls: "batt" },
+    { key: "battery_charge_power", label: "Batt Charge", color: "var(--batt-charge)", cls: "batt-charge" },
   ];
   let series = allSeries;
   if (state.trendView === "generation") {
     series = allSeries.filter((item) => item.key === "pv_power");
   } else if (state.trendView === "battery") {
-    series = allSeries.filter((item) => item.key === "battery_discharge_power");
+    series = allSeries.filter((item) => item.key === "battery_discharge_power" || item.key === "battery_charge_power");
   } else if (state.trendView === "load-grid") {
     series = allSeries.filter((item) => item.key === "ac_output_active_power" || item.key === "grid_power");
   }
@@ -463,17 +465,33 @@ function drawTrendChart() {
   const drawableHeight = height - padTop - padBottom;
   const drawableWidth = width - padLeft - padRight;
 
-  const horizontalGrid = [0.25, 0.5, 0.75, 1].map((ratio) => {
+  // Y-axis scale labels and horizontal grid
+  const gridSteps = [0, 0.25, 0.5, 0.75, 1];
+  const horizontalGrid = gridSteps.map((ratio) => {
     const y = padTop + (1 - ratio) * drawableHeight;
-    return `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="trend-grid-line" />`;
+    const val = Math.round(maxValue * ratio);
+    const label = val >= 1000 ? `${(val / 1000).toFixed(1)}k` : `${val}`;
+    return `<line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" class="trend-grid-line" />`
+      + `<text x="${padLeft - 6}" y="${y + 4}" text-anchor="end" class="trend-axis-label">${label}</text>`;
   }).join("");
 
+  // X-axis time labels
   const verticalStep = Math.max(1, Math.floor(history.length / 6));
   let verticalGrid = "";
   for (let index = 0; index < history.length; index += verticalStep) {
     const x = padLeft + (index / Math.max(history.length - 1, 1)) * drawableWidth;
     verticalGrid += `<line x1="${x}" y1="${padTop}" x2="${x}" y2="${height - padBottom}" class="trend-grid-line trend-grid-vertical" />`;
+    const ts = history[index]?.collected_at;
+    if (ts) {
+      const timePart = ts.includes("T") ? ts.split("T")[1]?.substring(0, 5) : ts.substring(11, 16);
+      if (timePart) {
+        verticalGrid += `<text x="${x}" y="${height - padBottom + 14}" text-anchor="middle" class="trend-axis-label">${timePart}</text>`;
+      }
+    }
   }
+
+  // Unit label
+  const unitLabel = `<text x="${padLeft - 6}" y="${padTop - 3}" text-anchor="end" class="trend-axis-label" style="font-weight:600;">W</text>`;
 
   const seriesMarkup = series.map((seriesItem) => {
     const points = history.map((sample, index) => {
@@ -484,10 +502,26 @@ function drawTrendChart() {
     return `<polyline fill="none" stroke="${seriesItem.color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}" />`;
   }).join("");
 
+  chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
   chart.innerHTML = `
     <g class="trend-grid">${horizontalGrid}${verticalGrid}</g>
+    ${unitLabel}
     ${seriesMarkup}
   `;
+
+  // Update legend with live values
+  const latest = history[history.length - 1]?.metrics || {};
+  updateTrendLegend(series, latest);
+}
+
+function updateTrendLegend(series, metrics) {
+  const legend = document.getElementById("trend-legend");
+  if (!legend) return;
+  legend.innerHTML = series.map((s) => {
+    const val = metrics ? Number(metrics[s.key] || 0) : null;
+    const valStr = val !== null ? `${val} W` : "--";
+    return `<span><i class="legend-dot ${s.cls}"></i>${s.label} <strong class="trend-legend-val">${valStr}</strong></span>`;
+  }).join("");
 }
 
 async function refreshCurrent() {

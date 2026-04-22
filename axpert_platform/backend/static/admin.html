@@ -328,6 +328,19 @@
         </div>
       </section>
 
+      <!-- Licence -->
+      <section class="panel" id="license-section">
+        <div class="panel-header"><div><p class="panel-kicker">Software</p><h2>Licence</h2></div></div>
+        <article class="admin-section-card">
+          <div id="license-info" class="admin-readout-grid"></div>
+          <form id="license-upload-form" class="stacked" style="margin-top:1rem;">
+            <label><span>Upload licence file (.json)</span><input type="file" name="license_file" accept=".json" required></label>
+            <button type="submit">Install Licence</button>
+          </form>
+          <pre id="license-status" class="code-block"></pre>
+        </article>
+      </section>
+
       <!-- Security -->
       <section class="panel" id="security-section">
         <div class="panel-header"><div><p class="panel-kicker">Security</p><h2>TLS / HTTPS</h2></div></div>

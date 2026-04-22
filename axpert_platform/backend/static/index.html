@@ -238,12 +238,13 @@
               </select>
             </label>
           </form>
-          <svg id="trend-chart" viewBox="0 0 800 180" preserveAspectRatio="none"></svg>
-          <div class="legend">
-            <span><i class="legend-dot pv"></i>PV</span>
-            <span><i class="legend-dot load"></i>Load</span>
-            <span><i class="legend-dot grid"></i>Grid</span>
-            <span><i class="legend-dot batt"></i>Battery</span>
+          <svg id="trend-chart" viewBox="0 0 800 220" preserveAspectRatio="none"></svg>
+          <div id="trend-legend" class="legend">
+            <span><i class="legend-dot pv"></i>PV Power <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot load"></i>Load <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot grid"></i>Grid <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot batt"></i>Batt Discharge <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot batt-charge"></i>Batt Charge <strong class="trend-legend-val">--</strong></span>
           </div>
         </div>
       </section>
