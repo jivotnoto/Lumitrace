@@ -225,9 +225,9 @@ FLAG_DEFINITIONS: dict[str, dict[str, str]] = {
 COMMAND_PRESETS = [
     {"group": "AC Input Range", "label": "Appliance / Generator friendly", "command_name": "set_ac_input_range", "command": "PGR00"},
     {"group": "AC Input Range", "label": "UPS / Tight grid range", "command_name": "set_ac_input_range", "command": "PGR01"},
-    {"group": "Output Priority", "label": "Utility first", "command_name": "set_output_source_priority", "command": "POP00"},
-    {"group": "Output Priority", "label": "Solar first", "command_name": "set_output_source_priority", "command": "POP01"},
-    {"group": "Output Priority", "label": "SBU priority", "command_name": "set_output_source_priority", "command": "POP02"},
+    {"group": "Output Priority", "label": "Utility Solar Battery", "command_name": "set_output_source_priority", "command": "POP00"},
+    {"group": "Output Priority", "label": "Solar Utility Battery", "command_name": "set_output_source_priority", "command": "POP01"},
+    {"group": "Output Priority", "label": "Solar Battery Utility", "command_name": "set_output_source_priority", "command": "POP02"},
     {"group": "Charger Priority", "label": "Utility first", "command_name": "set_charger_source_priority", "command": "PCP00"},
     {"group": "Charger Priority", "label": "Solar first", "command_name": "set_charger_source_priority", "command": "PCP01"},
     {"group": "Charger Priority", "label": "Solar + Utility", "command_name": "set_charger_source_priority", "command": "PCP02"},
@@ -244,9 +244,9 @@ COMMAND_PRESETS = [
 ]
 INVERTER_SETTING_OPTIONS = {
     "output_source_priority": [
-        {"label": "Utility first", "value": "0", "command_name": "set_output_source_priority", "command": "POP00"},
-        {"label": "Solar first", "value": "1", "command_name": "set_output_source_priority", "command": "POP01"},
-        {"label": "SBU priority", "value": "2", "command_name": "set_output_source_priority", "command": "POP02"},
+        {"label": "Utility Solar Battery", "value": "0", "command_name": "set_output_source_priority", "command": "POP00"},
+        {"label": "Solar Utility Battery", "value": "1", "command_name": "set_output_source_priority", "command": "POP01"},
+        {"label": "Solar Battery Utility", "value": "2", "command_name": "set_output_source_priority", "command": "POP02"},
     ],
     "ac_input_range": [
         {"label": "Appliance / Generator friendly", "value": "0", "command_name": "set_ac_input_range", "command": "PGR00"},
@@ -360,13 +360,16 @@ async def handle_mqtt_command(setting_key: str, selected_value: str) -> dict[str
         database.record_audit_event("mqtt", "mqtt_command_blocked", "failure", {"setting_key": setting_key, "value": selected_value})
         raise ValueError(str(exc)) from exc
 
-    response = await poller.execute_command(
-        CommandRequest(
-            command=command["command"],
-            payload={"setting_key": setting_key, "selected_value": selected_value, "source": "mqtt"},
-            actor="mqtt",
+    try:
+        response = await poller.execute_command(
+            CommandRequest(
+                command=command["command"],
+                payload={"setting_key": setting_key, "selected_value": selected_value, "source": "mqtt"},
+                actor="mqtt",
+            )
         )
-    )
+    except RuntimeError as exc:
+        raise ValueError(str(exc)) from exc
     return {
         "status": "ok",
         "setting_key": setting_key,
@@ -1925,7 +1928,10 @@ async def inverter_command(
         except Exception:
             pass
         raw_command = "PF"
-        response = await state.poller.execute_command(CommandRequest(command=raw_command, payload=payload, actor=principal.username))
+        try:
+            response = await state.poller.execute_command(CommandRequest(command=raw_command, payload=payload, actor=principal.username))
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
         state.db.record_audit_event(principal.username, "restore_factory_defaults", "success", {"response": response})
         return {"status": "ok", "response": response, "warning": "Factory defaults restored. Settings snapshot was saved before reset."}
 
@@ -1949,5 +1955,8 @@ async def inverter_command(
         state.db.record_audit_event(principal.username, "command_blocked", "failure", {"command": command_name, "payload": payload})
         raise HTTPException(status_code=400, detail="Unsupported command")
 
-    response = await state.poller.execute_command(CommandRequest(command=raw_command, payload=payload, actor=principal.username))
+    try:
+        response = await state.poller.execute_command(CommandRequest(command=raw_command, payload=payload, actor=principal.username))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {"status": "ok", "response": response}

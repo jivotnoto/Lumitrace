@@ -376,7 +376,7 @@ Features:
 - DST-aware scheduling for `Europe/Sofia` (summer/winter time)
 - Configurable summer and winter trigger times
 - Configurable output source priority (POP) and charger source priority (PCP) for night and morning
-- Automatic revert to Solar first (POP01 + PCP03) when disabled
+- Automatic revert to Solar Utility Battery output + Solar only charging (POP01 + PCP03) when disabled
 - Persistent execution log with ACK/NAK status per command
 
 ---
@@ -462,7 +462,7 @@ The Admin page includes quick buttons for common Voltronic commands:
 | Category | Commands |
 |----------|----------|
 | AC input range | `PGR00`, `PGR01` |
-| Output source priority | `POP00` (Utility), `POP01` (Solar), `POP02` (SBU) |
+| Output source priority | `POP00` (Utility Solar Battery), `POP01` (Solar Utility Battery), `POP02` (Solar Battery Utility) |
 | Charger source priority | `PCP00`, `PCP01`, `PCP02`, `PCP03` |
 | Battery type | `PBT00`–`PBT08` (AGM, Flooded, User, Pylon, Weco, Soltaro, BAK, LG Resu, BYD) |
 
@@ -575,7 +575,7 @@ When updating code on a running system:
 - Configurable trigger times, output/charger priorities
 - Morning revert with configurable priorities
 - Persistent execution log with ACK/NAK per command
-- Auto-revert to Solar first (POP01 + PCP03) when disabled
+- Auto-revert to Solar Utility Battery output + Solar only charging (POP01 + PCP03) when disabled
 
 **Statistics**
 

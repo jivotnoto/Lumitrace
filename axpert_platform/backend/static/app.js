@@ -7,6 +7,8 @@ const state = {
   nightTariffFormHasFocus: false,
   systemStatus: { last_error: null },
   latestSnapshot: null,
+  recentEvents: [],
+  runtimeEventState: { initialized: false, lastMode: null, lastChargeState: "idle", lowBatteryActive: false, fullBatteryActive: false, lastEventKey: null },
   trendWindow: 60,
   trendView: "all",
 };
@@ -58,11 +60,15 @@ async function api(path, options = {}) {
   if (response.status === 403) {
     try { const j = await response.clone().json(); if (j.license_required) { showLicenseOverlay(j.detail); throw new Error(j.detail); } } catch(e) { if (e.message && e.message.includes('licence')) throw e; }
   }
+  const contentType = response.headers.get("content-type") || "";
   if (!response.ok) {
+    if (contentType.includes("application/json")) {
+      const payload = await response.clone().json().catch(() => ({}));
+      throw new Error(payload.detail || JSON.stringify(payload) || `${response.status}`);
+    }
     const text = await response.text();
     throw new Error(text || `${response.status}`);
   }
-  const contentType = response.headers.get("content-type") || "";
   return contentType.includes("application/json") ? response.json() : response.text();
 }
 
@@ -81,6 +87,165 @@ function formatEnergy(value) {
   return `${Number(value).toFixed(2)} kWh`;
 }
 
+const LOW_BATTERY_THRESHOLD = 20;
+const LOW_BATTERY_RESET_THRESHOLD = 24;
+const FULL_BATTERY_THRESHOLD = 95;
+const FULL_BATTERY_RESET_THRESHOLD = 90;
+const ACTIVE_CHARGE_CURRENT_THRESHOLD = 2;
+const ACTIVE_DISCHARGE_CURRENT_THRESHOLD = 2;
+const MAX_RUNTIME_EVENTS = 8;
+const OUTPUT_SOURCE_LABELS = { "0": "Utility Solar Battery", "1": "Solar Utility Battery", "2": "Solar Battery Utility" };
+const CHARGER_SOURCE_LABELS = { "0": "Utility First", "1": "Solar First", "2": "Solar + Utility", "3": "Only Solar" };
+const AC_INPUT_RANGE_LABELS = { "0": "Appliance", "1": "UPS" };
+const MACHINE_TYPE_LABELS = { "00": "Grid-Tie", "01": "Off-Grid", "10": "Hybrid" };
+const OPERATING_MODE_LABELS = {
+  P: "Power On Mode (P)",
+  S: "Standby Mode (S)",
+  L: "Utility / Line Mode (L)",
+  B: "Battery Mode (B)",
+  F: "Fault Mode (F)",
+  H: "Power Saving Mode (H)",
+};
+
+function describeOperatingMode(mode) {
+  const code = String(mode || "").trim().toUpperCase();
+  return OPERATING_MODE_LABELS[code] || (code ? `Mode ${code}` : "Mode unknown");
+}
+
+function formatRuntimeEventTime(timestamp) {
+  if (!timestamp) return "";
+  const parsed = new Date(timestamp);
+  return Number.isNaN(parsed.getTime()) ? "" : parsed.toLocaleString();
+}
+
+function emitRuntimeNotification(event) {
+  const message = event.detail ? `${event.title}: ${event.detail}` : event.title;
+  try {
+    if (window.AndroidNotifier && typeof window.AndroidNotifier.notifyEvent === "function") {
+      window.AndroidNotifier.notifyEvent(String(event.nativeKind || event.kind || "info"), message);
+    }
+  } catch (_) {}
+  if ("Notification" in window && window.Notification.permission === "granted" && document.visibilityState !== "visible") {
+    try {
+      new Notification(event.title, { body: event.detail || "", tag: String(event.nativeKind || event.kind || event.title) });
+    } catch (_) {}
+  }
+}
+
+function pushRuntimeEvent(event) {
+  const timestamp = event.timestamp || new Date().toISOString();
+  const id = event.id || `${event.nativeKind || event.kind || "info"}|${event.title}|${event.detail || ""}`;
+  if (state.runtimeEventState.lastEventKey === id) return;
+  state.runtimeEventState.lastEventKey = id;
+  state.recentEvents = [{ ...event, timestamp, id }, ...state.recentEvents].slice(0, MAX_RUNTIME_EVENTS);
+  emitRuntimeNotification({ ...event, timestamp, id });
+}
+
+function evaluateRuntimeEvents(snapshot) {
+  if (!snapshot || snapshot.stale) return;
+
+  const metrics = snapshot.metrics || {};
+  const alerts = snapshot.alerts || {};
+  const soc = numValue(metrics.battery_capacity);
+  const chargeCurrent = numValue(metrics.battery_charging_current) ?? 0;
+  const dischargeCurrent = numValue(metrics.battery_discharge_current) ?? 0;
+  const mode = String(alerts.mode || "").trim().toUpperCase();
+  const charging = chargeCurrent >= ACTIVE_CHARGE_CURRENT_THRESHOLD && dischargeCurrent < ACTIVE_DISCHARGE_CURRENT_THRESHOLD;
+  const discharging = dischargeCurrent >= ACTIVE_DISCHARGE_CURRENT_THRESHOLD && chargeCurrent < ACTIVE_CHARGE_CURRENT_THRESHOLD;
+  const chargeState = charging ? "charging" : discharging ? "discharging" : "idle";
+  const runtime = state.runtimeEventState;
+
+  if (!runtime.initialized) {
+    runtime.initialized = true;
+    runtime.lastMode = mode || null;
+    runtime.lastChargeState = chargeState;
+    runtime.lowBatteryActive = soc !== null && soc <= LOW_BATTERY_THRESHOLD && discharging;
+    runtime.fullBatteryActive = soc !== null && soc >= FULL_BATTERY_THRESHOLD && charging;
+    return;
+  }
+
+  if (mode && mode !== runtime.lastMode) {
+    if (mode === "B") {
+      const socText = soc === null ? "" : ` at ${Math.round(soc)}% SOC`;
+      pushRuntimeEvent({
+        kind: "warn",
+        nativeKind: "mode_battery",
+        title: "Running on battery",
+        detail: `The inverter switched to battery mode${socText}.`,
+        timestamp: snapshot.collected_at,
+      });
+    } else if (mode === "L" && runtime.lastMode === "B") {
+      const socText = soc === null ? "" : ` at ${Math.round(soc)}% SOC`;
+      pushRuntimeEvent({
+        kind: "success",
+        nativeKind: "mode_utility",
+        title: "Returned to utility",
+        detail: `The inverter returned to utility / line mode${socText}.`,
+        timestamp: snapshot.collected_at,
+      });
+    } else if (mode === "F") {
+      pushRuntimeEvent({
+        kind: "warn",
+        nativeKind: "mode_fault",
+        title: "Fault mode detected",
+        detail: "The inverter reported fault mode. Check the active warnings immediately.",
+        timestamp: snapshot.collected_at,
+      });
+    }
+    runtime.lastMode = mode;
+  } else if (mode) {
+    runtime.lastMode = mode;
+  }
+
+  if (chargeState === "charging" && runtime.lastChargeState !== "charging") {
+    const socText = soc === null ? "" : ` at ${Math.round(soc)}% SOC`;
+    pushRuntimeEvent({
+      kind: "info",
+      nativeKind: "battery_charging",
+      title: "Battery charging",
+      detail: `Charging started${socText}.`,
+      timestamp: snapshot.collected_at,
+    });
+  }
+  runtime.lastChargeState = chargeState;
+
+  if (soc !== null) {
+    if (runtime.lowBatteryActive && soc > LOW_BATTERY_RESET_THRESHOLD) {
+      pushRuntimeEvent({
+        kind: "success",
+        nativeKind: "battery_recovered",
+        title: "Battery recovered",
+        detail: `Battery climbed back to ${Math.round(soc)}% SOC.`,
+        timestamp: snapshot.collected_at,
+      });
+      runtime.lowBatteryActive = false;
+    }
+    if (soc <= LOW_BATTERY_THRESHOLD && discharging && !runtime.lowBatteryActive) {
+      pushRuntimeEvent({
+        kind: "warn",
+        nativeKind: "battery_low",
+        title: "Battery reserve reached",
+        detail: `Battery dropped to ${Math.round(soc)}% while discharging.`,
+        timestamp: snapshot.collected_at,
+      });
+      runtime.lowBatteryActive = true;
+    }
+    if (soc < FULL_BATTERY_RESET_THRESHOLD) {
+      runtime.fullBatteryActive = false;
+    }
+    if (soc >= FULL_BATTERY_THRESHOLD && charging && !runtime.fullBatteryActive) {
+      pushRuntimeEvent({
+        kind: "success",
+        nativeKind: "battery_full",
+        title: "Battery charged",
+        detail: `Battery reached ${Math.round(soc)}% and is still charging.`,
+        timestamp: snapshot.collected_at,
+      });
+      runtime.fullBatteryActive = true;
+    }
+  }
+}
+
 function renderSummary(snapshot) {
   state.latestSnapshot = snapshot;
   const container = document.getElementById("summary-grid");
@@ -95,6 +260,7 @@ function renderSummary(snapshot) {
   document.getElementById("sample-time").textContent = snapshot?.collected_at || "Waiting for data...";
   updateBatteryPanel(snapshot);
   renderSystemOverview(snapshot);
+  evaluateRuntimeEvents(snapshot);
   renderNotifications();
 }
 
@@ -118,7 +284,7 @@ function updateBatteryPanel(snapshot) {
   document.getElementById("battery-discharge-power").textContent = dischargePower === null ? "n/a" : `${dischargePower.toFixed(0)} W`;
   document.getElementById("battery-targets").textContent =
     `${formatMetric(metrics.battery_cutoff_voltage, "V")} / ${formatMetric(metrics.battery_bulk_voltage, "V")} / ${formatMetric(metrics.battery_float_voltage, "V")}`;
-  document.getElementById("battery-mode").textContent = alerts.mode ? `Mode ${alerts.mode}` : "Mode unknown";
+  document.getElementById("battery-mode").textContent = describeOperatingMode(alerts.mode);
 
   // Battery time estimate — show time to empty (discharging) or time to full (charging)
   const battTimeLabel = document.getElementById("battery-time-label");
@@ -156,11 +322,6 @@ function updateBatteryPanel(snapshot) {
     battTimeValue.textContent = "Idle";
   }
 }
-
-const OUTPUT_SOURCE_LABELS = {"0": "Utility First", "1": "Solar First", "2": "SBU (Solar → Battery → Utility)"};
-const CHARGER_SOURCE_LABELS = {"0": "Utility First", "1": "Solar First", "2": "Solar + Utility", "3": "Only Solar"};
-const AC_INPUT_RANGE_LABELS = {"0": "Appliance", "1": "UPS"};
-const MACHINE_TYPE_LABELS = {"00": "Grid-Tie", "01": "Off-Grid", "10": "Hybrid"};
 
 function renderSystemOverview(snapshot) {
   const metrics = snapshot?.metrics || {};
@@ -341,7 +502,9 @@ function updateNightTariffCommandPreviewFromForm() {
   if (!outputSelect || !chargerSelect || !commandPreview) return;
   const outputCommand = outputCommands[String(outputSelect.value || "0")] || "POP00";
   const chargerCommand = chargerCommands[String(chargerSelect.value || "0")] || "PCP00";
-  commandPreview.textContent = `Next night trigger command preview: ${outputCommand} + ${chargerCommand}`;
+  const outputLabel = OUTPUT_SOURCE_LABELS[String(outputSelect.value || "0")] || "Unknown output priority";
+  const chargerLabel = CHARGER_SOURCE_LABELS[String(chargerSelect.value || "0")] || "Unknown charger priority";
+  commandPreview.textContent = `Next night trigger command preview: ${outputCommand} (${outputLabel}) + ${chargerCommand} (${chargerLabel})`;
 }
 
 function renderStats(data) {
@@ -392,6 +555,14 @@ function renderNotifications() {
   const snapshot = state.latestSnapshot || {};
   const alerts = Object.entries(snapshot?.alerts || {}).filter(([, value]) => looksActiveAlert(value));
   const notifications = [];
+  state.recentEvents.forEach((event) => {
+    notifications.push({
+      title: event.title,
+      detail: event.detail,
+      meta: formatRuntimeEventTime(event.timestamp),
+      kind: event.kind,
+    });
+  });
   if (state.systemStatus?.last_error) {
     notifications.push({
       title: "Backend polling error",
@@ -424,6 +595,7 @@ function renderNotifications() {
     ? notifications.map((item) => `
       <article class="notification-item ${item.kind}">
         <strong>${item.title}</strong>
+        ${item.meta ? `<time>${item.meta}</time>` : ""}
         <small>${item.detail}</small>
       </article>
     `).join("")

@@ -170,8 +170,17 @@ class AxpertProtocol:
                         if attempt == 0:
                             time.sleep(1)
                             continue
-                        raise RuntimeError(f'Command "{command}" not supported')
-                    return self._decode_response(command, response)
+                        raise RuntimeError(f'Command "{command}" was rejected by the inverter (NAK)')
+                    decoded = self._decode_response(command, response)
+                    normalized = decoded.strip().upper()
+                    if normalized == "ACK":
+                        return "ACK"
+                    if normalized == "NAK":
+                        if attempt == 0:
+                            time.sleep(1)
+                            continue
+                        raise RuntimeError(f'Command "{command}" was rejected by the inverter (NAK)')
+                    return decoded
                 except Exception:
                     if attempt == 1:
                         raise

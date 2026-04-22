@@ -112,9 +112,9 @@ function renderTable(events) {
 
 /* ── Human-readable formatting ─────────────────────── */
 const COMMAND_LABELS = {
-  POP00: "Output priority → Utility first",
-  POP01: "Output priority → Solar first",
-  POP02: "Output priority → SBU priority",
+  POP00: "Output priority → Utility Solar Battery",
+  POP01: "Output priority → Solar Utility Battery",
+  POP02: "Output priority → Solar Battery Utility",
   PCP00: "Charger priority → Utility first",
   PCP01: "Charger priority → Solar first",
   PCP02: "Charger priority → Solar + Utility",

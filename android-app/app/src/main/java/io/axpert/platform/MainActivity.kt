@@ -378,9 +378,21 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun notifyEvent(kind: String, message: String) {
             runOnUiThread {
-                val isError = kind.equals("error", ignoreCase = true)
-                val title = if (isError) "Lumitrace error" else "Lumitrace update"
-                notifyEvent(title, message.ifBlank { if (isError) "Unknown error" else "Setting changed" }, isError)
+                val normalizedKind = kind.trim().lowercase()
+                val isHighPriority = normalizedKind == "error" || normalizedKind == "battery_low" || normalizedKind == "mode_fault"
+                val title = when (normalizedKind) {
+                    "battery_low" -> "Battery reserve reached"
+                    "battery_full" -> "Battery charged"
+                    "battery_charging" -> "Battery charging"
+                    "battery_recovered" -> "Battery recovered"
+                    "mode_battery" -> "Running on battery"
+                    "mode_utility" -> "Returned to utility"
+                    "mode_fault" -> "Fault mode detected"
+                    "warn" -> "Lumitrace warning"
+                    "error" -> "Lumitrace error"
+                    else -> "Lumitrace update"
+                }
+                notifyEvent(title, message.ifBlank { if (normalizedKind == "error") "Unknown error" else "Setting changed" }, isHighPriority)
             }
         }
     }

@@ -22,8 +22,14 @@ async function api(path, options = {}) {
   if (r.status === 403) {
     try { const j = await r.clone().json(); if (j.license_required) { if (typeof showLicenseOverlay === 'function') showLicenseOverlay(j.detail); throw new Error(j.detail); } } catch(e) { if (e.message && e.message.includes('licence')) throw e; }
   }
-  if (!r.ok) throw new Error(await r.text() || `${r.status}`);
   const ct = r.headers.get("content-type") || "";
+  if (!r.ok) {
+    if (ct.includes("application/json")) {
+      const payload = await r.clone().json().catch(() => ({}));
+      throw new Error(payload.detail || JSON.stringify(payload) || `${r.status}`);
+    }
+    throw new Error(await r.text() || `${r.status}`);
+  }
   return ct.includes("application/json") ? r.json() : r.text();
 }
 
@@ -154,7 +160,7 @@ function renderCurrentBatterySettings(payload) {
   };
   const enumLabels = {
     battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium" },
-    output_source_priority: { "0": "Utility first", "1": "Solar first", "2": "SBU priority" },
+    output_source_priority: { "0": "Utility Solar Battery", "1": "Solar Utility Battery", "2": "Solar Battery Utility" },
     charger_source_priority: { "0": "Utility first", "1": "Solar first", "2": "Solar+Utility", "3": "Solar only" },
     ac_input_range: { "0": "Appliance", "1": "UPS" },
   };
@@ -311,7 +317,7 @@ function showSnapshotDetail(idx) {
   const eq = snap.equalization || {};
   const enumLabels = {
     battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium" },
-    output_source_priority: { "0": "Utility", "1": "Solar", "2": "SBU" },
+    output_source_priority: { "0": "Utility Solar Battery", "1": "Solar Utility Battery", "2": "Solar Battery Utility" },
     charger_source_priority: { "0": "Utility", "1": "Solar", "2": "Solar+Utility", "3": "Solar only" },
     ac_input_range: { "0": "Appliance", "1": "UPS" },
   };

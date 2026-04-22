@@ -297,7 +297,28 @@ class PollingService:
         self.db.upsert_daily_aggregate(bucket, stats)
 
     async def execute_command(self, command: CommandRequest) -> str:
-        response = await asyncio.to_thread(self.client.execute_command, command)
+        try:
+            response = await asyncio.to_thread(self.client.execute_command, command)
+        except Exception as exc:
+            self.db.record_audit_event(
+                command.actor,
+                command.command,
+                "failure",
+                {"payload": command.payload, "error": str(exc)},
+            )
+            raise
+
+        normalized = str(response).strip().upper()
+        if normalized == "NAK":
+            error = f'Command "{command.command}" was rejected by the inverter (NAK)'
+            self.db.record_audit_event(
+                command.actor,
+                command.command,
+                "failure",
+                {"payload": command.payload, "response": response, "error": error},
+            )
+            raise RuntimeError(error)
+
         self.db.record_audit_event(command.actor, command.command, "success", {"payload": command.payload, "response": response})
         return response
 

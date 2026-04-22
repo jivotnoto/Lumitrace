@@ -209,10 +209,19 @@ h3 { font-size: 1rem; }
   border: 1px solid rgba(138,183,224,0.12); background: rgba(255,255,255,0.04);
 }
 .notification-item strong, .notification-empty strong { display: block; font-size: 0.95rem; }
+.notification-item time {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
 .notification-item small, .notification-empty small {
   display: block; margin-top: 0.35rem; color: var(--muted); line-height: 1.45;
 }
 .notification-item.error { border-color: rgba(255,102,124,0.24); }
+.notification-item.alert, .notification-item.warn { border-color: rgba(255,188,92,0.28); }
+.notification-item.success { border-color: rgba(99,212,128,0.28); }
+.notification-item.info { border-color: rgba(104,177,255,0.24); }
 
 /* ── Summary grids ─────────────────────────────────────────────── */
 .summary-grid, .totals-grid, .stats-grid { display: grid; gap: 0.9rem; }

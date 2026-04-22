@@ -107,9 +107,9 @@ class NightTariffAutomationService:
         
         # Human-readable priority labels
         output_priority_labels = {
-            "0": "Utility First",
-            "1": "Solar First",
-            "2": "Solar + Utility",
+            "0": "Utility Solar Battery",
+            "1": "Solar Utility Battery",
+            "2": "Solar Battery Utility",
         }
         charger_priority_labels = {
             "0": "Utility First",
@@ -162,7 +162,7 @@ class NightTariffAutomationService:
         
         # When automation is disabled, send revert commands to safe defaults
         if was_enabled and not is_enabled:
-            _LOGGER.info("Night tariff automation disabled. Sending revert commands: POP01 (Solar first) + PCP03 (Solar only)")
+            _LOGGER.info("Night tariff automation disabled. Sending revert commands: POP01 (Solar Utility Battery) + PCP03 (Solar only)")
             try:
                 for command in ["POP01", "PCP03"]:
                     await self.poller.execute_command(
