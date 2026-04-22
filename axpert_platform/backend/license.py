@@ -7,6 +7,7 @@ as ``license.json``.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from dataclasses import asdict, dataclass, field
@@ -66,12 +67,29 @@ class LicenseStatus:
     error: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        data = asdict(self)
+        data["verifier_key_fingerprint"] = verifier_key_fingerprint()
+        return data
 
 
 # ---------------------------------------------------------------------------
 # Verification
 # ---------------------------------------------------------------------------
+
+def verifier_key_fingerprint() -> str:
+    """Return a stable fingerprint for the embedded verifier public key."""
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat, load_pem_public_key
+
+        key = load_pem_public_key(_PUBLIC_KEY_PEM)
+        if not isinstance(key, Ed25519PublicKey):
+            return "invalid-public-key"
+        raw_key = key.public_bytes(Encoding.Raw, PublicFormat.Raw)
+        return f"sha256:{hashlib.sha256(raw_key).hexdigest()}"
+    except Exception:
+        return "unavailable"
+
 
 def _verify_signature(payload: LicensePayload, signature_hex: str) -> bool:
     """Return True if the Ed25519 signature is valid for the payload."""
@@ -99,7 +117,13 @@ def verify_license_data(data: dict[str, Any]) -> LicenseStatus:
         return LicenseStatus(error=f"Invalid licence data: {exc}")
 
     if not _verify_signature(payload, signature):
-        return LicenseStatus(error="Signature verification failed — licence is invalid or tampered")
+        fingerprint = verifier_key_fingerprint()
+        return LicenseStatus(
+            error=(
+                "Signature verification failed — licence is invalid, tampered, "
+                f"or signed with a different private key. Backend verifier: {fingerprint}"
+            )
+        )
 
     # Expiry check
     if payload.expires_at:

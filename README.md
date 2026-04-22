@@ -14,6 +14,9 @@
 > 4. This software **may void your inverter warranty**. Consult your equipment manufacturer before use.
 > 5. This software is **not a substitute for professional electrical engineering, installation, or maintenance**. Always follow local electrical codes and regulations.
 > 6. You agree to **indemnify and hold harmless** the authors and contributors from any claims, damages, or expenses arising from your use of this software.
+> 7. This repository is shared **in good faith** for personal, educational, testing, and community use. It is **not presented as a commercial product, managed service, certified integration, or paid support offering**. Unless a separate written agreement expressly states otherwise, no service level commitment, certification, indemnity, warranty, or fitness-for-purpose promise is provided.
+>
+> **PROJECT INTENT / LICENSE NOTE:** The maintainers' intent is goodwill-based, non-commercial sharing of this repository. However, the legal permissions for the code are governed by the [LICENSE](LICENSE) file. This README notice explains project intent and support posture; it does **not by itself amend, narrow, or replace** the repository license.
 >
 > **If you do not agree to these terms, do not download, install, or use this software.**
 
@@ -380,12 +383,13 @@ Features:
 
 ## Licensing
 
-Lumitrace includes an Ed25519 digital licence system to prevent unauthorised commercial redistribution.
+Lumitrace includes an Ed25519 digital licence system for authenticating project-issued licence files and controlling supported deployments.
 
 - Licences are cryptographically signed — they cannot be forged, modified, or transferred without detection
 - The backend contains **only the public key** for verification
 - Licence generation is handled by a separate private repository ([volmon-licensing](https://gitea.localdomain:3333/madh/volmon-licensing))
 - Users upload a `.json` licence file via **Admin → Licence → Install Licence**
+- The runtime licence system is separate from the source code license for this repository; the repository code remains governed by [LICENSE](LICENSE)
 
 ### Licence Types
 

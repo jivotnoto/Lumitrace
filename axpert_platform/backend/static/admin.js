@@ -79,6 +79,7 @@ function renderLicenseInfo(lic) {
   rows.push(`<div class="admin-readout"><span>Expires</span><strong>${lic.expires_at || "Never (perpetual)"}</strong></div>`);
   if (lic.max_inverters) rows.push(`<div class="admin-readout"><span>Max Inverters</span><strong>${lic.max_inverters}</strong></div>`);
   if (lic.features && lic.features.length) rows.push(`<div class="admin-readout"><span>Features</span><strong>${lic.features.join(", ")}</strong></div>`);
+  if (lic.verifier_key_fingerprint) rows.push(`<div class="admin-readout"><span>Verifier Key</span><strong style="font-family:monospace;word-break:break-all">${lic.verifier_key_fingerprint}</strong></div>`);
   el.innerHTML = rows.join("");
 }
 
