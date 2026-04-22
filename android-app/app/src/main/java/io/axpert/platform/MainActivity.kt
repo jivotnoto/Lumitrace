@@ -22,6 +22,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.security.KeyStore
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -130,6 +135,25 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler, error: android.net.http.SslError?) {
+                // Try to validate the cert against system + user trust store
+                val cert = error?.certificate?.let {
+                    try {
+                        val encoded = android.net.http.SslCertificate.saveState(it)
+                        val certBytes = encoded.getByteArray("x509-certificate") ?: return@let null
+                        CertificateFactory.getInstance("X.509")
+                            .generateCertificate(certBytes.inputStream()) as X509Certificate
+                    } catch (_: Exception) { null }
+                }
+                if (cert != null) {
+                    try {
+                        val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+                        tmf.init(null as KeyStore?)
+                        val tm = tmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+                        tm?.checkServerTrusted(arrayOf(cert), "RSA")
+                        handler.proceed()
+                        return
+                    } catch (_: Exception) { /* not trusted by default store */ }
+                }
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Certificate warning")
                     .setMessage("This server is using a self-signed or private CA certificate. Proceed only if you trust your local inverter server.")

@@ -11,11 +11,9 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.cert.X509Certificate
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
+import javax.net.ssl.TrustManagerFactory
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
@@ -25,24 +23,35 @@ class LumitraceWidget : AppWidgetProvider() {
         const val ACTION_REFRESH = "io.axpert.platform.WIDGET_REFRESH"
     }
 
-    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (appWidgetId in appWidgetIds) {
-            updateWidget(context, appWidgetManager, appWidgetId)
-        }
-    }
-
     override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        if (intent.action == ACTION_REFRESH) {
+        val pendingResult = goAsync()
+        if (intent.action == ACTION_REFRESH || intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
             val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(ComponentName(context, LumitraceWidget::class.java))
-            for (id in ids) {
-                updateWidget(context, mgr, id)
+            val ids = if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
+                intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: intArrayOf()
+            } else {
+                mgr.getAppWidgetIds(ComponentName(context, LumitraceWidget::class.java))
             }
+            thread {
+                try {
+                    for (id in ids) {
+                        updateWidgetSync(context, mgr, id)
+                    }
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+        } else {
+            super.onReceive(context, intent)
+            pendingResult.finish()
         }
     }
 
-    private fun updateWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        // Handled in onReceive with goAsync() for proper lifecycle
+    }
+
+    private fun updateWidgetSync(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_layout)
 
         // Tap anywhere on the widget → open app
@@ -63,29 +72,20 @@ class LumitraceWidget : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPending)
 
-        // Show loading state initially
-        views.setTextViewText(R.id.widget_pv_value, "…")
-        views.setTextViewText(R.id.widget_load_value, "…")
-        views.setTextViewText(R.id.widget_battery_value, "…")
-        views.setTextViewText(R.id.widget_grid_value, "…")
-        appWidgetManager.updateAppWidget(appWidgetId, views)
-
-        // Fetch data in background
-        thread {
-            val data = fetchInverterData(context)
-            if (data != null) {
-                views.setTextViewText(R.id.widget_pv_value, "${data.pvPower} W")
-                views.setTextViewText(R.id.widget_load_value, "${data.loadPower} W")
-                views.setTextViewText(R.id.widget_battery_value, "${data.batterySoc}%")
-                views.setTextViewText(R.id.widget_grid_value, "${data.gridPower} W")
-            } else {
-                views.setTextViewText(R.id.widget_pv_value, "--")
-                views.setTextViewText(R.id.widget_load_value, "--")
-                views.setTextViewText(R.id.widget_battery_value, "--")
-                views.setTextViewText(R.id.widget_grid_value, "--")
-            }
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+        // Fetch data synchronously (already on background thread)
+        val data = fetchInverterData(context)
+        if (data != null) {
+            views.setTextViewText(R.id.widget_pv_value, "${data.pvPower} W")
+            views.setTextViewText(R.id.widget_load_value, "${data.loadPower} W")
+            views.setTextViewText(R.id.widget_battery_value, "${data.batterySoc}%")
+            views.setTextViewText(R.id.widget_grid_value, "${data.gridPower} W")
+        } else {
+            views.setTextViewText(R.id.widget_pv_value, "--")
+            views.setTextViewText(R.id.widget_load_value, "--")
+            views.setTextViewText(R.id.widget_battery_value, "--")
+            views.setTextViewText(R.id.widget_grid_value, "--")
         }
+        appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
     private data class InverterSnapshot(
@@ -101,14 +101,11 @@ class LumitraceWidget : AppWidgetProvider() {
         val baseUrl = serverUrl.trimEnd('/')
 
         return try {
-            // Trust self-signed certs (same policy as the WebView)
-            val trustAll = arrayOf<TrustManager>(object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-                override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-            })
+            // Build an SSL context that trusts system + user-installed CAs
+            val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            tmf.init(null as java.security.KeyStore?)
             val sslContext = SSLContext.getInstance("TLS")
-            sslContext.init(null, trustAll, java.security.SecureRandom())
+            sslContext.init(null, tmf.trustManagers, java.security.SecureRandom())
 
             // Login first if credentials are available
             var sessionCookie: String? = null
