@@ -18,8 +18,8 @@
   --batt-charge: #17b8d4;
   --danger: #ff667c;
   --ok: #2fe48b;
-  --shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
-  --radius: 26px;
+  --shadow: 0 14px 42px rgba(0, 0, 0, 0.3);
+  --radius: 17px;
   --hero-glow: radial-gradient(circle at top left, rgba(20, 198, 183, 0.32), transparent 22rem),
     radial-gradient(circle at 85% 10%, rgba(255, 138, 61, 0.30), transparent 24rem),
     radial-gradient(circle at 50% 100%, rgba(15, 111, 255, 0.18), transparent 28rem),
@@ -103,7 +103,7 @@
 
 /* ── Reset ─────────────────────────────────────────────────────── */
 * { box-sizing: border-box; }
-html { color-scheme: dark; }
+html { color-scheme: dark; font-size: 13px; }
 body {
   margin: 0;
   font-family: "Segoe UI", "Aptos", sans-serif;
@@ -113,6 +113,7 @@ body {
     radial-gradient(circle at 80% 5%, rgba(255,138,61,0.14), transparent 22rem),
     linear-gradient(180deg, var(--bg) 0%, var(--bg-deep) 100%);
   min-height: 100vh;
+  line-height: 1.35;
 }
 
 /* ── Shell ─────────────────────────────────────────────────────── */
@@ -775,6 +776,221 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .theme-switch label { color: var(--muted); font-size: 0.82rem; white-space: nowrap; width: auto; margin: 0; }
 .theme-switch select { width: auto; max-width: 160px; padding: 0.45rem 0.7rem; border-radius: 10px; font-size: 0.85rem; }
 
+/* -- Compact density ------------------------------------------------ */
+.page-shell { width: calc(100% - 0.8rem); padding-bottom: 1rem; }
+.hero {
+  margin-top: 0.55rem; padding: 0.7rem; gap: 0.65rem;
+  border-radius: calc(var(--radius) + 4px);
+}
+.hero-copy { padding: 0.8rem; }
+.auth-panel { padding: 0.7rem; }
+.layout { margin-top: 0.55rem; gap: 0.6rem; }
+
+.eyebrow, .panel-kicker {
+  margin-bottom: 0.35rem; letter-spacing: 0.14em; font-size: 0.66rem;
+}
+h1 { font-size: clamp(1.25rem, 2.6vw, 2.25rem); line-height: 1; max-width: 16ch; margin-bottom: 0.45rem; }
+h2 { font-size: 1rem; }
+h3 { font-size: 0.86rem; margin-bottom: 0.35rem; }
+p { margin-bottom: 0.55rem; }
+.subcopy { line-height: 1.4; }
+.hero-meta, .button-row, .legend { gap: 0.45rem; }
+.hero-meta { margin: 0.55rem 0 0.45rem; }
+
+.chip, .role-pill {
+  padding: 0.25rem 0.5rem; font-size: 0.72rem;
+}
+.role-pill { margin-top: 0.25rem; }
+
+.top-nav { gap: 0.3rem; padding: 0.25rem; margin-bottom: 0.55rem; }
+.nav-link { padding: 0.4rem 0.65rem; font-size: 0.78rem; }
+
+.notification-area { margin-bottom: 0.6rem; }
+.notification-button {
+  gap: 0.45rem; border-radius: 10px; padding: 0.45rem 0.6rem;
+}
+.notification-label { gap: 0.4rem; }
+.notification-count { min-width: 1.15rem; height: 1.15rem; font-size: 0.72rem; }
+.notification-panel {
+  top: calc(100% + 0.35rem); width: min(22rem, 84vw); padding: 0.6rem;
+  border-radius: 14px; max-height: min(56vh, 24rem);
+}
+.notification-list { gap: 0.4rem; }
+.notification-item, .notification-empty {
+  padding: 0.45rem 0.55rem; border-radius: 10px;
+}
+.notification-item strong, .notification-empty strong { font-size: 0.78rem; }
+.notification-item time,
+.notification-item small,
+.notification-empty small {
+  margin-top: 0.2rem; font-size: 0.68rem; line-height: 1.35;
+}
+
+.summary-grid, .totals-grid, .stats-grid { gap: 0.45rem; }
+.summary-grid, .totals-grid { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); }
+.stats-grid { grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); }
+.panel { padding: 0.7rem; }
+
+.metric-card, .stat-card, .feature-callout {
+  border-radius: 9px; padding: 0.28rem 0.38rem;
+}
+.metric-card strong, .stat-card strong {
+  margin-top: 0.12rem; font-size: 0.82rem; line-height: 1.15;
+}
+.metric-card small, .stat-card small {
+  margin-top: 0.18rem; font-size: 0.68rem; line-height: 1.25;
+}
+.metric-card span, .stat-card span { font-size: 0.68rem; }
+
+.panel-header { gap: 0.55rem; margin-bottom: 0.55rem; }
+.split, .admin-triple-grid { gap: 0.6rem; }
+.split-hero { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+
+form, .stacked { gap: 0.5rem; }
+.inline-form, .filters-grid, .form-grid {
+  grid-template-columns: repeat(2, minmax(140px, 1fr)) auto; gap: 0.5rem;
+}
+.compact-form { max-width: 390px; }
+label span { margin-bottom: 0.2rem; font-size: 0.72rem; }
+input, select, textarea, button {
+  border-radius: 8px; padding: 0.42rem 0.55rem;
+}
+textarea { min-height: 78px; }
+
+.session-state { margin-top: 0.45rem; }
+.empty-state {
+  padding: 0.55rem; border-radius: 11px; font-size: 0.78rem;
+}
+.session-summary {
+  gap: 0.55rem; margin-top: 0.45rem; padding: 0.5rem 0.6rem; border-radius: 11px;
+}
+
+.sub-nav { gap: 0.25rem; }
+.sub-nav-link { padding: 0.32rem 0.55rem; border-radius: 8px; font-size: 0.72rem; }
+.details-list { gap: 0.35rem 0.55rem; }
+.plain-list { margin-top: 0.55rem; gap: 0.4rem; }
+.plain-list li { padding: 0.5rem 0.6rem; border-radius: 11px; }
+
+#trend-chart { height: 128px; border-radius: 13px; }
+.trend-filters {
+  grid-template-columns: repeat(2, minmax(120px, 180px)); gap: 0.35rem; margin-bottom: 0.45rem;
+}
+.legend { margin-top: 0.45rem; }
+.legend-dot { width: 0.55rem; height: 0.55rem; margin-right: 0.2rem; }
+
+.code-block {
+  padding: 0.55rem; border-radius: 11px; max-height: 12rem; font-size: 0.72rem; line-height: 1.35;
+}
+
+.battery-wrap {
+  grid-template-columns: 112px minmax(0, 1fr); gap: 0.55rem;
+}
+.battery-ring { width: 112px; height: 112px; }
+.ring-bg, .ring-value { stroke-width: 7; }
+.battery-center strong { font-size: 1.15rem; }
+.battery-center span { font-size: 0.58rem; letter-spacing: 0.08em; }
+.battery-stats { gap: 0.35rem; }
+.mini-stat { padding: 0.35rem 0.45rem; border-radius: 9px; }
+.mini-stat span { font-size: 0.6rem; }
+.mini-stat strong { margin-top: 0.15rem; font-size: 0.78rem; line-height: 1.18; }
+
+.cta-link {
+  margin-top: 0.55rem; padding: 0.45rem 0.65rem; border-radius: 10px; font-size: 0.78rem;
+}
+.preset-grid { gap: 0.55rem; margin-bottom: 0.55rem; }
+.preset-group { gap: 0.45rem; }
+.preset-group-grid { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 0.32rem; margin-top: 0.3rem; }
+.preset-group h3 { font-size: 0.72rem; margin: 0.45rem 0 0.15rem; }
+
+.data-table { border-radius: 11px; font-size: 0.78rem; }
+.data-table th, .data-table td { padding: 0.48rem 0.55rem; }
+.data-table th { font-size: 0.68rem; letter-spacing: 0.04em; }
+
+.admin-overview-grid { gap: 0.6rem; }
+.admin-summary-card, .admin-section-card, .admin-readout, .info-banner { border-radius: 13px; }
+.admin-summary-card, .admin-readout, .info-banner { padding: 0.6rem 0.65rem; }
+.admin-summary-card span, .admin-readout span { font-size: 0.66rem; letter-spacing: 0.06em; }
+.admin-summary-card strong, .admin-readout strong { margin-top: 0.28rem; font-size: 0.92rem; }
+.admin-summary-card small, .admin-readout small { margin-top: 0.25rem; line-height: 1.3; font-size: 0.7rem; }
+.admin-section-card { padding: 0.65rem; }
+.info-banner { gap: 0.1rem; margin-bottom: 0.55rem; }
+.info-banner strong { font-size: 0.8rem; }
+.info-banner span { line-height: 1.3; font-size: 0.72rem; }
+.admin-battery-grid { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 0.6rem; }
+.admin-sidebar, .admin-main, .admin-inline-metrics-grid { gap: 0.6rem; }
+.compact-banner { margin-top: 0.55rem; }
+.preset-profile-card { gap: 0.4rem; }
+.preset-profile-card button { margin-top: 0.2rem; }
+.action-group { margin-bottom: 0.55rem; }
+
+.chart-container { height: 235px; margin-top: 0.3rem; }
+.chart-legend { gap: 0.45rem; }
+
+.filters-grid-4col { grid-template-columns: repeat(2, minmax(120px, 1fr)) minmax(130px, 1fr) auto; }
+.filter-actions { gap: 0.35rem; }
+.date-range-row {
+  gap: 0.5rem; margin-top: 0.45rem; padding: 0.45rem 0.55rem; border-radius: 8px;
+}
+.date-range-row label { gap: 0.18rem; }
+.date-range-hint { font-size: 0.68rem; }
+
+.table-controls { gap: 0.55rem; }
+.table-search-input {
+  width: 160px; padding: 0.34rem 0.5rem; border-radius: 8px; font-size: 0.74rem;
+}
+.table-pagination { gap: 0.2rem; margin-top: 0.55rem; }
+.page-btn { min-width: 1.75rem; padding: 0.3rem 0.45rem; border-radius: 8px; font-size: 0.72rem; }
+
+.login-inline { gap: 0.3rem; }
+.login-inline input {
+  flex-basis: 90px; min-width: 80px; padding: 0.32rem 0.5rem; border-radius: 8px; font-size: 0.74rem;
+}
+.session-bar {
+  gap: 0.45rem; padding: 0.32rem 0.6rem; border-radius: 10px; font-size: 0.74rem;
+}
+.compact-stats { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0.35rem; }
+.ghost-button-sm { padding: 0.22rem 0.48rem; font-size: 0.68rem; border-radius: 7px; }
+
+.admin-subnav { gap: 0.18rem; margin: 0.45rem 0; padding: 0.22rem; border-radius: 10px; }
+.admin-subnav a { padding: 0.28rem 0.55rem; border-radius: 8px; font-size: 0.72rem; }
+.section-subtitle { margin: 0.8rem 0 0.45rem; font-size: 0.86rem; }
+.admin-split { gap: 0.6rem; }
+.compact-stat { padding: 0.35rem 0.5rem; }
+.compact-stat span { font-size: 0.62rem; }
+.compact-stat strong { font-size: 0.78rem; }
+.compact-field { gap: 0.12rem; }
+.compact-field span, .compact-field label { font-size: 0.68rem; }
+.compact-field input, .compact-field select {
+  padding: 0.3rem 0.45rem; border-radius: 8px; font-size: 0.74rem;
+}
+.numeric-settings-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.45rem; }
+.numeric-settings-grid label { gap: 0.15rem; font-size: 0.7rem; }
+.numeric-settings-grid input { padding: 0.32rem 0.5rem; border-radius: 8px; font-size: 0.74rem; }
+
+.ops-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.45rem; }
+.ops-card { padding: 0.45rem 0.6rem; border-radius: 10px; }
+.ops-card h4 { font-size: 0.76rem; }
+.ops-card p { font-size: 0.68rem; }
+.inline-top-gap { margin-top: 0.8rem; }
+.external-tools { margin-top: 0.55rem; }
+.ghost-link { padding: 0.42rem 0.65rem; font-size: 0.76rem; }
+
+.audit-table { font-size: 0.74rem; }
+.audit-table th, .audit-table td { padding: 0.35rem 0.45rem; }
+.audit-table .mono { font-size: 0.7rem; }
+.audit-table .detail-cell { min-width: 150px; }
+.sub-nav-group-label { padding: 0.3rem 0 0.1rem; font-size: 0.58rem; margin-top: 0.2rem; }
+
+.theme-switch { gap: 0.35rem; margin-bottom: 0.5rem; }
+.theme-switch label { font-size: 0.72rem; }
+.theme-switch select { max-width: 125px; padding: 0.3rem 0.45rem; border-radius: 8px; font-size: 0.72rem; }
+
+#night-tariff-current-status {
+  margin: 0.55rem 0 !important; padding: 0.45rem !important; border-radius: 0.2rem !important;
+}
+#night-tariff-current-status p { font-size: 0.72rem !important; }
+#license-upload-form { margin-top: 0.55rem !important; }
+
 /* ── Responsive ────────────────────────────────────────────────── */
 @media (max-width: 980px) {
   .hero, .split, .split-hero, .battery-wrap,
@@ -783,26 +999,29 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   .admin-overview-grid, .admin-inline-metrics-grid {
     grid-template-columns: 1fr;
   }
-  .page-shell { width: calc(100% - 0.75rem); }
+  .page-shell { width: calc(100% - 0.55rem); }
   .top-nav { width: 100%; justify-content: center; }
-  .nav-link { padding: 0.58rem 0.82rem; font-size: 0.88rem; }
-  .hero-copy, .auth-panel { padding: 0.9rem; }
-  .notification-panel { right: auto; left: 0; width: min(30rem, 92vw); }
+  .nav-link { padding: 0.36rem 0.55rem; font-size: 0.74rem; }
+  .hero-copy, .auth-panel { padding: 0.65rem; }
+  .notification-panel { right: auto; left: 0; width: min(22rem, 92vw); }
   .trend-filters { grid-template-columns: 1fr; }
   .filters-grid-4col { grid-template-columns: 1fr; }
   .filter-actions { flex-direction: column; }
   .table-controls { flex-direction: column; align-items: stretch; }
   .table-search-input { width: 100%; }
-  .chart-container { height: 260px; }
+  .chart-container { height: 210px; }
   .admin-split { grid-template-columns: 1fr; }
   .four-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .battery-ring { margin: 0 auto 0.5rem; }
+  .battery-ring { margin: 0 auto 0.35rem; }
 }
 @media (max-width: 640px) {
-  .page-shell { width: calc(100% - 0.45rem); }
-  .hero { gap: 0.7rem; padding: 0.75rem; }
-  .panel { padding: 0.8rem; }
-  .notification-button { padding: 0.62rem 0.75rem; }
+  .page-shell { width: calc(100% - 0.35rem); }
+  .hero { gap: 0.45rem; padding: 0.5rem; }
+  .hero-copy, .auth-panel, .panel { padding: 0.5rem; }
+  h1 { font-size: clamp(1.15rem, 8vw, 1.65rem); }
+  .notification-button { padding: 0.38rem 0.5rem; }
   .notification-panel { width: 94vw; }
-  .metric-card strong, .stat-card strong { font-size: 0.95rem; }
+  .metric-card strong, .stat-card strong { font-size: 0.78rem; }
+  .chart-container { height: 190px; }
+  #trend-chart { height: 112px; }
 }

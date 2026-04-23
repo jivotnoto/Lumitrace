@@ -263,6 +263,8 @@ The web UI has five pages:
 
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
 
+The web UI uses a compact density profile so cards, charts, tables, forms, and navigation stay readable without taking over the whole screen.
+
 ---
 
 ## Grafana And Prometheus
@@ -544,6 +546,14 @@ When updating code on a running system:
 ---
 
 ## Changelog
+
+### 2026-04-23
+
+**Compact Web UI**
+
+- Reduced the default web UI density so fonts, cards, panels, charts, buttons, forms, and tables use less screen space
+- Tightened dashboard, statistics, admin, BMS, and audit page spacing for a less overwhelming layout
+- Kept the same visual theme and page structure while making the interface easier to scan on desktop and mobile
 
 ### 2026-04-21
 
