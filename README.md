@@ -14,9 +14,6 @@
 > 4. This software **may void your inverter warranty**. Consult your equipment manufacturer before use.
 > 5. This software is **not a substitute for professional electrical engineering, installation, or maintenance**. Always follow local electrical codes and regulations.
 > 6. You agree to **indemnify and hold harmless** the authors and contributors from any claims, damages, or expenses arising from your use of this software.
-> 7. This repository is shared **in good faith** for personal, educational, testing, and community use. It is **not presented as a commercial product, managed service, certified integration, or paid support offering**. Unless a separate written agreement expressly states otherwise, no service level commitment, certification, indemnity, warranty, or fitness-for-purpose promise is provided.
->
-> **PROJECT INTENT / LICENSE NOTE:** The maintainers' intent is goodwill-based, non-commercial sharing of this repository. However, the legal permissions for the code are governed by the [LICENSE](LICENSE) file. This README notice explains project intent and support posture; it does **not by itself amend, narrow, or replace** the repository license.
 >
 > **If you do not agree to these terms, do not download, install, or use this software.**
 
@@ -332,8 +329,8 @@ Settings are in `~/volmon-work/.env` (auto-created on first run):
 AXPERT_MQTT_ENABLED=true
 AXPERT_MQTT_HOST=mosquitto
 AXPERT_MQTT_PORT=1883
-AXPERT_MQTT_USERNAME=
-AXPERT_MQTT_PASSWORD=
+AXPERT_MQTT_USERNAME=axpert
+AXPERT_MQTT_PASSWORD=<generated>
 AXPERT_MQTT_PREFIX=axpert_platform
 AXPERT_MQTT_CLIENT_ID=lumitrace
 AXPERT_MQTT_DEVICE_NAME=Lumitrace
@@ -341,6 +338,8 @@ AXPERT_MQTT_DISCOVERY_ENABLED=true
 AXPERT_MQTT_DISCOVERY_PREFIX=homeassistant
 AXPERT_MQTT_ENABLE_COMMANDS=false
 ```
+
+`scripts/start-platform.sh --start` creates missing MQTT credentials and rewrites `data/mosquitto-config/passwd` from the saved Admin MQTT settings or `.env` on every start. This keeps the backend client and local Mosquitto broker in sync after credential changes.
 
 Set `AXPERT_MQTT_ENABLE_COMMANDS=true` if you want Home Assistant to change inverter settings. Leave `false` for monitoring only.
 
@@ -383,13 +382,14 @@ Features:
 
 ## Licensing
 
-Lumitrace includes an Ed25519 digital licence system for authenticating project-issued licence files and controlling supported deployments.
+Lumitrace includes optional Ed25519 digital licence verification for project-issued licence files.
 
 - Licences are cryptographically signed — they cannot be forged, modified, or transferred without detection
 - The backend contains **only the public key** for verification
 - Licence generation is handled by a separate private repository ([volmon-licensing](https://gitea.localdomain:3333/madh/volmon-licensing))
-- Users upload a `.json` licence file via **Admin → Licence → Install Licence**
-- The runtime licence system is separate from the source code license for this repository; the repository code remains governed by [LICENSE](LICENSE)
+- Users can upload a `.json` licence file via **Admin → Licence → Install Licence**
+- A licence is **not required** for normal local operation. The dashboard, API, MQTT publishing, and Home Assistant discovery continue to work when no licence is installed.
+- The repository source code permissions are governed by the [LICENSE](LICENSE) file.
 
 ### Licence Types
 
@@ -646,6 +646,7 @@ When updating code on a running system:
 - Admin UI: licence status display, file upload for installation, licence removal
 - API endpoints: `GET /api/v1/license/status`, `POST /api/v1/license/install`, `DELETE /api/v1/license`
 - Licence status included in system status response
+- Missing licences are informational only and do not block runtime access
 
 **Prometheus Metrics Endpoint**
 

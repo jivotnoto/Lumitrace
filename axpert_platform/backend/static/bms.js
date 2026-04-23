@@ -14,9 +14,6 @@ function toValue(value) {
 
 async function api(path, options = {}) {
   const response = await fetch(path, { credentials: "same-origin", ...options });
-  if (response.status === 403) {
-    try { const j = await response.clone().json(); if (j.license_required) { if (typeof showLicenseOverlay === 'function') showLicenseOverlay(j.detail); throw new Error(j.detail); } } catch(e) { if (e.message && e.message.includes('licence')) throw e; }
-  }
   if (!response.ok) {
     const text = await response.text();
     throw new Error(text || `${response.status}`);

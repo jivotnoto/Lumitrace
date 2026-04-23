@@ -158,15 +158,21 @@ class MqttPublisher:
         if not self.enabled:
             return
         self._loop = asyncio.get_running_loop()
-        self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=str(self._config.get("client_id") or "lumitrace"))
-        self.client.enable_logger(_LOGGER)
-        self.client.on_connect = self._on_connect
-        self.client.on_disconnect = self._on_disconnect
-        self.client.on_message = self._on_message
-        self.client.will_set(f"{self._topic_prefix()}/status", "offline", retain=True)
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=str(self._config.get("client_id") or "lumitrace"))
+        client.enable_logger(_LOGGER)
+        client.on_connect = self._on_connect
+        client.on_disconnect = self._on_disconnect
+        client.on_message = self._on_message
+        client.will_set(f"{self._topic_prefix()}/status", "offline", retain=True)
         if self._config.get("username"):
-            self.client.username_pw_set(str(self._config.get("username")), str(self._config.get("password") or ""))
-        self.client.connect(str(self._config.get("host") or "127.0.0.1"), int(self._config.get("port") or 1883), 30)
+            client.username_pw_set(str(self._config.get("username")), str(self._config.get("password") or ""))
+        try:
+            client.connect(str(self._config.get("host") or "127.0.0.1"), int(self._config.get("port") or 1883), 30)
+        except Exception:
+            self.client = None
+            self._connected = False
+            raise
+        self.client = client
         self.client.loop_start()
 
     def disconnect(self) -> None:
@@ -183,6 +189,10 @@ class MqttPublisher:
         self._connected = False
 
     def _on_connect(self, client: mqtt.Client, userdata: Any, flags: Any, reason_code: Any, properties: Any = None) -> None:
+        if self._connect_failed(reason_code):
+            self._connected = False
+            _LOGGER.warning("MQTT broker rejected connection: %s", reason_code)
+            return
         self._connected = True
         self._discovery_published = False
         client.publish(f"{self._topic_prefix()}/status", "online", retain=True)
@@ -194,6 +204,18 @@ class MqttPublisher:
 
     def _on_disconnect(self, client: mqtt.Client, userdata: Any, flags: Any, reason_code: Any, properties: Any = None) -> None:
         self._connected = False
+
+    @staticmethod
+    def _connect_failed(reason_code: Any) -> bool:
+        failure = getattr(reason_code, "is_failure", None)
+        if callable(failure):
+            return bool(failure())
+        if failure is not None:
+            return bool(failure)
+        try:
+            return int(reason_code) != 0
+        except (TypeError, ValueError):
+            return str(reason_code).strip().lower() not in {"0", "success"}
 
     def _on_message(self, client: mqtt.Client, userdata: Any, msg: mqtt.MQTTMessage) -> None:
         if not (self._command_handler and self._loop and self._config.get("enable_commands")):

@@ -20,7 +20,11 @@ class LicenseVerificationTests(unittest.TestCase):
     def tearDown(self) -> None:
         backend_license._PUBLIC_KEY_PEM = self.original_public_key_pem
 
-    def make_signed_license(self, signing_key: Ed25519PrivateKey | None = None) -> dict[str, object]:
+    def make_signed_license(
+        self,
+        signing_key: Ed25519PrivateKey | None = None,
+        expires_at: str | None = "2027-12-31T23:59:59Z",
+    ) -> dict[str, object]:
         payload = backend_license.LicensePayload(
             licensee="Test User",
             email="test@example.com",
@@ -29,7 +33,7 @@ class LicenseVerificationTests(unittest.TestCase):
             license_type="community",
             max_inverters=3,
             features=["dashboard", "statistics"],
-            expires_at="2027-12-31T23:59:59Z",
+            expires_at=expires_at,
             notes="test fixture",
         )
         signature = (signing_key or self.private_key).sign(payload.canonical_json()).hex()
@@ -44,6 +48,12 @@ class LicenseVerificationTests(unittest.TestCase):
             status.to_dict()["verifier_key_fingerprint"],
             backend_license.verifier_key_fingerprint(),
         )
+
+    def test_verify_license_data_accepts_perpetual_license(self) -> None:
+        status = backend_license.verify_license_data(self.make_signed_license(expires_at=None))
+
+        self.assertTrue(status.valid)
+        self.assertIsNone(status.expires_at)
 
     def test_verify_license_data_reports_verifier_fingerprint_for_wrong_key(self) -> None:
         wrong_private_key = Ed25519PrivateKey.generate()

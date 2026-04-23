@@ -133,15 +133,30 @@ ensure_env_file() {
   if [[ -f "${ENV_FILE}" ]]; then
     log "Using existing .env file: ${ENV_FILE}"
   else
-    local password pin
+    local password pin mqtt_password grafana_password
     password="$(random_secret)"
     pin="$(random_pin)"
+    mqtt_password="$(random_secret)"
+    grafana_password="$(random_secret)"
 
     cat >"${ENV_FILE}" <<EOF
 AXPERT_ALLOW_GUEST_READ=true
 AXPERT_BOOTSTRAP_ADMIN_USERNAME=admin
 AXPERT_BOOTSTRAP_ADMIN_PASSWORD=${password}
 AXPERT_BOOTSTRAP_ADMIN_PIN=${pin}
+AXPERT_MQTT_ENABLED=true
+AXPERT_MQTT_HOST=mosquitto
+AXPERT_MQTT_PORT=1883
+AXPERT_MQTT_USERNAME=axpert
+AXPERT_MQTT_PASSWORD=${mqtt_password}
+AXPERT_MQTT_PREFIX=axpert_platform
+AXPERT_MQTT_CLIENT_ID=lumitrace
+AXPERT_MQTT_DEVICE_NAME=Lumitrace
+AXPERT_MQTT_DISCOVERY_ENABLED=true
+AXPERT_MQTT_DISCOVERY_PREFIX=homeassistant
+AXPERT_MQTT_ENABLE_COMMANDS=false
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=${grafana_password}
 EOF
 
     chmod 600 "${ENV_FILE}"
@@ -162,6 +177,9 @@ EOF
   ensure_env_key "AXPERT_MQTT_DISCOVERY_PREFIX" "homeassistant"
   ensure_env_key "AXPERT_MQTT_ENABLE_COMMANDS" "false"
   ensure_env_key "AXPERT_MQTT_USERNAME" "axpert"
+  if [[ -z "$(env_value AXPERT_MQTT_USERNAME)" ]]; then
+    set_env_key "AXPERT_MQTT_USERNAME" "axpert"
+  fi
   ensure_env_key "GRAFANA_ADMIN_USER" "admin"
   if [[ -z "$(env_value GRAFANA_ADMIN_PASSWORD)" ]]; then
     set_env_key "GRAFANA_ADMIN_PASSWORD" "$(random_secret)"
@@ -188,16 +206,13 @@ ensure_mosquitto_password_file() {
     fail "MQTT credentials are missing in ${ENV_FILE}"
   fi
 
-  if [[ -f "${MOSQUITTO_PASSWD_FILE}" ]]; then
-    chmod 644 "${MOSQUITTO_PASSWD_FILE}"
-    return
-  fi
-
-  log "Creating Mosquitto password file"
+  log "Writing Mosquitto password file"
   docker run --rm \
     -v "${MOSQUITTO_DIR}:/mosquitto/config" \
+    -e MOSQUITTO_USERNAME="${username}" \
+    -e MOSQUITTO_PASSWORD="${password}" \
     eclipse-mosquitto:2 \
-    sh -c "rm -f /mosquitto/config/passwd && mosquitto_passwd -b -c /mosquitto/config/passwd '${username}' '${password}'" >/dev/null
+    sh -c 'rm -f /mosquitto/config/passwd && mosquitto_passwd -b -c /mosquitto/config/passwd "$MOSQUITTO_USERNAME" "$MOSQUITTO_PASSWORD"' >/dev/null
   chmod 644 "${MOSQUITTO_PASSWD_FILE}"
 }
 

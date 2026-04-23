@@ -29,7 +29,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from axpert_platform.core import AxpertClient, CommandRequest
@@ -326,33 +326,6 @@ license_mgr.load()
 app = FastAPI(title=settings.app_name)
 app.mount("/static", StaticFiles(directory=Path(__file__).with_name("static")), name="static")
 
-# ---------------------------------------------------------------------------
-# Licence gate middleware — blocks API access when no valid licence
-# ---------------------------------------------------------------------------
-_LICENSE_EXEMPT_PREFIXES = (
-    "/api/v1/auth/",
-    "/api/v1/license/",
-    "/metrics",
-    "/static/",
-    "/ws/",
-)
-_LICENSE_EXEMPT_EXACT = {"/", "/statistics", "/admin", "/bms", "/audit"}
-
-
-@app.middleware("http")
-async def license_gate_middleware(request, call_next):
-    path = request.url.path
-    if path in _LICENSE_EXEMPT_EXACT or any(path.startswith(p) for p in _LICENSE_EXEMPT_PREFIXES):
-        return await call_next(request)
-    status = license_mgr.current_status()
-    if not status.valid:
-        return JSONResponse(
-            status_code=403,
-            content={"detail": "No valid licence installed. Upload a licence via Admin → Licence.", "license_required": True},
-        )
-    return await call_next(request)
-
-
 async def handle_mqtt_command(setting_key: str, selected_value: str) -> dict[str, Any]:
     try:
         command = resolve_inverter_setting_command(setting_key, selected_value)
@@ -436,12 +409,20 @@ def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dic
     return {**default, **payload}
 
 
+def default_mqtt_username() -> str:
+    if settings.mqtt_username:
+        return settings.mqtt_username
+    if str(settings.mqtt_host or "").strip() == "mosquitto":
+        return "axpert"
+    return ""
+
+
 def default_mqtt_config() -> dict[str, Any]:
     return {
         "enabled": settings.mqtt_enabled,
         "host": settings.mqtt_host,
         "port": settings.mqtt_port,
-        "username": settings.mqtt_username,
+        "username": default_mqtt_username(),
         "password": settings.mqtt_password,
         "topic_prefix": settings.mqtt_topic_prefix,
         "client_id": settings.mqtt_client_id,
@@ -450,6 +431,16 @@ def default_mqtt_config() -> dict[str, Any]:
         "discovery_prefix": settings.mqtt_discovery_prefix,
         "enable_commands": settings.mqtt_enable_commands,
     }
+
+
+def normalize_mqtt_config(config: dict[str, Any]) -> dict[str, Any]:
+    normalized = {**default_mqtt_config(), **config}
+    if managed_local_mqtt(normalized):
+        if not str(normalized.get("username") or "").strip():
+            normalized["username"] = default_mqtt_username() or "axpert"
+        if not normalized.get("password") and settings.mqtt_password:
+            normalized["password"] = settings.mqtt_password
+    return normalized
 
 
 def load_saved_mqtt_config(db: Database) -> dict[str, Any]:
@@ -462,7 +453,7 @@ def load_saved_mqtt_config(db: Database) -> dict[str, Any]:
         return default_mqtt_config()
     if not isinstance(payload, dict):
         return default_mqtt_config()
-    return {**default_mqtt_config(), **payload}
+    return normalize_mqtt_config(payload)
 
 
 def managed_local_mqtt(config: dict[str, Any]) -> bool:
