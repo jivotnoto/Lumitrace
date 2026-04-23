@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import statistics
 from collections import defaultdict
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from axpert_platform.core.client import AxpertClient
 from axpert_platform.core.models import CommandRequest, InverterSnapshot
@@ -15,6 +17,7 @@ from .metrics import AppMetrics
 from .mqtt import MqttPublisher
 
 _LOGGER = logging.getLogger(__name__)
+DEFAULT_LOCAL_TIMEZONE = "Europe/Sofia"
 
 
 def utc_now() -> datetime:
@@ -228,6 +231,18 @@ class PollingService:
         history = self.get_history(hours=hours)
         return {"window_hours": hours, "energy_kwh": self._integrate_energy(history)}
 
+    def get_today_totals(self) -> dict[str, Any]:
+        bucket, day_start_utc, day_start_local, timezone_name = self._local_day_bounds()
+        history = self.db.get_recent_samples(day_start_utc)
+        return {
+            "period": "today",
+            "bucket_date": bucket,
+            "timezone": timezone_name,
+            "day_start": day_start_utc.isoformat(),
+            "day_start_local": day_start_local.isoformat(),
+            "energy_kwh": self._integrate_energy(history),
+        }
+
     def get_lifetime_totals(self) -> dict[str, float]:
         totals = {
             "pv_produced": 0.0,
@@ -247,7 +262,7 @@ class PollingService:
 
     def get_dashboard_summary(self) -> dict[str, Any]:
         stats = self.get_statistics()
-        totals = self.get_totals(hours=24)
+        totals = self.get_today_totals()
         lifetime_totals = self.get_lifetime_totals()
         latest = self.latest_snapshot or self.db.get_latest_sample() or {}
         metrics = latest.get("metrics", {})
@@ -267,12 +282,10 @@ class PollingService:
         }
 
     def _update_daily_aggregate(self) -> None:
-        now = utc_now()
-        day_start = datetime.combine(now.date(), datetime.min.time(), tzinfo=UTC)
-        history = self.db.get_recent_samples(day_start)
+        bucket, day_start_utc, _, _ = self._local_day_bounds()
+        history = self.db.get_recent_samples(day_start_utc)
         if not history:
             return
-        bucket = now.date().isoformat()
         pv_samples = [float(item["metrics"].get("pv_power", 0) or 0) for item in history]
         load_samples = [float(item["metrics"].get("ac_output_active_power", 0) or 0) for item in history]
         grid_samples = [float(item["metrics"].get("grid_power", 0) or 0) for item in history]
@@ -295,6 +308,35 @@ class PollingService:
             "battery_discharge_kwh": energy["battery_discharge"],
         }
         self.db.upsert_daily_aggregate(bucket, stats)
+
+    def _local_day_bounds(self) -> tuple[str, datetime, datetime, str]:
+        local_timezone = self._local_timezone()
+        now_local = datetime.now(tz=local_timezone)
+        day_start_local = datetime.combine(now_local.date(), datetime.min.time(), tzinfo=local_timezone)
+        return (
+            now_local.date().isoformat(),
+            day_start_local.astimezone(UTC),
+            day_start_local,
+            getattr(local_timezone, "key", None) or str(local_timezone),
+        )
+
+    def _local_timezone(self) -> tzinfo:
+        timezone_name = DEFAULT_LOCAL_TIMEZONE
+        raw_config = self.db.get_setting("automation_night_tariff")
+        if raw_config:
+            try:
+                timezone_name = str(json.loads(raw_config).get("timezone") or DEFAULT_LOCAL_TIMEZONE)
+            except (TypeError, json.JSONDecodeError):
+                _LOGGER.warning("Invalid night tariff automation timezone config; using %s", DEFAULT_LOCAL_TIMEZONE)
+        try:
+            return ZoneInfo(timezone_name)
+        except ZoneInfoNotFoundError:
+            _LOGGER.warning("Unknown timezone %s; using %s", timezone_name, DEFAULT_LOCAL_TIMEZONE)
+            try:
+                return ZoneInfo(DEFAULT_LOCAL_TIMEZONE)
+            except ZoneInfoNotFoundError:
+                _LOGGER.warning("Default timezone %s unavailable; using UTC", DEFAULT_LOCAL_TIMEZONE)
+                return UTC
 
     async def execute_command(self, command: CommandRequest) -> str:
         try:

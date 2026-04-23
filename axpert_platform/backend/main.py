@@ -788,6 +788,12 @@ async def inverter_totals(hours: int = 24, principal: Principal = Depends(princi
     return state.poller.get_totals(hours=hours)
 
 
+@app.get("/api/v1/inverter/totals/today")
+async def inverter_today_totals(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
+    _enforce_guest_read(principal)
+    return state.poller.get_today_totals()
+
+
 @app.get("/api/v1/dashboard/summary")
 async def dashboard_summary(principal: Principal = Depends(principal_from_request), state: AppState = Depends(get_state)) -> dict[str, Any]:
     _enforce_guest_read(principal)

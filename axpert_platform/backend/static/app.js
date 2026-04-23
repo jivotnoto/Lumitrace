@@ -353,19 +353,20 @@ function renderAlerts(snapshot) {
   renderNotifications();
 }
 
-function renderTotals(totals) {
+function renderTotals(totals, context = {}) {
   const entries = Object.entries(totals || {});
   const load = Number(totals?.load_consumed || 0);
   const pv = Number(totals?.pv_produced || 0);
   const solarCoverage = load > 0 ? Math.min((pv / load) * 100, 999) : 0;
   const batteryShift = Number(totals?.battery_discharge || 0) - Number(totals?.battery_charge || 0);
+  const windowLabel = context?.period === "today" ? "Today since 00:00" : "Last 24 hours";
 
   document.getElementById("totals-grid").innerHTML = [
     ...entries.map(([key, value]) => `
       <article class="metric-card total-card">
         <span>${totalLabels[key] || titleCase(key)}</span>
         <strong>${formatEnergy(value)}</strong>
-        <small>Last 24 hours</small>
+        <small>${windowLabel}</small>
       </article>
     `),
     `
@@ -711,8 +712,8 @@ async function refreshStatistics() {
 }
 
 async function refreshTotals() {
-  const totals = await api("/api/v1/inverter/totals?hours=24");
-  renderTotals(totals.energy_kwh || {});
+  const totals = await api("/api/v1/inverter/totals/today");
+  renderTotals(totals.energy_kwh || {}, totals);
 }
 
 async function refreshConfig() {

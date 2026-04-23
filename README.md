@@ -264,6 +264,7 @@ The web UI has five pages:
 The dashboard is inspired by the Solar Assistant layout style, but built locally for your Voltronic/EASUN setup.
 
 The web UI uses a compact density profile so cards, charts, tables, forms, and navigation stay readable without taking over the whole screen.
+Dashboard energy total cards show today's totals since local midnight, not a rolling 24-hour window.
 
 ---
 
@@ -548,6 +549,12 @@ When updating code on a running system:
 ## Changelog
 
 ### 2026-04-23
+
+**Dashboard Daily Totals**
+
+- Dashboard energy totals now reset at local midnight using the configured automation timezone, defaulting to `Europe/Sofia`
+- Main dashboard total cards now read `Today since 00:00` instead of `Last 24 hours`
+- The rolling `hours=24` totals API remains available for callers that explicitly need a moving window
 
 **Compact Web UI**
 
