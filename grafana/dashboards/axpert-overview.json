@@ -37,7 +37,7 @@
     {
       "id": 50, "type": "stat",
       "title": "PV1 Power",
-      "gridPos": { "h": 4, "w": 2, "x": 0, "y": 5 },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 5 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": { "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ffb224" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "#ffb224", "value": null }] } } },
       "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
@@ -46,7 +46,7 @@
     {
       "id": 51, "type": "stat",
       "title": "PV2 Power",
-      "gridPos": { "h": 4, "w": 2, "x": 2, "y": 5 },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 5 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": { "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ff8a3d" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff8a3d", "value": null }] } } },
       "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
@@ -140,7 +140,7 @@
     {
       "id": 10, "type": "timeseries",
       "title": "Power Flow — PV / Load / Grid",
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 5 },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "watt", "custom": { "fillOpacity": 15, "lineWidth": 2, "spanNulls": true, "drawStyle": "line", "gradientMode": "opacity" } },
@@ -162,7 +162,7 @@
     {
       "id": 11, "type": "timeseries",
       "title": "Battery — Charge / Discharge / SOC",
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 5 },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 9 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "watt", "custom": { "fillOpacity": 12, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
@@ -186,12 +186,12 @@
       ]
     },
     {
-      "id": 20, "type": "row", "title": "🔌 Grid & AC Output", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 }, "collapsed": false, "panels": []
+      "id": 20, "type": "row", "title": "🔌 Grid & AC Output", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 18 }, "collapsed": false, "panels": []
     },
     {
       "id": 21, "type": "timeseries",
       "title": "Grid Voltage & Frequency",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 19 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": { "custom": { "fillOpacity": 8, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
@@ -216,7 +216,7 @@
     {
       "id": 22, "type": "timeseries",
       "title": "AC Output Voltage & Frequency",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 19 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": { "custom": { "fillOpacity": 8, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
@@ -239,12 +239,12 @@
       ]
     },
     {
-      "id": 30, "type": "row", "title": "🌡️ System Health", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 }, "collapsed": false, "panels": []
+      "id": 30, "type": "row", "title": "🌡️ System Health", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 27 }, "collapsed": false, "panels": []
     },
     {
       "id": 31, "type": "gauge",
       "title": "Inverter Temperature",
-      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 24 },
+      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 28 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -262,7 +262,7 @@
     {
       "id": 32, "type": "gauge",
       "title": "Power Factor",
-      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 24 },
+      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 28 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": {
@@ -279,7 +279,7 @@
     {
       "id": 33, "type": "timeseries",
       "title": "Temperature & Load Over Time",
-      "gridPos": { "h": 6, "w": 10, "x": 8, "y": 24 },
+      "gridPos": { "h": 6, "w": 10, "x": 8, "y": 28 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": { "custom": { "fillOpacity": 10, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
@@ -304,7 +304,7 @@
     {
       "id": 34, "type": "stat",
       "title": "Polling",
-      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 24 },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 28 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } },
       "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
@@ -315,12 +315,12 @@
       ]
     },
     {
-      "id": 40, "type": "row", "title": "☀️ PV Detail", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 }, "collapsed": false, "panels": []
+      "id": 40, "type": "row", "title": "☀️ PV Detail", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 34 }, "collapsed": false, "panels": []
     },
     {
       "id": 41, "type": "timeseries",
       "title": "PV Voltage & Current",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 31 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 35 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": { "custom": { "fillOpacity": 10, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
@@ -345,7 +345,7 @@
     {
       "id": 42, "type": "timeseries",
       "title": "PV Power vs Load",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 31 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 35 },
       "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
       "fieldConfig": {
         "defaults": { "unit": "watt", "custom": { "fillOpacity": 20, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity", "stacking": { "mode": "none" } } },
