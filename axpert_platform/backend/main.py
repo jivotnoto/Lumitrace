@@ -10,11 +10,13 @@ import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 try:
     from bleak import BleakScanner
 except Exception:
     BleakScanner = None
 
+import httpx
 from fastapi import (
     Body,
     Cookie,
@@ -29,7 +31,7 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from axpert_platform.core import AxpertClient, CommandRequest
@@ -51,6 +53,18 @@ _LOGGER = logging.getLogger(__name__)
 
 
 ROLE_ORDER = {"guest": 0, "viewer": 1, "operator": 2, "admin": 3}
+HOP_BY_HOP_HEADERS = {
+    "connection",
+    "content-encoding",
+    "content-length",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+}
 DEFAULT_BATTERY_PROFILE = {
     "profile_name": "Main battery bank",
     "chemistry": "LiFePO4",
@@ -396,6 +410,32 @@ async def prometheus_metrics(state: AppState = Depends(get_state)):
     return Response(content=body, media_type=CONTENT_TYPE_LATEST)
 
 
+def build_proxy_headers(request: Request) -> dict[str, str]:
+    return {
+        key: value
+        for key, value in request.headers.items()
+        if key.lower() not in HOP_BY_HOP_HEADERS and key.lower() != "host"
+    }
+
+
+def build_upstream_path(path: str) -> str:
+    if not path:
+        return "/grafana/"
+    return f"/grafana/{quote(path, safe='/:@!$&()*+,;=-._~')}"
+
+
+def build_proxy_response_headers(upstream: httpx.Response) -> dict[str, str]:
+    headers: dict[str, str] = {}
+    for key, value in upstream.headers.items():
+        lower = key.lower()
+        if lower in HOP_BY_HOP_HEADERS:
+            continue
+        if lower == "location":
+            value = value.replace(settings.grafana_internal_url.rstrip("/"), "")
+        headers[key] = value
+    return headers
+
+
 def load_json_setting(state: AppState, key: str, default: dict[str, Any]) -> dict[str, Any]:
     raw = state.db.get_setting(key)
     if not raw:
@@ -731,6 +771,40 @@ def _enforce_guest_read(principal: Principal) -> None:
 def _enforce_authenticated(principal: Principal) -> None:
     if not principal.authenticated:
         raise HTTPException(status_code=401, detail="Authentication required")
+
+
+@app.get("/grafana")
+async def grafana_redirect(principal: Principal = Depends(principal_from_request)) -> RedirectResponse:
+    _enforce_guest_read(principal)
+    return RedirectResponse(url="/grafana/")
+
+
+@app.api_route("/grafana/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"])
+async def grafana_proxy(
+    path: str,
+    request: Request,
+    principal: Principal = Depends(principal_from_request),
+) -> Response:
+    _enforce_guest_read(principal)
+    upstream_url = f"{settings.grafana_internal_url.rstrip('/')}{build_upstream_path(path)}"
+    if request.url.query:
+        upstream_url = f"{upstream_url}?{request.url.query}"
+    try:
+        async with httpx.AsyncClient(follow_redirects=False, timeout=30.0) as client:
+            upstream = await client.request(
+                request.method,
+                upstream_url,
+                content=await request.body(),
+                headers=build_proxy_headers(request),
+            )
+    except httpx.RequestError as exc:
+        _LOGGER.warning("Grafana proxy request failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Grafana is not reachable") from exc
+    return Response(
+        content=upstream.content,
+        status_code=upstream.status_code,
+        headers=build_proxy_response_headers(upstream),
+    )
 
 
 @app.get("/api/v1/inverter/current")
