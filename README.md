@@ -1,6 +1,6 @@
 # Lumitrace
 
-> **⚠️ DISCLAIMER — PLEASE READ BEFORE USE**
+> **DISCLAIMER — PLEASE READ BEFORE USE**
 >
 > This software is **not developed, endorsed, sponsored, or supported by** Voltronic Power Technology Corp., EASUN Power, or any other inverter manufacturer or original equipment vendor. All trademarks, product names, and brand names mentioned in this repository are the property of their respective owners and are used solely for identification purposes.
 >
@@ -188,8 +188,8 @@ A pre-built APK is included in the repository:
 2. Open it and tap **Install** (you may need to allow "Install from unknown sources")
 3. Open the app — it will ask for your server URL
 4. Enter: `http://<your-linux-ip>:8000` (or `https://<your-linux-ip>:8443` if HTTPS is enabled)
-5. Tap **Test Connection** — should show ✓
-6. Enter your username and password, tap **Test Login** — should show ✓
+5. Tap **Test Connection** — it should report success
+6. Enter your username and password, tap **Test Login** — it should report success
 7. Tap **Save**
 
 The app also has a **home screen widget** that shows PV power, load, battery SOC, and grid power at a glance. Long-press your home screen → Widgets → Lumitrace.
