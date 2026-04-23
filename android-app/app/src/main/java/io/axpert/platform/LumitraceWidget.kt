@@ -1,15 +1,19 @@
 package io.axpert.platform
 
 import android.app.PendingIntent
+import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.widget.RemoteViews
 import java.net.HttpURLConnection
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -27,7 +31,10 @@ class LumitraceWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "io.axpert.platform.WIDGET_REFRESH"
+        private const val ACTION_PERIODIC_REFRESH = "io.axpert.platform.WIDGET_PERIODIC_REFRESH"
         private const val EXTRA_TARGET_WIDGET_ID = "io.axpert.platform.WIDGET_ID"
+        private const val PERIODIC_REFRESH_REQUEST_CODE = 24_423
+        private const val PERIODIC_REFRESH_INTERVAL_MS = 15 * 60 * 1000L
 
         fun requestRefresh(context: Context, appWidgetId: Int? = null) {
             val intent = Intent(context, LumitraceWidget::class.java).apply {
@@ -37,23 +44,65 @@ class LumitraceWidget : AppWidgetProvider() {
                     putExtra(EXTRA_TARGET_WIDGET_ID, appWidgetId)
                 }
             }
-            context.sendBroadcast(intent)
+            context.applicationContext.sendBroadcast(intent)
+        }
+
+        private fun periodicRefreshIntent(context: Context): PendingIntent =
+            PendingIntent.getBroadcast(
+                context.applicationContext,
+                PERIODIC_REFRESH_REQUEST_CODE,
+                Intent(context.applicationContext, LumitraceWidget::class.java).apply {
+                    action = ACTION_PERIODIC_REFRESH
+                    addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        private fun schedulePeriodicRefresh(context: Context) {
+            val appContext = context.applicationContext
+            val manager = AppWidgetManager.getInstance(appContext)
+            val ids = manager.getAppWidgetIds(ComponentName(appContext, LumitraceWidget::class.java))
+            val alarm = appContext.getSystemService(AlarmManager::class.java)
+            val pendingIntent = periodicRefreshIntent(appContext)
+            alarm.cancel(pendingIntent)
+            if (ids.isEmpty()) return
+            alarm.setInexactRepeating(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + PERIODIC_REFRESH_INTERVAL_MS,
+                PERIODIC_REFRESH_INTERVAL_MS,
+                pendingIntent,
+            )
+        }
+
+        private fun cancelPeriodicRefresh(context: Context) {
+            context.applicationContext
+                .getSystemService(AlarmManager::class.java)
+                .cancel(periodicRefreshIntent(context.applicationContext))
         }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
-        if (intent.action == ACTION_REFRESH || intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
+        if (
+            intent.action == ACTION_REFRESH ||
+            intent.action == ACTION_PERIODIC_REFRESH ||
+            intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE ||
+            intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        ) {
             val mgr = AppWidgetManager.getInstance(context)
+            val allIds = mgr.getAppWidgetIds(ComponentName(context, LumitraceWidget::class.java))
             val ids = if (intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
-                intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: intArrayOf()
+                (intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: intArrayOf())
+                    .takeIf { it.isNotEmpty() } ?: allIds
             } else if (intent.hasExtra(EXTRA_TARGET_WIDGET_ID)) {
                 intArrayOf(intent.getIntExtra(EXTRA_TARGET_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID))
                     .filter { it != AppWidgetManager.INVALID_APPWIDGET_ID }
                     .toIntArray()
             } else {
-                mgr.getAppWidgetIds(ComponentName(context, LumitraceWidget::class.java))
+                allIds
             }
+            schedulePeriodicRefresh(context)
             thread {
                 try {
                     for (id in ids) {
@@ -75,7 +124,13 @@ class LumitraceWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
+        schedulePeriodicRefresh(context)
         requestRefresh(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cancelPeriodicRefresh(context)
     }
 
     private fun updateWidgetSync(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
@@ -101,7 +156,9 @@ class LumitraceWidget : AppWidgetProvider() {
         )
         views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPending)
 
-        // Fetch data synchronously (already on background thread)
+        views.setTextViewText(R.id.widget_status_line, "Refreshing...")
+        appWidgetManager.updateAppWidget(appWidgetId, views)
+
         val result = fetchInverterData(context)
         val data = result.snapshot
         if (data != null) {
@@ -153,8 +210,8 @@ class LumitraceWidget : AppWidgetProvider() {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                     doOutput = true
-                    connectTimeout = 5000
-                    readTimeout = 5000
+                    connectTimeout = 8000
+                    readTimeout = 8000
                 }
                 val body = "username=${java.net.URLEncoder.encode(creds.first, "UTF-8")}&password=${java.net.URLEncoder.encode(creds.second, "UTF-8")}"
                 loginConn.outputStream.use { it.write(body.toByteArray()) }
@@ -167,8 +224,8 @@ class LumitraceWidget : AppWidgetProvider() {
 
             val dataConn = openConnection(context, "$baseUrl/api/v1/inverter/current").apply {
                 requestMethod = "GET"
-                connectTimeout = 5000
-                readTimeout = 5000
+                connectTimeout = 8000
+                readTimeout = 8000
                 if (sessionCookie != null) {
                     setRequestProperty("Cookie", sessionCookie)
                 }
@@ -207,7 +264,7 @@ class LumitraceWidget : AppWidgetProvider() {
                 message = "Updated",
             )
         } catch (exc: Exception) {
-            WidgetFetchResult(message = exc.message ?: "Unable to refresh widget")
+            WidgetFetchResult(message = connectionFailureMessage(serverUrl, exc))
         }
     }
 
@@ -233,6 +290,21 @@ class LumitraceWidget : AppWidgetProvider() {
             value
         }
     }
+
+    private fun connectionFailureMessage(serverUrl: String, exc: Exception): String =
+        when (exc) {
+            is SocketTimeoutException, is ConnectException -> {
+                val host = runCatching { URL(serverUrl).host }.getOrNull().orEmpty()
+                if (host.isBlank()) {
+                    "Cannot reach server. Open Settings and save the current URL"
+                } else {
+                    "Cannot reach $host. Check Wi-Fi/server IP, then re-save Settings"
+                }
+            }
+            is javax.net.ssl.SSLException ->
+                "HTTPS trust failed. Test connection in Settings, then save"
+            else -> exc.message ?: "Unable to refresh widget"
+        }
 
     private fun openConnection(context: Context, urlStr: String): HttpURLConnection {
         val conn = URL(urlStr).openConnection() as HttpURLConnection

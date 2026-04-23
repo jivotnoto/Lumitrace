@@ -1,6 +1,8 @@
 package io.axpert.platform
 
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -47,6 +49,28 @@ class SettingsActivity : AppCompatActivity() {
             testLoginButton.isEnabled = true
             saveButton.isEnabled = true
         }
+
+        serverUrlInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val normalizedUrl = normalizeServerUrl(s?.toString().orEmpty())
+                if (normalizedUrl != null && normalizedUrl == verifiedUrl) {
+                    return
+                }
+                connectionOk = false
+                loginOk = false
+                verifiedUrl = null
+                testLoginButton.isEnabled = false
+                saveButton.isEnabled = normalizedUrl != null
+                connectionStatus.text = if (normalizedUrl == null) {
+                    "Enter a valid host or URL"
+                } else {
+                    "URL changed. Test connection to verify widget HTTPS trust."
+                }
+                loginStatus.text = ""
+            }
+        })
 
         testConnectionButton.setOnClickListener {
             val normalizedUrl = normalizeServerUrl(serverUrlInput.text.toString())
@@ -145,13 +169,13 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         saveButton.setOnClickListener {
-            val normalizedUrl = verifiedUrl ?: normalizeServerUrl(serverUrlInput.text.toString())
+            val normalizedUrl = normalizeServerUrl(serverUrlInput.text.toString())
             if (normalizedUrl == null) {
                 settingsStatus.text = "Enter a valid URL and test connection first"
                 return@setOnClickListener
             }
             saveServerUrl(this, normalizedUrl)
-            setConnectionVerified(this, connectionOk)
+            setConnectionVerified(this, connectionOk && normalizedUrl == verifiedUrl)
             val username = usernameInput.text.toString().trim()
             val password = passwordInput.text.toString().trim()
             if (username.isNotBlank() && password.isNotBlank()) {
