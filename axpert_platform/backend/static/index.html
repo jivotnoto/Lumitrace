@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lumitrace Dashboard</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20260422-2">
+  <link rel="stylesheet" href="/static/styles.css?v=20260424-1">
 </head>
 <body>
   <div class="page-shell">
@@ -232,7 +232,7 @@
               <span>View</span>
               <select id="trend-view-select" name="view">
                 <option value="all" selected>All flows</option>
-                <option value="generation">Generation</option>
+                <option value="generation">Generation (Total / PV1 / PV2)</option>
                 <option value="battery">Battery only</option>
                 <option value="load-grid">Load + Grid</option>
               </select>
@@ -240,7 +240,7 @@
           </form>
           <svg id="trend-chart" viewBox="0 0 800 220" preserveAspectRatio="none"></svg>
           <div id="trend-legend" class="legend">
-            <span><i class="legend-dot pv"></i>PV Power <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot pv-total"></i>PV Total <strong class="trend-legend-val">--</strong></span>
             <span><i class="legend-dot load"></i>Load <strong class="trend-legend-val">--</strong></span>
             <span><i class="legend-dot grid"></i>Grid <strong class="trend-legend-val">--</strong></span>
             <span><i class="legend-dot batt"></i>Batt Discharge <strong class="trend-legend-val">--</strong></span>
@@ -294,6 +294,6 @@
   </div>
 
   <script src="/static/theme.js?v=20260422-2" defer></script>
-  <script src="/static/app.js?v=20260423-1" defer></script>
+  <script src="/static/app.js?v=20260424-1" defer></script>
 </body>
 </html>

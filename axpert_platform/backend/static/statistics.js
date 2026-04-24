@@ -59,6 +59,20 @@ function titleCase(value) {
   return value.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function metricLabel(key) {
+  const labels = {
+    pv_total_power_avg: "PV Total Avg",
+    pv_power_avg: "PV1 Avg",
+    pv2_power_avg: "PV2 Avg",
+    load_power_avg: "Load Avg",
+    grid_power_avg: "Grid Avg",
+    battery_soc_avg: "Battery SOC Avg",
+    battery_voltage_avg: "Battery Voltage Avg",
+    temperature_avg: "Heat Sink Temp Avg",
+  };
+  return labels[key] || titleCase(key);
+}
+
 function formatEnergy(v) {
   return `${Number(v || 0).toFixed(2)} kWh`;
 }
@@ -183,6 +197,34 @@ function renderChart(data, metric) {
     } else {
       datasets = allDatasets;
     }
+  } else if (metric === "pvpower") {
+    title = "PV Power by Tracker";
+    datasets = [
+      {
+        label: "PV Total W",
+        data: buckets.map((b) => Number(b.stats.pv_total_power_avg || 0)),
+        borderColor: "#ffb224",
+        backgroundColor: "rgba(255,178,36,0.12)",
+        fill: true,
+        tension: 0.35,
+      },
+      {
+        label: "PV1 W",
+        data: buckets.map((b) => Number(b.stats.pv_power_avg || 0)),
+        borderColor: "#ffd166",
+        backgroundColor: "rgba(255,209,102,0.08)",
+        fill: false,
+        tension: 0.35,
+      },
+      {
+        label: "PV2 W",
+        data: buckets.map((b) => Number(b.stats.pv2_power_avg || 0)),
+        borderColor: "#ff8a3d",
+        backgroundColor: "rgba(255,138,61,0.08)",
+        fill: false,
+        tension: 0.35,
+      },
+    ];
   } else if (metric === "soc") {
     title = "Battery SOC Over Time";
     datasets = [
@@ -231,7 +273,7 @@ function renderChart(data, metric) {
           titleFont: { weight: "600" },
           callbacks: {
             label: (ctx) => {
-              const suffix = metric === "energy" ? " kWh" : metric === "soc" ? "%" : " C";
+              const suffix = metric === "energy" ? " kWh" : metric === "soc" ? "%" : metric === "temp" ? " C" : " W";
               return ` ${ctx.dataset.label}: ${num(ctx.raw)}${suffix}`;
             },
           },
@@ -247,7 +289,7 @@ function renderChart(data, metric) {
           grid: { color: "rgba(136,183,224,0.12)" },
           ticks: {
             callback: (v) =>
-              metric === "energy" ? `${v} kWh` : metric === "soc" ? `${v}%` : `${v}C`,
+              metric === "energy" ? `${v} kWh` : metric === "soc" ? `${v}%` : metric === "temp" ? `${v}C` : `${v} W`,
           },
         },
       },
@@ -263,7 +305,7 @@ function renderMetricCards(data) {
       .map(
         ([key, value]) => `
       <article class="stat-card">
-        <span>${titleCase(key)}</span>
+        <span>${metricLabel(key)}</span>
         <strong>${value.avg}</strong>
         <small>
           <span class="metric-range-label">min</span> ${value.min}
@@ -353,6 +395,9 @@ function renderBuckets(data) {
       <td class="num-cell">${num(bucket.stats.grid_imported_kwh)}</td>
       <td class="num-cell">${num(bucket.stats.battery_charge_kwh)}</td>
       <td class="num-cell">${num(bucket.stats.battery_discharge_kwh)}</td>
+      <td class="num-cell">${num(bucket.stats.pv_total_power_avg)}</td>
+      <td class="num-cell">${num(bucket.stats.pv_power_avg)}</td>
+      <td class="num-cell">${num(bucket.stats.pv2_power_avg)}</td>
       <td class="num-cell">${bucket.stats.battery_capacity_avg ?? "n/a"}</td>
       <td class="num-cell">${bucket.stats.heat_sink_temperature_avg ?? "n/a"}</td>
       <td class="num-cell">${bucket.stats.sample_count ?? 0}</td>
@@ -373,12 +418,15 @@ function renderBuckets(data) {
           <th>Grid kWh</th>
           <th>Charge kWh</th>
           <th>Discharge kWh</th>
+          <th>Avg PV Total W</th>
+          <th>Avg PV1 W</th>
+          <th>Avg PV2 W</th>
           <th>Avg SOC %</th>
           <th>Avg Temp C</th>
           <th>Samples</th>
         </tr>
       </thead>
-      <tbody>${rows || "<tr><td colspan='9' class='empty-state'>No data</td></tr>"}</tbody>
+      <tbody>${rows || "<tr><td colspan='12' class='empty-state'>No data</td></tr>"}</tbody>
     </table>`;
 
   renderPagination(totalPages);
@@ -401,7 +449,7 @@ function renderPagination(totalPages) {
 /* ── CSV export ────────────────────────────────────────────────── */
 function exportCsv() {
   if (!lastData || !lastData.buckets || lastData.buckets.length === 0) return;
-  const headers = ["Bucket", "PV kWh", "Load kWh", "Grid kWh", "Charge kWh", "Discharge kWh", "Avg SOC %", "Avg Temp C", "Samples"];
+  const headers = ["Bucket", "PV kWh", "Load kWh", "Grid kWh", "Charge kWh", "Discharge kWh", "Avg PV Total W", "Avg PV1 W", "Avg PV2 W", "Avg SOC %", "Avg Temp C", "Samples"];
   const csvRows = [headers.join(",")];
   for (const b of lastData.buckets) {
     csvRows.push(
@@ -412,6 +460,9 @@ function exportCsv() {
         num(b.stats.grid_imported_kwh),
         num(b.stats.battery_charge_kwh),
         num(b.stats.battery_discharge_kwh),
+        num(b.stats.pv_total_power_avg),
+        num(b.stats.pv_power_avg),
+        num(b.stats.pv2_power_avg),
         b.stats.battery_capacity_avg ?? "",
         b.stats.heat_sink_temperature_avg ?? "",
         b.stats.sample_count ?? 0,

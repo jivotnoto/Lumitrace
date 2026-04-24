@@ -188,6 +188,7 @@ class PollingService:
         date_to: str | None = None,
     ) -> dict[str, Any]:
         points = max(1, min(int(points), 366))
+        self._backfill_daily_aggregate_keys({"pv_total_power_avg", "pv2_power_avg"})
         daily_rows = self.db.get_daily_aggregates()
         use_date_range = bool(date_from or date_to)
         if use_date_range:
@@ -211,7 +212,9 @@ class PollingService:
         }
 
         metric_stats = {
+            "pv_total_power_avg": self._series_summary(selected, "pv_total_power_avg"),
             "pv_power_avg": self._series_summary(selected, "pv_power_avg"),
+            "pv2_power_avg": self._series_summary(selected, "pv2_power_avg"),
             "load_power_avg": self._series_summary(selected, "load_power_avg"),
             "grid_power_avg": self._series_summary(selected, "grid_power_avg"),
             "battery_soc_avg": self._series_summary(selected, "battery_capacity_avg"),
@@ -284,17 +287,27 @@ class PollingService:
     def _update_daily_aggregate(self) -> None:
         bucket, day_start_utc, _, _ = self._local_day_bounds()
         history = self.db.get_recent_samples(day_start_utc)
-        if not history:
+        stats = self._build_daily_stats(history)
+        if not stats:
             return
+        self.db.upsert_daily_aggregate(bucket, stats)
+
+    def _build_daily_stats(self, history: list[dict[str, Any]]) -> dict[str, Any] | None:
+        if not history:
+            return None
+        pv_total_samples = [float(item["metrics"].get("pv_total_power", 0) or 0) for item in history]
         pv_samples = [float(item["metrics"].get("pv_power", 0) or 0) for item in history]
+        pv2_samples = [float(item["metrics"].get("pv2_power", 0) or 0) for item in history]
         load_samples = [float(item["metrics"].get("ac_output_active_power", 0) or 0) for item in history]
         grid_samples = [float(item["metrics"].get("grid_power", 0) or 0) for item in history]
         battery_soc_samples = [float(item["metrics"].get("battery_capacity", 0) or 0) for item in history]
         battery_voltage_samples = [float(item["metrics"].get("battery_voltage", 0) or 0) for item in history]
         temp_samples = [float(item["metrics"].get("heat_sink_temperature", 0) or 0) for item in history]
         energy = self._integrate_energy(history)
-        stats = {
+        return {
+            "pv_total_power_avg": round(statistics.fmean(pv_total_samples), 2) if pv_total_samples else 0.0,
             "pv_power_avg": round(statistics.fmean(pv_samples), 2) if pv_samples else 0.0,
+            "pv2_power_avg": round(statistics.fmean(pv2_samples), 2) if pv2_samples else 0.0,
             "load_power_avg": round(statistics.fmean(load_samples), 2) if load_samples else 0.0,
             "grid_power_avg": round(statistics.fmean(grid_samples), 2) if grid_samples else 0.0,
             "battery_capacity_avg": round(statistics.fmean(battery_soc_samples), 2) if battery_soc_samples else 0.0,
@@ -307,7 +320,21 @@ class PollingService:
             "battery_charge_kwh": energy["battery_charge"],
             "battery_discharge_kwh": energy["battery_discharge"],
         }
-        self.db.upsert_daily_aggregate(bucket, stats)
+
+    def _backfill_daily_aggregate_keys(self, required_keys: set[str]) -> None:
+        local_timezone = self._local_timezone()
+        for row in self.db.get_daily_aggregates():
+            stats = row.get("stats", {})
+            if all(key in stats for key in required_keys):
+                continue
+            bucket_date = date.fromisoformat(row["bucket_date"])
+            day_start_local = datetime.combine(bucket_date, datetime.min.time(), tzinfo=local_timezone)
+            day_end_local = day_start_local + timedelta(days=1)
+            history = self.db.get_samples_between(day_start_local.astimezone(UTC), day_end_local.astimezone(UTC))
+            rebuilt = self._build_daily_stats(history)
+            if not rebuilt:
+                continue
+            self.db.upsert_daily_aggregate(row["bucket_date"], {**stats, **rebuilt})
 
     def _local_day_bounds(self) -> tuple[str, datetime, datetime, str]:
         local_timezone = self._local_timezone()

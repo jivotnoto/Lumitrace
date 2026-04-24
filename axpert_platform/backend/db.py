@@ -194,6 +194,27 @@ class Database:
             for row in rows
         ]
 
+    def get_samples_between(self, start: datetime, end: datetime) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT collected_at, metrics_json, alerts_json, stale
+                FROM samples
+                WHERE collected_at >= ? AND collected_at < ?
+                ORDER BY collected_at ASC
+                """,
+                (start.isoformat(), end.isoformat()),
+            ).fetchall()
+        return [
+            {
+                "collected_at": row["collected_at"],
+                "metrics": json.loads(row["metrics_json"]),
+                "alerts": json.loads(row["alerts_json"]),
+                "stale": bool(row["stale"]),
+            }
+            for row in rows
+        ]
+
     def get_latest_sample(self) -> dict[str, Any] | None:
         with self.connect() as conn:
             row = conn.execute(

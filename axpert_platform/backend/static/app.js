@@ -29,8 +29,11 @@ const summaryKeys = [
 ];
 
 const statHighlights = [
-  ["pv_power", "PV Power"],
+  ["pv_total_power", "PV Total"],
+  ["pv_power", "PV1 Power"],
+  ["pv2_power", "PV2 Power"],
   ["ac_output_active_power", "Load Power"],
+  ["grid_power", "Grid Power"],
   ["battery_voltage", "Battery V"],
   ["battery_capacity", "Battery %"],
 ];
@@ -82,6 +85,15 @@ function numValue(value) {
 function formatEnergy(value) {
   if (value === undefined || value === null) return "0.00 kWh";
   return `${Number(value).toFixed(2)} kWh`;
+}
+
+function prioritizeMetricEntries(metrics, priorityKeys, limit = 10) {
+  const entries = Object.entries(metrics || {});
+  const ordered = [
+    ...priorityKeys.filter((key) => Object.prototype.hasOwnProperty.call(metrics || {}, key)).map((key) => [key, metrics[key]]),
+    ...entries.filter(([key]) => !priorityKeys.includes(key)),
+  ];
+  return ordered.slice(0, limit);
 }
 
 const LOW_BATTERY_THRESHOLD = 20;
@@ -506,13 +518,23 @@ function updateNightTariffCommandPreviewFromForm() {
 }
 
 function renderStats(data) {
-  const entries = Object.entries(data.metrics || {});
+  const metrics = data.metrics || {};
+  const entries = prioritizeMetricEntries(
+    metrics,
+    [
+      ...statHighlights.map(([key]) => key),
+      "heat_sink_temperature",
+      "battery_charge_power",
+      "battery_discharge_power",
+    ],
+    10,
+  );
   document.getElementById("stats-list").innerHTML = entries.slice(0, 10)
     .map(([key, value]) => `<dt>${titleCase(key)}</dt><dd>min ${value.min} / avg ${value.avg} / max ${value.max}</dd>`)
     .join("") || "<dt>History</dt><dd>No data yet</dd>";
 
   document.getElementById("stats-cards").innerHTML = statHighlights.map(([key, label]) => {
-    const value = data.metrics?.[key];
+    const value = metrics[key];
     return `
       <article class="stat-card">
         <span>${label}</span>
@@ -619,20 +641,31 @@ function drawTrendChart() {
     updateTrendLegend([], null);
     return;
   }
-  const allSeries = [
-    { key: "pv_power", label: "PV Power", color: "var(--pv)", cls: "pv" },
+  const chartHasMetric = (key) => history.some((sample) => Object.prototype.hasOwnProperty.call(sample.metrics || {}, key));
+  const pvSeries = [
+    { key: "pv_total_power", label: "PV Total", color: "var(--pv)", cls: "pv-total" },
+    { key: "pv_power", label: "PV1", color: "var(--pv-1)", cls: "pv1" },
+    { key: "pv2_power", label: "PV2", color: "var(--pv-2)", cls: "pv2" },
+  ].filter((item) => chartHasMetric(item.key));
+  const flowSeries = [
+    ...pvSeries.filter((item) => item.key === "pv_total_power"),
     { key: "ac_output_active_power", label: "Load", color: "var(--load)", cls: "load" },
     { key: "grid_power", label: "Grid", color: "var(--grid)", cls: "grid" },
     { key: "battery_discharge_power", label: "Batt Discharge", color: "var(--batt)", cls: "batt" },
     { key: "battery_charge_power", label: "Batt Charge", color: "var(--batt-charge)", cls: "batt-charge" },
-  ];
-  let series = allSeries;
+  ].filter((item) => chartHasMetric(item.key));
+  let series = flowSeries;
   if (state.trendView === "generation") {
-    series = allSeries.filter((item) => item.key === "pv_power");
+    series = pvSeries;
   } else if (state.trendView === "battery") {
-    series = allSeries.filter((item) => item.key === "battery_discharge_power" || item.key === "battery_charge_power");
+    series = flowSeries.filter((item) => item.key === "battery_discharge_power" || item.key === "battery_charge_power");
   } else if (state.trendView === "load-grid") {
-    series = allSeries.filter((item) => item.key === "ac_output_active_power" || item.key === "grid_power");
+    series = flowSeries.filter((item) => item.key === "ac_output_active_power" || item.key === "grid_power");
+  }
+  if (!series.length) {
+    chart.innerHTML = "";
+    updateTrendLegend([], null);
+    return;
   }
   const maxValue = Math.max(1, ...history.flatMap((sample) => series.map((item) => Number(sample.metrics?.[item.key] || 0))));
   const drawableHeight = height - padTop - padBottom;
