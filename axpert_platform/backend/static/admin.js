@@ -51,9 +51,19 @@ function updateSessionState(session) {
 
 /* ── Renderers ─────────────────────────────────────────────────── */
 function renderUsers(users) {
-  document.getElementById("user-list").innerHTML = users.map(u =>
-    `<li><strong>${u.username}</strong> <span class="role-pill">${u.role}</span><br><small>${u.created_at}</small></li>`
-  ).join("") || "<li>Sign in as admin to load users.</li>";
+  const list = document.getElementById("user-list");
+  list.innerHTML = users.map(u => {
+    const isCurrentUser = u.username === state.session.username;
+    return `<li>
+      <div class="list-row">
+        <div><strong>${u.username}</strong> <span class="role-pill">${u.role}</span><br><small>${u.created_at}</small></div>
+        <button type="button" class="ghost-button-sm user-delete-btn" data-user-id="${u.id}" data-username="${u.username}" ${isCurrentUser ? "disabled" : ""}>Delete</button>
+      </div>
+    </li>`;
+  }).join("") || "<li>Sign in as admin to load users.</li>";
+  list.querySelectorAll(".user-delete-btn").forEach(btn => {
+    btn.addEventListener("click", () => deleteUser(Number(btn.dataset.userId), btn.dataset.username || "user"));
+  });
 }
 
 function renderTlsStatus(status) {
@@ -305,10 +315,19 @@ function renderSnapshots(snapshots) {
       const idx = snapshots.length - 1 - i;
       const cfg = s.configured || {};
       const keys = Object.keys(cfg).slice(0, 4).map(k => `${titleCase(k)}: ${cfg[k]}`).join(", ");
-      return `<tr><td>${idx + 1}</td><td>${s.taken_at || "?"}</td><td>${s.taken_by || "system"}</td><td>${keys || "empty"}</td><td><button type="button" class="ghost-button-sm snapshot-view-btn" data-idx="${idx}">View / Restore</button></td></tr>`;
+      return `<tr>
+        <td>${idx + 1}</td><td>${s.taken_at || "?"}</td><td>${s.taken_by || "system"}</td><td>${keys || "empty"}</td>
+        <td class="table-actions">
+          <button type="button" class="ghost-button-sm snapshot-view-btn" data-idx="${idx}">View / Restore</button>
+          <button type="button" class="ghost-button-sm snapshot-delete-btn" data-idx="${idx}">Delete</button>
+        </td>
+      </tr>`;
     }).join("") + `</tbody></table>`;
   container.querySelectorAll(".snapshot-view-btn").forEach(btn => {
     btn.addEventListener("click", () => showSnapshotDetail(Number(btn.dataset.idx)));
+  });
+  container.querySelectorAll(".snapshot-delete-btn").forEach(btn => {
+    btn.addEventListener("click", () => deleteSnapshot(Number(btn.dataset.idx)));
   });
 }
 
@@ -515,6 +534,44 @@ async function submitDropdownForm(formId, statusId, settingKeys) {
     document.getElementById(statusId).textContent = JSON.stringify(results, null, 2);
     await refreshAdmin();
   } catch (err) { document.getElementById(statusId).textContent = err.message; }
+}
+
+async function deleteUser(userId, username) {
+  const secret = prompt(`Admin PIN / password required to delete user "${username}".`);
+  if (!secret) return;
+  if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
+  try {
+    await api(`/api/v1/admin/users/${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action_secret: secret }),
+    });
+    await refreshAdmin();
+  } catch (err) {
+    alert(`Delete user failed: ${err.message}`);
+  }
+}
+
+async function deleteSnapshot(idx) {
+  if (idx < 0 || idx >= state.snapshots.length) return;
+  const snap = state.snapshots[idx] || {};
+  const secret = prompt(`Admin PIN / password required to delete snapshot #${idx + 1}.`);
+  if (!secret) return;
+  if (!confirm(`Delete snapshot #${idx + 1} from ${snap.taken_at || "unknown time"}? This cannot be undone.`)) return;
+  try {
+    await api(`/api/v1/inverter/settings/snapshots/${encodeURIComponent(idx)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action_secret: secret }),
+    });
+    if (state.selectedSnapshotIndex === idx) {
+      state.selectedSnapshotIndex = -1;
+      document.getElementById("snapshot-detail")?.classList.add("hidden");
+    }
+    await refreshAdmin();
+  } catch (err) {
+    alert(`Delete snapshot failed: ${err.message}`);
+  }
 }
 
 /* ── Event listeners ───────────────────────────────────────────── */

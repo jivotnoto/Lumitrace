@@ -325,6 +325,12 @@ button:hover { filter: brightness(1.05); transform: translateY(-1px); }
   padding: 0.85rem 1rem; background: rgba(255,255,255,0.04);
   border-radius: 18px; border: 1px solid rgba(138,183,224,0.12);
 }
+.list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
 
 /* ── Live trend SVG ────────────────────────────────────────────── */
 #trend-chart {
@@ -688,6 +694,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .audit-table .status-ok { color: var(--ok); }
 .audit-table .status-fail { color: var(--danger); }
 .audit-table .detail-cell { white-space: normal; word-break: break-word; min-width: 200px; }
+.table-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 
 .sub-nav-group-label {
   flex-basis: 100%; padding: 0.5rem 0 0.15rem; font-size: 0.68rem; font-weight: 700;
@@ -907,6 +914,7 @@ textarea { min-height: 78px; }
 .details-list { gap: 0.35rem 0.55rem; }
 .plain-list { margin-top: 0.55rem; gap: 0.4rem; }
 .plain-list li { padding: 0.5rem 0.6rem; border-radius: 11px; }
+.list-row { gap: 0.45rem; }
 
 #trend-chart { height: 158px; border-radius: 13px; }
 .trend-filters {
@@ -1021,6 +1029,7 @@ textarea { min-height: 78px; }
 .audit-table th, .audit-table td { padding: 0.35rem 0.45rem; }
 .audit-table .mono { font-size: 0.7rem; }
 .audit-table .detail-cell { min-width: 150px; }
+.table-actions { gap: 0.25rem; }
 .sub-nav-group-label { padding: 0.3rem 0 0.1rem; font-size: 0.58rem; margin-top: 0.2rem; }
 
 .theme-switch { gap: 0.35rem; margin-bottom: 0.5rem; }

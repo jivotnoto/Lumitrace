@@ -144,6 +144,11 @@ class Database:
                 (username, password_hash, role, pin_hash, now, now),
             )
 
+    def delete_user(self, user_id: int) -> bool:
+        with self.connect() as conn:
+            cursor = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            return cursor.rowcount > 0
+
     def update_user_secrets(
         self,
         username: str,

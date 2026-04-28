@@ -1223,6 +1223,34 @@ async def list_settings_snapshots(
     return json.loads(raw) if raw else []
 
 
+@app.delete("/api/v1/inverter/settings/snapshots/{snapshot_index}")
+async def delete_settings_snapshot(
+    snapshot_index: int,
+    payload: dict[str, Any] = Body(default={}),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, Any]:
+    user = state.db.get_user_by_username(principal.username)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unknown user")
+    action_secret = str(payload.get("action_secret", ""))
+    if not (verify_secret(action_secret, user.get("action_pin_hash")) or verify_secret(action_secret, user.get("password_hash"))):
+        state.db.record_audit_event(principal.username, "delete_settings_snapshot_auth", "failure", {"snapshot_index": snapshot_index})
+        raise HTTPException(status_code=401, detail="PIN or password required")
+    raw = state.db.get_setting("inverter_settings_snapshots")
+    snapshots: list[dict[str, Any]] = json.loads(raw) if raw else []
+    if snapshot_index < 0 or snapshot_index >= len(snapshots):
+        raise HTTPException(status_code=404, detail="Snapshot not found")
+    removed = snapshots.pop(snapshot_index)
+    state.db.set_setting("inverter_settings_snapshots", snapshots)
+    state.db.record_audit_event(principal.username, "delete_settings_snapshot", "success", {
+        "snapshot_index": snapshot_index,
+        "snapshot_taken_at": removed.get("taken_at"),
+        "snapshot_taken_by": removed.get("taken_by"),
+    })
+    return {"status": "deleted", "snapshot_index": snapshot_index, "remaining": len(snapshots)}
+
+
 @app.get("/api/v1/inverter/settings/changelog")
 async def settings_changelog(
     limit: int = 50,
@@ -1232,7 +1260,7 @@ async def settings_changelog(
     """Return audit log entries for inverter setting changes."""
     _enforce_guest_read(principal)
     all_events = state.db.list_audit_events(limit=500)
-    setting_actions = {"command_auth", "command_blocked", "settings_snapshot", "snapshot_restore", "restore_factory_defaults"}
+    setting_actions = {"command_auth", "command_blocked", "settings_snapshot", "snapshot_restore", "delete_settings_snapshot", "restore_factory_defaults"}
     command_prefixes = {"set_", "toggle_", "restore_"}
     result = []
     for ev in all_events:
@@ -1651,6 +1679,39 @@ async def admin_create_user(
         raise HTTPException(status_code=409, detail="Username already exists") from exc
     state.db.record_audit_event(principal.username, "create_user", "success", {"username": username, "role": role})
     return {"status": "created"}
+
+
+@app.delete("/api/v1/admin/users/{user_id}")
+async def admin_delete_user(
+    user_id: int,
+    payload: dict[str, Any] = Body(default={}),
+    principal: Principal = Depends(require_role("admin")),
+    state: AppState = Depends(get_state),
+) -> dict[str, str]:
+    user = state.db.get_user_by_username(principal.username)
+    if not user:
+        raise HTTPException(status_code=401, detail="Unknown user")
+    action_secret = str(payload.get("action_secret", ""))
+    if not (verify_secret(action_secret, user.get("action_pin_hash")) or verify_secret(action_secret, user.get("password_hash"))):
+        state.db.record_audit_event(principal.username, "delete_user_auth", "failure", {"user_id": user_id})
+        raise HTTPException(status_code=401, detail="PIN or password required")
+    users = state.db.list_users()
+    target = next((item for item in users if int(item["id"]) == user_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target["username"] == principal.username:
+        raise HTTPException(status_code=400, detail="You cannot delete your own active account")
+    admin_count = sum(1 for item in users if item.get("role") == "admin")
+    if target.get("role") == "admin" and admin_count <= 1:
+        raise HTTPException(status_code=400, detail="Cannot delete the last admin user")
+    if not state.db.delete_user(user_id):
+        raise HTTPException(status_code=404, detail="User not found")
+    state.db.record_audit_event(principal.username, "delete_user", "success", {
+        "deleted_user_id": user_id,
+        "deleted_username": target["username"],
+        "deleted_role": target["role"],
+    })
+    return {"status": "deleted"}
 
 
 @app.put("/api/v1/account/secrets")
