@@ -42,6 +42,7 @@
         <nav class="sub-nav">
           <span class="sub-nav-group-label">Inverter</span>
           <a href="#overview-section" class="sub-nav-link">Overview</a>
+          <a href="#snapshots-section" class="sub-nav-link">Snapshots</a>
           <a href="#output-section" class="sub-nav-link">Output Setting</a>
           <a href="#battery-params-section" class="sub-nav-link">Battery Parameters</a>
           <a href="#enable-section" class="sub-nav-link">Enable/Disable</a>
@@ -49,7 +50,6 @@
           <a href="#defaults-section" class="sub-nav-link">Factory Defaults</a>
           <span class="sub-nav-group-label">Battery</span>
           <a href="#battery-profile-section" class="sub-nav-link">Battery Profile</a>
-          <a href="#snapshots-section" class="sub-nav-link">Snapshots</a>
           <span class="sub-nav-group-label">Users</span>
           <a href="#users-section" class="sub-nav-link">Users &amp; Account</a>
           <span class="sub-nav-group-label">System</span>
@@ -103,7 +103,7 @@
       <!-- BATTERY PARAMETERS SETTING -->
       <section class="panel" id="battery-params-section">
         <div class="panel-header"><div><p class="panel-kicker">Battery Parameters Setting</p><h2>Charging, Cutoff & Equalization</h2></div><p>Admin + PIN protected</p></div>
-        <div class="admin-split">
+        <div class="admin-triple-grid">
           <article class="admin-section-card">
             <h3 class="section-subtitle">Type & Charger Priority</h3>
             <form id="battery-type-form" class="stacked">
@@ -115,6 +115,19 @@
               <button type="submit">Apply Battery Type & Charger</button>
             </form>
             <pre id="battery-type-status" class="code-block"></pre>
+          </article>
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Pylon SOC Thresholds</h3>
+            <form id="battery-capacity-form" class="stacked">
+              <div class="form-grid two-col">
+                <label><span>Back to Grid Capacity</span><select name="back_to_grid_capacity" id="back-to-grid-capacity-select"></select></label>
+                <label><span>Back to Discharge Capacity</span><select name="back_to_discharge_capacity" id="back-to-discharge-capacity-select"></select></label>
+                <label><span>Battery Cut-off Capacity</span><select name="battery_cutoff_capacity" id="battery-cutoff-capacity-select"></select></label>
+              </div>
+              <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+              <button type="submit">Apply SOC Thresholds</button>
+            </form>
+            <pre id="battery-capacity-status" class="code-block"></pre>
           </article>
           <article class="admin-section-card">
             <h3 class="section-subtitle">Voltage & Current Limits</h3>
@@ -240,7 +253,16 @@
           <div><p class="panel-kicker">Settings History</p><h2>Snapshots & Restore</h2></div>
           <div class="action-group"><button type="button" id="take-snapshot-btn">Take Snapshot Now</button></div>
         </div>
-        <div id="snapshots-list" class="plain-list"></div>
+        <div class="admin-split">
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Saved Settings Snapshots</h3>
+            <div id="snapshots-list" class="plain-list"></div>
+          </article>
+          <article class="admin-section-card">
+            <h3 class="section-subtitle">Settings Change History</h3>
+            <div id="settings-history-list" class="plain-list"></div>
+          </article>
+        </div>
         <div id="snapshot-detail" class="admin-section-card inline-top-gap hidden">
           <div class="panel-header"><div><h3 id="snapshot-detail-title">Snapshot Details</h3></div></div>
           <div id="snapshot-detail-cards" class="stats-grid compact-stats"></div>

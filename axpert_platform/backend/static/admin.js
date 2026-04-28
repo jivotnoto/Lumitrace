@@ -11,6 +11,7 @@ const state = {
   equalization: {},
   ledData: {},
   snapshots: [],
+  settingsHistory: [],
   selectedSnapshotIndex: -1,
 };
 
@@ -154,9 +155,12 @@ function renderCurrentBatterySettings(payload) {
     ac_input_range: "AC Input Range", machine_type: "Machine Type",
     ac_output_voltage: "Output Voltage", ac_output_frequency: "Output Frequency",
     battery_nominal_voltage: "Battery Nominal V", battery_recharge_voltage: "Recharge Voltage",
+    battery_recharge_capacity: "Back to Grid Capacity",
+    battery_redischarge_capacity: "Back to Discharge Capacity",
+    battery_cutoff_capacity: "Battery Cut-off Capacity",
   };
   const enumLabels = {
-    battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium" },
+    battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium", "3": "Pylon", "4": "Weco", "5": "Soltaro", "6": "BAK", "7": "LG Resu", "8": "BYD" },
     output_source_priority: { "0": "Utility Solar Battery", "1": "Solar Utility Battery", "2": "Solar Battery Utility" },
     charger_source_priority: { "0": "Utility first", "1": "Solar first", "2": "Solar+Utility", "3": "Solar only" },
     ac_input_range: { "0": "Appliance", "1": "UPS" },
@@ -166,6 +170,7 @@ function renderCurrentBatterySettings(payload) {
     max_ac_charging_current: " A", max_charging_current: " A",
     ac_output_voltage: " V", ac_output_frequency: " Hz",
     battery_nominal_voltage: " V", battery_recharge_voltage: " V",
+    battery_recharge_capacity: " %", battery_redischarge_capacity: " %", battery_cutoff_capacity: " %",
   };
   document.getElementById("battery-current-cards").innerHTML = Object.entries(cfg).map(([k, v]) => {
     const label = settingLabels[k] || titleCase(k);
@@ -191,6 +196,9 @@ function renderInverterSettingOptions(options) {
     output_frequency: "output-frequency-select",
     battery_equalization: "battery-equalization-select",
     battery_equalization_realtime: "battery-equalization-realtime-select",
+    back_to_grid_capacity: "back-to-grid-capacity-select",
+    back_to_discharge_capacity: "back-to-discharge-capacity-select",
+    battery_cutoff_capacity: "battery-cutoff-capacity-select",
   };
   Object.entries(mapping).forEach(([k, id]) => {
     const sel = document.getElementById(id);
@@ -216,7 +224,9 @@ function renderNumericSettings(specs) {
   };
   // Only show non-equalization numeric settings here
   const eqKeys = ["set_equalization_voltage", "set_equalization_time", "set_equalization_timeout", "set_equalization_period", "set_equalization_max_current"];
-  grid.innerHTML = Object.entries(specs).filter(([key]) => !eqKeys.includes(key)).map(([key, spec]) => `
+  const pylonManagedVoltageKeys = ["set_battery_bulk_voltage", "set_battery_float_voltage", "set_battery_cutoff_voltage"];
+  const batteryType = String(state.currentBatterySettings?.configured?.battery_type ?? "");
+  grid.innerHTML = Object.entries(specs).filter(([key]) => !eqKeys.includes(key) && !(batteryType === "3" && pylonManagedVoltageKeys.includes(key))).map(([key, spec]) => `
     <label>
       <span>${labels[key] || titleCase(key)} (${spec.unit})</span>
       <input type="number" name="${key}" min="${spec.min}" max="${spec.max}" step="${spec.step}" placeholder="${spec.min}–${spec.max} ${spec.unit}">
@@ -302,6 +312,25 @@ function renderSnapshots(snapshots) {
   });
 }
 
+function renderSettingsHistory(events) {
+  state.settingsHistory = events || [];
+  const container = document.getElementById("settings-history-list");
+  if (!container) return;
+  if (!state.settingsHistory.length) {
+    container.innerHTML = "<p>No settings changes recorded yet.</p>";
+    return;
+  }
+  container.innerHTML = `<table class="audit-table"><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Status</th></tr></thead><tbody>` +
+    state.settingsHistory.slice(0, 20).map((event) => `
+      <tr>
+        <td>${event.created_at || event.timestamp || "?"}</td>
+        <td>${event.actor || event.username || event.principal || "system"}</td>
+        <td>${titleCase(event.action || "event")}</td>
+        <td>${event.status || "n/a"}</td>
+      </tr>
+    `).join("") + `</tbody></table>`;
+}
+
 function showSnapshotDetail(idx) {
   state.selectedSnapshotIndex = idx;
   const snap = state.snapshots[idx];
@@ -313,13 +342,20 @@ function showSnapshotDetail(idx) {
   const flags = snap.flags || {};
   const eq = snap.equalization || {};
   const enumLabels = {
-    battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium" },
+    battery_type: { "0": "AGM", "1": "Flooded", "2": "User/Lithium", "3": "Pylon", "4": "Weco", "5": "Soltaro", "6": "BAK", "7": "LG Resu", "8": "BYD" },
     output_source_priority: { "0": "Utility Solar Battery", "1": "Solar Utility Battery", "2": "Solar Battery Utility" },
     charger_source_priority: { "0": "Utility", "1": "Solar", "2": "Solar+Utility", "3": "Solar only" },
     ac_input_range: { "0": "Appliance", "1": "UPS" },
   };
+  const unitSuffixes = {
+    battery_cutoff_voltage: " V", battery_bulk_voltage: " V", battery_float_voltage: " V",
+    battery_recharge_voltage: " V", battery_recharge_capacity: " %",
+    battery_redischarge_capacity: " %", battery_cutoff_capacity: " %",
+    max_ac_charging_current: " A", max_charging_current: " A",
+    ac_output_voltage: " V", ac_output_frequency: " Hz",
+  };
   let cards = Object.entries(cfg).map(([k, v]) => {
-    const display = enumLabels[k]?.[String(v)] ?? v ?? "n/a";
+    const display = enumLabels[k]?.[String(v)] ?? ((v != null ? String(v) : "n/a") + (unitSuffixes[k] || ""));
     return `<article class="stat-card compact-stat"><span>${titleCase(k)}</span><strong>${display}</strong></article>`;
   }).join("");
   if (Object.keys(eq).length) {
@@ -341,8 +377,17 @@ function syncDropdownsFromConfig() {
     ac_input_range: "ac-input-range-select",
     output_source_priority: "output-source-priority-select",
     charger_source_priority: "charger-source-priority-select",
+    back_to_grid_capacity: "back-to-grid-capacity-select",
+    back_to_discharge_capacity: "back-to-discharge-capacity-select",
+    battery_cutoff_capacity: "battery-cutoff-capacity-select",
   };
-  Object.entries(mapping).forEach(([k, id]) => { const sel = document.getElementById(id); if (sel && cfg[k] != null) sel.value = String(cfg[k]); });
+  const valueMap = {
+    ...cfg,
+    back_to_grid_capacity: cfg.battery_recharge_capacity,
+    back_to_discharge_capacity: cfg.battery_redischarge_capacity,
+    battery_cutoff_capacity: cfg.battery_cutoff_capacity,
+  };
+  Object.entries(mapping).forEach(([k, id]) => { const sel = document.getElementById(id); if (sel && valueMap[k] != null) sel.value = String(valueMap[k]); });
   // Sync output voltage dropdown: match nearest configured value
   const ovSel = document.getElementById("output-voltage-select");
   if (ovSel && cfg.ac_output_voltage != null) {
@@ -403,25 +448,42 @@ function renderOperationsSummary() {
 
 /* ── Data loading ──────────────────────────────────────────────── */
 async function refreshAdmin() {
-  try {
-    const [users, tlsStatus, licenseStatus, config, batteryProfile, batteryPresets, currentBattery, inverterOptions, numericOptions, flagData, equalization, ledData, snapshots, bmsConfig] = await Promise.all([
-      api("/api/v1/admin/users"), api("/api/v1/security/tls"), api("/api/v1/license/status"), api("/api/v1/config"),
-      api("/api/v1/battery/profile"), api("/api/v1/battery/presets"),
-      api("/api/v1/battery/settings/current"), api("/api/v1/inverter/settings/options"), api("/api/v1/inverter/settings/numeric"),
-      api("/api/v1/inverter/settings/flags"), api("/api/v1/inverter/settings/equalization"),
-      api("/api/v1/inverter/settings/led"), api("/api/v1/inverter/settings/snapshots"),
-      api("/api/v1/bms/config"),
-    ]);
-    renderUsers(users); renderTlsStatus(tlsStatus); renderLicenseInfo(licenseStatus); renderConfig(config);
-    renderBatteryTemplate(batteryProfile); renderBatteryPresets(batteryPresets); renderCurrentBatterySettings(currentBattery);
-    renderInverterSettingOptions(inverterOptions); renderNumericSettings(numericOptions);
-    renderFlags(flagData); renderEqualization(equalization); renderLed(ledData);
-    renderSnapshots(snapshots); renderBmsConfigSummary(bmsConfig);
-  } catch (e) {
-    renderUsers([]); renderTlsStatus({ detail: e.message || "Admin access required" }); renderLicenseInfo({});
-    renderBatteryPresets([]); renderCurrentBatterySettings({ configured: {}, live: {} }); renderInverterSettingOptions({}); renderNumericSettings({});
-    renderFlags({}); renderEqualization({}); renderLed({}); renderSnapshots([]); renderBmsConfigSummary({});
-  }
+  const requests = {
+    users: api("/api/v1/admin/users"),
+    tlsStatus: api("/api/v1/security/tls"),
+    licenseStatus: api("/api/v1/license/status"),
+    config: api("/api/v1/config"),
+    batteryProfile: api("/api/v1/battery/profile"),
+    batteryPresets: api("/api/v1/battery/presets"),
+    currentBattery: api("/api/v1/battery/settings/current"),
+    inverterOptions: api("/api/v1/inverter/settings/options"),
+    numericOptions: api("/api/v1/inverter/settings/numeric"),
+    flagData: api("/api/v1/inverter/settings/flags"),
+    equalization: api("/api/v1/inverter/settings/equalization"),
+    ledData: api("/api/v1/inverter/settings/led"),
+    snapshots: api("/api/v1/inverter/settings/snapshots"),
+    settingsHistory: api("/api/v1/inverter/settings/changelog"),
+    bmsConfig: api("/api/v1/bms/config"),
+  };
+  const entries = Object.entries(requests);
+  const settled = await Promise.allSettled(entries.map(([, request]) => request));
+  const data = Object.fromEntries(entries.map(([key], index) => [key, settled[index].status === "fulfilled" ? settled[index].value : null]));
+
+  renderUsers(data.users || []);
+  renderTlsStatus(data.tlsStatus || { detail: "Admin access required" });
+  renderLicenseInfo(data.licenseStatus || {});
+  renderConfig(data.config || {});
+  renderBatteryTemplate(data.batteryProfile || {});
+  renderBatteryPresets(data.batteryPresets || []);
+  renderCurrentBatterySettings(data.currentBattery || { configured: {}, live: {} });
+  renderInverterSettingOptions(data.inverterOptions || {});
+  renderNumericSettings(data.numericOptions || {});
+  renderFlags(data.flagData || {});
+  renderEqualization(data.equalization || {});
+  renderLed(data.ledData || {});
+  renderSnapshots(data.snapshots || []);
+  renderSettingsHistory(data.settingsHistory || []);
+  renderBmsConfigSummary(data.bmsConfig || {});
 }
 
 async function refreshSession() {
@@ -434,10 +496,16 @@ async function submitDropdownForm(formId, statusId, settingKeys) {
   const fd = new FormData(form);
   const actionSecret = String(fd.get("action_secret") || "");
   const cfg = state.currentBatterySettings?.configured || {};
+  const currentValues = {
+    ...cfg,
+    back_to_grid_capacity: cfg.battery_recharge_capacity,
+    back_to_discharge_capacity: cfg.battery_redischarge_capacity,
+    battery_cutoff_capacity: cfg.battery_cutoff_capacity,
+  };
   const pending = settingKeys.map(k => {
     const v = String(fd.get(k) || "");
     const opt = (state.inverterSettingOptions[k] || []).find(i => String(i.value) === v);
-    if (!opt || String(cfg[k] ?? "") === v) return null;
+    if (!opt || String(currentValues[k] ?? "") === v) return null;
     return opt;
   }).filter(Boolean);
   if (!pending.length) { document.getElementById(statusId).textContent = "No changes to apply."; return; }
@@ -470,6 +538,12 @@ document.getElementById("output-settings-form").addEventListener("submit", async
 document.getElementById("battery-type-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   await submitDropdownForm("battery-type-form", "battery-type-status", ["battery_type", "charger_source_priority"]);
+});
+
+// Pylon / lithium SOC threshold form
+document.getElementById("battery-capacity-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  await submitDropdownForm("battery-capacity-form", "battery-capacity-status", ["back_to_grid_capacity", "back_to_discharge_capacity", "battery_cutoff_capacity"]);
 });
 
 // Numeric voltage/current form

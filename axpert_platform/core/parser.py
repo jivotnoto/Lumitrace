@@ -133,6 +133,9 @@ def parse_rated_information(raw: str) -> dict[str, Any]:
             "output_source_priority": 15,
             "charger_source_priority": 16,
             "machine_type": 18,
+            "battery_recharge_capacity": 27,
+            "battery_redischarge_capacity": 28,
+            "battery_cutoff_capacity": 29,
         }
     else:
         offsets = {
@@ -150,6 +153,9 @@ def parse_rated_information(raw: str) -> dict[str, Any]:
             "output_source_priority": 16,
             "charger_source_priority": 17,
             "machine_type": 19,
+            "battery_recharge_capacity": 28,
+            "battery_redischarge_capacity": 29,
+            "battery_cutoff_capacity": 30,
         }
 
     data: dict[str, Any] = {}
@@ -181,6 +187,9 @@ def parse_rated_information(raw: str) -> dict[str, Any]:
         data["charger_source_priority"] = parts[offsets["charger_source_priority"]]
     if len(parts) > offsets["machine_type"]:
         data["machine_type"] = parts[offsets["machine_type"]]
+    for key in ("battery_recharge_capacity", "battery_redischarge_capacity", "battery_cutoff_capacity"):
+        if len(parts) > offsets[key]:
+            data[key] = int(float(parts[offsets[key]]))
     return data
 
 

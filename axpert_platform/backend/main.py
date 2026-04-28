@@ -176,6 +176,27 @@ BMS_PROTOCOL_OPTIONS = [
         "description": "Bluetooth LE transport for JBD-style battery modules (host-side Linux adapter).",
     },
 ]
+
+
+def _percentage_setting_options(
+    _label_prefix: str,
+    command_name: str,
+    command_prefix: str,
+    min_value: int,
+    max_value: int,
+    step: int = 5,
+) -> list[dict[str, str]]:
+    return [
+        {
+            "label": f"{value}%",
+            "value": str(value),
+            "command_name": command_name,
+            "command": f"{command_prefix}{value:03d}",
+        }
+        for value in range(min_value, max_value + 1, step)
+    ]
+
+
 WRITE_COMMANDS = {
     "set_ac_input_range": ["PGR00", "PGR01"],
     "set_output_source_priority": ["POP00", "POP01", "POP02"],
@@ -199,6 +220,10 @@ WRITE_COMMANDS = {
     # Battery equalization
     "set_battery_equalization": ["PBEQE", "PBEQD"],
     "set_battery_equalization_realtime": ["PBEQRE", "PBEQRD"],
+    # Lithium/BMS percentage thresholds
+    "set_back_to_grid_capacity": [item["command"] for item in _percentage_setting_options("Back to grid", "set_back_to_grid_capacity", "PBCC", 5, 95)],
+    "set_back_to_discharge_capacity": [item["command"] for item in _percentage_setting_options("Back to discharge", "set_back_to_discharge_capacity", "PBDC", 10, 100)],
+    "set_battery_cutoff_capacity": [item["command"] for item in _percentage_setting_options("Battery cut-off", "set_battery_cutoff_capacity", "PSDC", 0, 90)],
     # Restore factory defaults
     "restore_factory_defaults": ["PF"],
 }
@@ -300,6 +325,9 @@ INVERTER_SETTING_OPTIONS = {
         {"label": "Disabled", "value": "0", "command_name": "set_battery_equalization_realtime", "command": "PBEQRD"},
         {"label": "Activate now", "value": "1", "command_name": "set_battery_equalization_realtime", "command": "PBEQRE"},
     ],
+    "back_to_grid_capacity": _percentage_setting_options("Back to grid", "set_back_to_grid_capacity", "PBCC", 5, 95),
+    "back_to_discharge_capacity": _percentage_setting_options("Back to discharge", "set_back_to_discharge_capacity", "PBDC", 10, 100),
+    "battery_cutoff_capacity": _percentage_setting_options("Battery cut-off", "set_battery_cutoff_capacity", "PSDC", 0, 90),
 }
 MQTT_CONFIG_KEY = "mqtt_config"
 MOSQUITTO_CONFIG_DIR = settings.data_dir / "mosquitto-config"
@@ -650,6 +678,9 @@ def current_battery_settings_from_snapshot(snapshot: dict[str, Any] | None) -> d
             "ac_output_frequency": rated.get("ac_output_frequency", metrics.get("ac_output_frequency")),
             "battery_nominal_voltage": rated.get("battery_nominal_voltage", metrics.get("battery_nominal_voltage")),
             "battery_recharge_voltage": rated.get("battery_recharge_voltage", metrics.get("battery_recharge_voltage")),
+            "battery_recharge_capacity": rated.get("battery_recharge_capacity", metrics.get("battery_recharge_capacity")),
+            "battery_redischarge_capacity": rated.get("battery_redischarge_capacity", metrics.get("battery_redischarge_capacity")),
+            "battery_cutoff_capacity": rated.get("battery_cutoff_capacity", metrics.get("battery_cutoff_capacity")),
             "machine_type": rated.get("machine_type", metrics.get("machine_type")),
         },
         "live": {
@@ -1201,7 +1232,7 @@ async def settings_changelog(
     """Return audit log entries for inverter setting changes."""
     _enforce_guest_read(principal)
     all_events = state.db.list_audit_events(limit=500)
-    setting_actions = {"command_auth", "command_blocked", "settings_snapshot", "restore_factory_defaults"}
+    setting_actions = {"command_auth", "command_blocked", "settings_snapshot", "snapshot_restore", "restore_factory_defaults"}
     command_prefixes = {"set_", "toggle_", "restore_"}
     result = []
     for ev in all_events:
@@ -1252,6 +1283,9 @@ async def restore_settings_snapshot(
         "ac_input_range": "ac_input_range",
         "battery_type": "battery_type",
         "charger_source_priority": "charger_source_priority",
+        "battery_recharge_capacity": "back_to_grid_capacity",
+        "battery_redischarge_capacity": "back_to_discharge_capacity",
+        "battery_cutoff_capacity": "battery_cutoff_capacity",
     }
     for cfg_key, option_key in dropdown_map.items():
         value = cfg.get(cfg_key)
@@ -2030,4 +2064,5 @@ async def inverter_command(
         response = await state.poller.execute_command(CommandRequest(command=raw_command, payload=payload, actor=principal.username))
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    state.db.record_audit_event(principal.username, command_name, "success", {"command": raw_command, "response": response})
     return {"status": "ok", "response": response}
