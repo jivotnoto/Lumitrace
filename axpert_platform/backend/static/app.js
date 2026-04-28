@@ -7,6 +7,7 @@ const state = {
   nightTariffFormHasFocus: false,
   systemStatus: { last_error: null },
   latestSnapshot: null,
+  batteryProfile: null,
   recentEvents: [],
   runtimeEventState: { initialized: false, lastMode: null, lastChargeState: "idle", lowBatteryActive: false, fullBatteryActive: false, lastEventKey: null },
   trendWindow: 60,
@@ -87,6 +88,25 @@ function formatEnergy(value) {
   return `${Number(value).toFixed(2)} kWh`;
 }
 
+function formatWatts(value) {
+  const numeric = Number(value || 0);
+  if (!Number.isFinite(numeric)) return "--";
+  const abs = Math.abs(numeric);
+  if (abs >= 10000) return `${(numeric / 1000).toFixed(1)} kW`;
+  if (abs >= 1000) return `${(numeric / 1000).toFixed(abs >= 3000 ? 0 : 1)} kW`;
+  return `${Math.round(numeric)} W`;
+}
+
+function formatDuration(hours) {
+  if (!Number.isFinite(hours) || hours <= 0) return "n/a";
+  if (hours > 96) return ">4 days";
+  const wholeHours = Math.floor(hours);
+  const minutes = Math.round((hours - wholeHours) * 60);
+  if (wholeHours <= 0) return `~${Math.max(1, minutes)}m`;
+  if (minutes >= 60) return `~${wholeHours + 1}h`;
+  return minutes > 0 ? `~${wholeHours}h ${minutes}m` : `~${wholeHours}h`;
+}
+
 function prioritizeMetricEntries(metrics, priorityKeys, limit = 10) {
   const entries = Object.entries(metrics || {});
   const ordered = [
@@ -102,6 +122,7 @@ const FULL_BATTERY_THRESHOLD = 95;
 const FULL_BATTERY_RESET_THRESHOLD = 90;
 const ACTIVE_CHARGE_CURRENT_THRESHOLD = 2;
 const ACTIVE_DISCHARGE_CURRENT_THRESHOLD = 2;
+const ACTIVE_BATTERY_POWER_THRESHOLD = 35;
 const MAX_RUNTIME_EVENTS = 8;
 const OUTPUT_SOURCE_LABELS = { "0": "Utility Solar Battery", "1": "Solar Utility Battery", "2": "Solar Battery Utility" };
 const CHARGER_SOURCE_LABELS = { "0": "Utility First", "1": "Solar First", "2": "Solar + Utility", "3": "Only Solar" };
@@ -275,60 +296,68 @@ function renderSummary(snapshot) {
 
 function updateBatteryPanel(snapshot) {
   const metrics = snapshot?.metrics || {};
+  const rated = snapshot?.static_info?.rated_information || {};
   const alerts = snapshot?.alerts || {};
+  const batteryProfile = state.batteryProfile || {};
+  const profileComputed = batteryProfile.computed || {};
   const voltage = numValue(metrics.battery_voltage);
   const chargeCurrent = numValue(metrics.battery_charging_current);
   const dischargeCurrent = numValue(metrics.battery_discharge_current);
   const chargePower = numValue(metrics.battery_charging_power) ?? (voltage !== null && chargeCurrent !== null ? voltage * chargeCurrent : null);
   const dischargePower = numValue(metrics.battery_discharge_power) ?? (voltage !== null && dischargeCurrent !== null ? voltage * dischargeCurrent : null);
-  const soc = Number(metrics.battery_capacity || 0);
+  const socValue = numValue(metrics.battery_capacity);
+  const soc = socValue ?? 0;
   const circumference = 301.44;
   const offset = circumference - ((Math.max(0, Math.min(100, soc)) / 100) * circumference);
   document.getElementById("battery-ring").style.strokeDashoffset = String(offset);
-  document.getElementById("battery-percent").textContent = Number.isFinite(soc) && soc > 0 ? `${soc}%` : "n/a";
+  document.getElementById("battery-percent").textContent = socValue !== null ? `${Math.round(soc)}%` : "n/a";
   document.getElementById("battery-voltage").textContent = formatMetric(metrics.battery_voltage, "V");
   document.getElementById("battery-charge-current").textContent = formatMetric(metrics.battery_charging_current, "A");
-  document.getElementById("battery-charge-power").textContent = chargePower === null ? "n/a" : `${chargePower.toFixed(0)} W`;
+  document.getElementById("battery-charge-power").textContent = chargePower === null ? "n/a" : formatWatts(chargePower);
   document.getElementById("battery-discharge-current").textContent = formatMetric(metrics.battery_discharge_current, "A");
-  document.getElementById("battery-discharge-power").textContent = dischargePower === null ? "n/a" : `${dischargePower.toFixed(0)} W`;
-  document.getElementById("battery-targets").textContent =
-    `${formatMetric(metrics.battery_cutoff_voltage, "V")} / ${formatMetric(metrics.battery_bulk_voltage, "V")} / ${formatMetric(metrics.battery_float_voltage, "V")}`;
+  document.getElementById("battery-discharge-power").textContent = dischargePower === null ? "n/a" : formatWatts(dischargePower);
+  const batteryTargetsLabel = document.getElementById("battery-targets-label");
+  const cutoffCapacity = rated.battery_cutoff_capacity ?? metrics.battery_cutoff_capacity;
+  const rechargeCapacity = rated.battery_recharge_capacity ?? metrics.battery_recharge_capacity;
+  const redischargeCapacity = rated.battery_redischarge_capacity ?? metrics.battery_redischarge_capacity;
+  const capacityTargets = [cutoffCapacity, rechargeCapacity, redischargeCapacity]
+    .map((value) => numValue(value))
+    .filter((value) => value !== null);
+  if (capacityTargets.length) {
+    if (batteryTargetsLabel) batteryTargetsLabel.textContent = "Cutoff / Grid / Discharge";
+    document.getElementById("battery-targets").textContent =
+      `${formatMetric(cutoffCapacity, "%")} / ${formatMetric(rechargeCapacity, "%")} / ${formatMetric(redischargeCapacity, "%")}`;
+  } else {
+    if (batteryTargetsLabel) batteryTargetsLabel.textContent = "Cutoff / Bulk / Float";
+    document.getElementById("battery-targets").textContent =
+      `${formatMetric(rated.battery_cutoff_voltage ?? metrics.battery_cutoff_voltage, "V")} / ${formatMetric(rated.battery_bulk_voltage ?? metrics.battery_bulk_voltage, "V")} / ${formatMetric(rated.battery_float_voltage ?? metrics.battery_float_voltage, "V")}`;
+  }
   document.getElementById("battery-mode").textContent = describeOperatingMode(alerts.mode);
 
-  // Battery time estimate — show time to empty (discharging) or time to full (charging)
   const battTimeLabel = document.getElementById("battery-time-label");
   const battTimeValue = document.getElementById("battery-time-value");
-  const nominalVoltage = numValue(metrics.battery_nominal_voltage) || 48;
-  // Estimate usable Wh from nominal voltage (typical: 48V × 100Ah = 4800Wh)
-  const maxChargingCurrent = numValue(metrics.max_charging_current) || 100;
-  const packWhEstimate = nominalVoltage * maxChargingCurrent;
-  const discharging = dischargeCurrent > 0 && chargeCurrent <= 0;
-  const charging = chargeCurrent > 0 && dischargeCurrent <= 0;
-  if (discharging && dischargePower > 0 && soc > 0) {
-    // Reserve ~10% SOC as floor (inverter cuts off at low-voltage threshold)
-    const minSoc = 10;
-    const usableSoc = Math.max(soc - minSoc, 0);
-    const usableWh = (usableSoc / 100) * packWhEstimate;
-    const hoursLeft = usableWh / dischargePower;
+  const profileEnergyKwh = numValue(profileComputed.estimated_pack_energy_kwh);
+  const profileAh = numValue(batteryProfile.total_ah);
+  const nominalVoltage = numValue(rated.battery_nominal_voltage) || numValue(metrics.battery_nominal_voltage) || numValue(profileComputed.nominal_pack_voltage) || voltage || 48;
+  const packWhEstimate = profileEnergyKwh && profileEnergyKwh > 0
+    ? profileEnergyKwh * 1000
+    : (profileAh && nominalVoltage ? profileAh * nominalVoltage : null);
+  const netBatteryPower = (chargePower || 0) - (dischargePower || 0);
+  const cutoffSoc = numValue(cutoffCapacity) ?? numValue(batteryProfile.daily_reserve_soc_percent) ?? 10;
+  const targetSoc = numValue(batteryProfile.daily_target_max_soc_percent) ?? 100;
+  if (packWhEstimate && socValue !== null && netBatteryPower <= -ACTIVE_BATTERY_POWER_THRESHOLD && soc > cutoffSoc) {
+    const usableWh = ((soc - cutoffSoc) / 100) * packWhEstimate;
+    const hoursLeft = usableWh / Math.abs(netBatteryPower);
     battTimeLabel.textContent = "Time to Empty";
-    if (hoursLeft >= 1) {
-      battTimeValue.textContent = `~${Math.floor(hoursLeft)}h ${Math.round((hoursLeft % 1) * 60)}m`;
-    } else {
-      battTimeValue.textContent = `~${Math.round(hoursLeft * 60)}m`;
-    }
-  } else if (charging && chargePower > 0 && soc < 100) {
-    const remainingSoc = 100 - soc;
-    const remainingWh = (remainingSoc / 100) * packWhEstimate;
-    const hoursLeft = remainingWh / chargePower;
-    battTimeLabel.textContent = "Time to Full";
-    if (hoursLeft >= 1) {
-      battTimeValue.textContent = `~${Math.floor(hoursLeft)}h ${Math.round((hoursLeft % 1) * 60)}m`;
-    } else {
-      battTimeValue.textContent = `~${Math.round(hoursLeft * 60)}m`;
-    }
+    battTimeValue.textContent = formatDuration(hoursLeft);
+  } else if (packWhEstimate && socValue !== null && netBatteryPower >= ACTIVE_BATTERY_POWER_THRESHOLD && soc < targetSoc) {
+    const remainingWh = ((targetSoc - soc) / 100) * packWhEstimate;
+    const hoursLeft = remainingWh / netBatteryPower;
+    battTimeLabel.textContent = targetSoc >= 100 ? "Time to Full" : `Time to ${targetSoc}%`;
+    battTimeValue.textContent = formatDuration(hoursLeft);
   } else {
-    battTimeLabel.textContent = "Battery Estimate";
-    battTimeValue.textContent = "Idle";
+    battTimeLabel.textContent = packWhEstimate ? "Battery Flow" : "Battery Estimate";
+    battTimeValue.textContent = Math.abs(netBatteryPower) >= ACTIVE_BATTERY_POWER_THRESHOLD ? formatWatts(netBatteryPower) : "Idle";
   }
 }
 
@@ -630,11 +659,11 @@ function renderNotifications() {
 function drawTrendChart() {
   const chart = document.getElementById("trend-chart");
   const width = 800;
-  const height = 220;
-  const padTop = 14;
-  const padBottom = 24;
-  const padLeft = 52;
-  const padRight = 10;
+  const height = 240;
+  const padTop = 18;
+  const padBottom = 34;
+  const padLeft = 58;
+  const padRight = 18;
   const history = state.history.slice(-Math.max(10, Number(state.trendWindow) || 60));
   if (!history.length) {
     chart.innerHTML = "";
@@ -682,7 +711,8 @@ function drawTrendChart() {
   }).join("");
 
   // X-axis time labels
-  const verticalStep = Math.max(1, Math.floor(history.length / 6));
+  const desiredTimeLabels = Math.min(4, Math.max(2, Math.floor(history.length / 12)));
+  const verticalStep = Math.max(1, Math.ceil(history.length / desiredTimeLabels));
   let verticalGrid = "";
   for (let index = 0; index < history.length; index += verticalStep) {
     const x = padLeft + (index / Math.max(history.length - 1, 1)) * drawableWidth;
@@ -691,7 +721,7 @@ function drawTrendChart() {
     if (ts) {
       const timePart = ts.includes("T") ? ts.split("T")[1]?.substring(0, 5) : ts.substring(11, 16);
       if (timePart) {
-        verticalGrid += `<text x="${x}" y="${height - padBottom + 14}" text-anchor="middle" class="trend-axis-label">${timePart}</text>`;
+        verticalGrid += `<text x="${x}" y="${height - padBottom + 20}" text-anchor="middle" class="trend-axis-label trend-time-label">${timePart}</text>`;
       }
     }
   }
@@ -705,7 +735,7 @@ function drawTrendChart() {
       const y = padTop + (1 - (Number(sample.metrics?.[seriesItem.key] || 0) / maxValue)) * drawableHeight;
       return `${x},${y}`;
     }).join(" ");
-    return `<polyline fill="none" stroke="${seriesItem.color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}" />`;
+    return `<polyline fill="none" stroke="${seriesItem.color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" points="${points}" />`;
   }).join("");
 
   chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
@@ -725,8 +755,8 @@ function updateTrendLegend(series, metrics) {
   if (!legend) return;
   legend.innerHTML = series.map((s) => {
     const val = metrics ? Number(metrics[s.key] || 0) : null;
-    const valStr = val !== null ? `${val} W` : "--";
-    return `<span><i class="legend-dot ${s.cls}"></i>${s.label} <strong class="trend-legend-val">${valStr}</strong></span>`;
+    const valStr = val !== null ? formatWatts(val) : "--";
+    return `<span class="trend-legend-item"><i class="legend-dot ${s.cls}"></i><span class="trend-legend-label">${s.label}</span><strong class="trend-legend-val">${valStr}</strong></span>`;
   }).join("");
 }
 
@@ -747,6 +777,16 @@ async function refreshStatistics() {
 async function refreshTotals() {
   const totals = await api("/api/v1/inverter/totals/today");
   renderTotals(totals.energy_kwh || {}, totals);
+}
+
+async function refreshBatteryContext() {
+  try {
+    const status = await api("/api/v1/bms/status");
+    state.batteryProfile = status.battery_profile || null;
+  } catch {
+    state.batteryProfile = await api("/api/v1/battery/profile").catch(() => null);
+  }
+  if (state.latestSnapshot) updateBatteryPanel(state.latestSnapshot);
 }
 
 async function refreshConfig() {
@@ -909,10 +949,11 @@ async function boot() {
     // Show only login form until authenticated
     return;
   }
-  await Promise.allSettled([refreshConfig(), refreshCurrent(), refreshStatistics(), refreshTotals(), refreshNightTariffAutomation()]);
+  await Promise.allSettled([refreshConfig(), refreshBatteryContext(), refreshCurrent(), refreshStatistics(), refreshTotals(), refreshNightTariffAutomation()]);
   setupWebsocket();
   window.setInterval(() => {
     refreshConfig().catch(() => undefined);
+    refreshBatteryContext().catch(() => undefined);
     refreshNightTariffAutomation().catch(() => undefined);
   }, 10000);
 }
