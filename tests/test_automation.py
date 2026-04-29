@@ -49,6 +49,21 @@ class NightTariffAutomationTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
 
+    async def test_manual_disabled_save_reverts_immediately_and_marks_state_disabled(self) -> None:
+        db = FakeSettingsDb()
+        db.set_setting(NightTariffAutomationService.STATE_KEY, {"was_enabled": True})
+        poller = SimpleNamespace(execute_command=AsyncMock(return_value="ACK"))
+        service = NightTariffAutomationService(db, poller)
+
+        success = await service.apply_disabled_revert(reason="automation_disabled_manual_save")
+
+        commands = [call.args[0].command for call in poller.execute_command.call_args_list]
+        state = json.loads(db.get_setting(NightTariffAutomationService.STATE_KEY))
+        self.assertTrue(success)
+        self.assertEqual(commands, ["POP02", "PCP03"])
+        self.assertFalse(state["was_enabled"])
+        self.assertEqual(db.audit_events[-1][3]["reason"], "automation_disabled_manual_save")
+
 
 if __name__ == "__main__":
     unittest.main()

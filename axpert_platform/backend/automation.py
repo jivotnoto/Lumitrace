@@ -149,6 +149,13 @@ class NightTariffAutomationService:
             },
         }
 
+    async def apply_disabled_revert(self, reason: str = "automation_disabled") -> bool:
+        success = await self._send_disabled_revert(reason)
+        state = self._read_json_setting(self.STATE_KEY)
+        state["was_enabled"] = False
+        self.db.set_setting(self.STATE_KEY, state)
+        return success
+
     async def _run(self) -> None:
         while True:
             try:
@@ -165,30 +172,7 @@ class NightTariffAutomationService:
         
         # When automation is disabled, send revert commands to safe defaults
         if was_enabled and not is_enabled:
-            _LOGGER.info("Night tariff automation disabled. Sending revert commands: POP02 (Solar Battery Utility) + PCP03 (Solar only)")
-            try:
-                for command in DISABLED_REVERT_COMMANDS:
-                    await self.poller.execute_command(
-                        CommandRequest(
-                            command=command,
-                            payload={"source": "night_tariff_automation", "action": "automation_disabled_revert"},
-                            actor="automation",
-                        )
-                    )
-                self.db.record_audit_event(
-                    "automation",
-                    "night_tariff_automation_disabled_revert",
-                    "success",
-                    {"commands": DISABLED_REVERT_COMMANDS, "reason": "automation_disabled"},
-                )
-            except Exception as exc:
-                _LOGGER.error(f"Failed to send revert commands on automation disable: {exc}")
-                self.db.record_audit_event(
-                    "automation",
-                    "night_tariff_automation_disabled_revert",
-                    "failure",
-                    {"error": str(exc), "commands": DISABLED_REVERT_COMMANDS},
-                )
+            await self.apply_disabled_revert()
         
         # Store current enabled state for next check
         state["was_enabled"] = is_enabled
@@ -294,6 +278,34 @@ class NightTariffAutomationService:
                 })
 
         return actions
+
+    async def _send_disabled_revert(self, reason: str) -> bool:
+        _LOGGER.info("Night tariff automation disabled. Sending revert commands: POP02 (Solar Battery Utility) + PCP03 (Solar only)")
+        try:
+            for command in DISABLED_REVERT_COMMANDS:
+                await self.poller.execute_command(
+                    CommandRequest(
+                        command=command,
+                        payload={"source": "night_tariff_automation", "action": "automation_disabled_revert"},
+                        actor="automation",
+                    )
+                )
+            self.db.record_audit_event(
+                "automation",
+                "night_tariff_automation_disabled_revert",
+                "success",
+                {"commands": DISABLED_REVERT_COMMANDS, "reason": reason},
+            )
+        except Exception as exc:
+            _LOGGER.error(f"Failed to send revert commands on automation disable: {exc}")
+            self.db.record_audit_event(
+                "automation",
+                "night_tariff_automation_disabled_revert",
+                "failure",
+                {"error": str(exc), "commands": DISABLED_REVERT_COMMANDS, "reason": reason},
+            )
+            return False
+        return True
 
     def _read_json_setting(self, key: str) -> dict[str, Any]:
         raw = self.db.get_setting(key)

@@ -928,6 +928,8 @@ async def set_night_tariff_automation(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     state.db.record_audit_event(principal.username, "set_night_tariff_automation", "success", config)
+    if "enabled" in clean_payload and not config["enabled"]:
+        await state.automation.apply_disabled_revert(reason="automation_disabled_manual_save")
     return state.automation.get_status()
 
 
