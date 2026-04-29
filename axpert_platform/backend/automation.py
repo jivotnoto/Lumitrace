@@ -43,6 +43,9 @@ CHARGER_SOURCE_COMMANDS = {
 }
 
 
+DISABLED_REVERT_COMMANDS = ["POP02", "PCP03"]
+
+
 class NightTariffAutomationService:
     CONFIG_KEY = "automation_night_tariff"
     STATE_KEY = "automation_night_tariff_state"
@@ -162,9 +165,9 @@ class NightTariffAutomationService:
         
         # When automation is disabled, send revert commands to safe defaults
         if was_enabled and not is_enabled:
-            _LOGGER.info("Night tariff automation disabled. Sending revert commands: POP01 (Solar Utility Battery) + PCP03 (Solar only)")
+            _LOGGER.info("Night tariff automation disabled. Sending revert commands: POP02 (Solar Battery Utility) + PCP03 (Solar only)")
             try:
-                for command in ["POP01", "PCP03"]:
+                for command in DISABLED_REVERT_COMMANDS:
                     await self.poller.execute_command(
                         CommandRequest(
                             command=command,
@@ -176,7 +179,7 @@ class NightTariffAutomationService:
                     "automation",
                     "night_tariff_automation_disabled_revert",
                     "success",
-                    {"commands": ["POP01", "PCP03"], "reason": "automation_disabled"},
+                    {"commands": DISABLED_REVERT_COMMANDS, "reason": "automation_disabled"},
                 )
             except Exception as exc:
                 _LOGGER.error(f"Failed to send revert commands on automation disable: {exc}")
@@ -184,7 +187,7 @@ class NightTariffAutomationService:
                     "automation",
                     "night_tariff_automation_disabled_revert",
                     "failure",
-                    {"error": str(exc), "commands": ["POP01", "PCP03"]},
+                    {"error": str(exc), "commands": DISABLED_REVERT_COMMANDS},
                 )
         
         # Store current enabled state for next check

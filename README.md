@@ -378,7 +378,7 @@ Features:
 - DST-aware scheduling for `Europe/Sofia` (summer/winter time)
 - Configurable summer and winter trigger times
 - Configurable output source priority (POP) and charger source priority (PCP) for night and morning
-- Automatic revert to Solar Utility Battery output + Solar only charging (POP01 + PCP03) when disabled
+- Automatic revert to Solar Battery Utility output + Solar only charging (POP02 + PCP03) when disabled
 - Persistent execution log with ACK/NAK status per command
 
 ---
@@ -592,7 +592,7 @@ When updating code on a running system:
 - Configurable trigger times, output/charger priorities
 - Morning revert with configurable priorities
 - Persistent execution log with ACK/NAK per command
-- Auto-revert to Solar Utility Battery output + Solar only charging (POP01 + PCP03) when disabled
+- Auto-revert to Solar Battery Utility output + Solar only charging (POP02 + PCP03) when disabled
 
 **Statistics**
 
