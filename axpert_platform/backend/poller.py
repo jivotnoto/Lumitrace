@@ -34,7 +34,7 @@ class PollingService:
         "Battery under shutdown", "Reserved", "Overload", "EEPROM fault",
         "Inverter over-current", "Inverter soft-fail", "Self-test fail",
         "OP DC voltage over", "Battery open", "Current sensor fail",
-        "Battery short", "Power limit", "PV voltage high",
+        "Battery voltage dip", "Power limit", "PV voltage high",
         "MPPT overload fault", "MPPT overload warning",
         "Battery too low to charge", "Reserved", "Reserved",
     ]
@@ -46,6 +46,38 @@ class PollingService:
 
     LOW_BATTERY_THRESHOLD = 20
     LOW_BATTERY_RESET = 24
+
+    QPIWS_INFO_BITS = {24, 5}  # bits that are usually transient / informational
+
+    QPIWS_DETAILS = {
+        1: "Inverter internal fault detected. Check inverter status panel.",
+        2: "DC bus voltage exceeded safe limit.",
+        3: "DC bus voltage dropped below minimum.",
+        4: "DC bus soft start failed.",
+        5: "Grid / utility power not detected. Common during intentional off-grid operation or brief outages.",
+        6: "Output short circuit detected on inverter output.",
+        7: "Inverter output voltage dropped below minimum.",
+        8: "Inverter output voltage exceeded maximum.",
+        9: "Inverter heat sink temperature too high. Check ventilation and fan.",
+        10: "Cooling fan is not spinning. Check for obstructions or fan failure.",
+        11: "Battery voltage exceeded the high threshold.",
+        12: "Battery voltage dropped to the low alarm level.",
+        14: "Battery voltage critically low — inverter will shut down to protect the battery.",
+        16: "Load exceeds inverter rated capacity. Reduce load immediately.",
+        17: "EEPROM configuration memory error.",
+        18: "Inverter output current exceeded safe limit.",
+        19: "Inverter soft-start failed.",
+        20: "Inverter self-test did not pass.",
+        21: "Output DC voltage exceeded safe limit.",
+        22: "Battery not detected — check battery connections.",
+        23: "Current sensor malfunction.",
+        24: "Battery voltage dipped briefly. Usually caused by high discharge current, rapid load changes, or intermittent PV/cloud transitions. Not an actual short circuit.",
+        25: "Output power limit reached.",
+        26: "PV input voltage exceeded maximum.",
+        27: "MPPT charger overload fault.",
+        28: "MPPT charger overload warning.",
+        29: "Battery voltage too low to accept charge.",
+    }
 
     def __init__(self, client: AxpertClient, db: Database, mqtt: MqttPublisher, metrics: AppMetrics, scan_interval: int):
         self.client = client
@@ -190,11 +222,13 @@ class PollingService:
 
             for bit in new_warnings:
                 label = self.QPIWS_LABELS[bit]
+                detail = self.QPIWS_DETAILS.get(bit, f"Inverter warning active: {label}")
+                severity = "info" if bit in self.QPIWS_INFO_BITS else "error" if bit in (1, 9, 14, 16, 18) else "warn"
                 self.db.insert_alert_event(
                     kind=f"qpiws_bit_{bit}",
                     title=label,
-                    detail=f"Inverter warning active: {label} (bit {bit})",
-                    severity="error" if bit in (1, 9, 14, 16, 18) else "warn",
+                    detail=detail,
+                    severity=severity,
                 )
             for bit in cleared_warnings:
                 self.db.resolve_alert_event(f"qpiws_bit_{bit}")
