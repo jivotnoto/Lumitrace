@@ -1989,6 +1989,38 @@ async def admin_audit(
     return events
 
 
+# ── Alert events ───────────────────────────────────────────────
+
+@app.get("/api/v1/alert-events")
+async def list_alert_events(
+    limit: int = 100,
+    include_dismissed: bool = False,
+    state: AppState = Depends(get_state),
+) -> list[dict[str, Any]]:
+    return state.db.list_alert_events(limit=min(limit, 1000), include_dismissed=include_dismissed)
+
+
+@app.post("/api/v1/alert-events/{event_id}/dismiss")
+async def dismiss_alert_event(
+    event_id: int,
+    state: AppState = Depends(get_state),
+    principal: Principal = Depends(require_role("viewer")),
+) -> dict[str, Any]:
+    ok = state.db.dismiss_alert_event(event_id, dismissed_by=principal.username)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Alert event not found")
+    return {"status": "dismissed", "id": event_id}
+
+
+@app.post("/api/v1/alert-events/dismiss-all")
+async def dismiss_all_alert_events(
+    state: AppState = Depends(get_state),
+    principal: Principal = Depends(require_role("viewer")),
+) -> dict[str, Any]:
+    count = state.db.dismiss_all_alert_events(dismissed_by=principal.username)
+    return {"status": "dismissed", "count": count}
+
+
 @app.get("/api/v1/security/tls")
 async def tls_status(
     principal: Principal = Depends(require_role("admin")),

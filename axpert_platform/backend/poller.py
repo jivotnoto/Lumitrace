@@ -25,6 +25,28 @@ def utc_now() -> datetime:
 
 
 class PollingService:
+
+    QPIWS_LABELS = [
+        "Reserved", "Inverter fault", "Bus over-voltage", "Bus under-voltage",
+        "Bus soft-fail", "Grid power lost", "OPV short", "Inverter voltage too low",
+        "Inverter voltage too high", "Over temperature", "Fan locked",
+        "Battery voltage high", "Battery low alarm", "Reserved",
+        "Battery under shutdown", "Reserved", "Overload", "EEPROM fault",
+        "Inverter over-current", "Inverter soft-fail", "Self-test fail",
+        "OP DC voltage over", "Battery open", "Current sensor fail",
+        "Battery short", "Power limit", "PV voltage high",
+        "MPPT overload fault", "MPPT overload warning",
+        "Battery too low to charge", "Reserved", "Reserved",
+    ]
+
+    MODE_LABELS = {
+        "P": "Power On", "S": "Standby", "L": "Utility / Line",
+        "B": "Battery", "F": "Fault", "H": "Power Saving",
+    }
+
+    LOW_BATTERY_THRESHOLD = 20
+    LOW_BATTERY_RESET = 24
+
     def __init__(self, client: AxpertClient, db: Database, mqtt: MqttPublisher, metrics: AppMetrics, scan_interval: int):
         self.client = client
         self.db = db
@@ -36,6 +58,9 @@ class PollingService:
         self._task: asyncio.Task | None = None
         self._subscribers: set[asyncio.Queue] = set()
         self._mqtt_disconnect_since: datetime | None = None
+        self._prev_mode: str | None = None
+        self._prev_warning_bits: set[int] = set()
+        self._low_battery_active: bool = False
 
     async def start(self) -> None:
         if self._task is None:
@@ -67,6 +92,7 @@ class PollingService:
                     alerts=payload["alerts"],
                     stale=payload["stale"],
                 )
+                self._evaluate_alert_events(payload)
                 self._update_daily_aggregate()
                 lifetime_totals = self.get_lifetime_totals()
                 system_status = {
@@ -144,6 +170,95 @@ class PollingService:
         previous.setdefault("alerts", {})
         previous["alerts"]["error"] = error
         return previous
+
+    # ── Persistent alert event detection ───────────────────────
+
+    def _evaluate_alert_events(self, payload: dict[str, Any]) -> None:
+        try:
+            alerts = payload.get("alerts") or {}
+            metrics = payload.get("metrics") or {}
+
+            # --- QPIWS warning bits ---
+            warnings_str = str(alerts.get("warnings", ""))
+            active_bits: set[int] = set()
+            for i, ch in enumerate(warnings_str):
+                if ch == "1" and i < len(self.QPIWS_LABELS) and not self.QPIWS_LABELS[i].startswith("Reserved"):
+                    active_bits.add(i)
+
+            new_warnings = active_bits - self._prev_warning_bits
+            cleared_warnings = self._prev_warning_bits - active_bits
+
+            for bit in new_warnings:
+                label = self.QPIWS_LABELS[bit]
+                self.db.insert_alert_event(
+                    kind=f"qpiws_bit_{bit}",
+                    title=label,
+                    detail=f"Inverter warning active: {label} (bit {bit})",
+                    severity="error" if bit in (1, 9, 14, 16, 18) else "warn",
+                )
+            for bit in cleared_warnings:
+                self.db.resolve_alert_event(f"qpiws_bit_{bit}")
+
+            self._prev_warning_bits = active_bits
+
+            # --- Operating mode transitions ---
+            mode = str(alerts.get("mode", "")).strip().upper()
+            if mode and mode != self._prev_mode:
+                mode_label = self.MODE_LABELS.get(mode, f"Mode {mode}")
+                if mode == "B":
+                    self.db.insert_alert_event(
+                        kind="mode_battery",
+                        title="Switched to battery",
+                        detail=f"Inverter entered {mode_label} mode.",
+                        severity="warn",
+                    )
+                    self.db.resolve_alert_event("mode_utility")
+                elif mode == "F":
+                    self.db.insert_alert_event(
+                        kind="mode_fault",
+                        title="Fault mode detected",
+                        detail="Inverter reported fault mode. Check warnings immediately.",
+                        severity="error",
+                    )
+                elif mode == "L" and self._prev_mode == "B":
+                    self.db.resolve_alert_event("mode_battery")
+                    self.db.insert_alert_event(
+                        kind="mode_utility",
+                        title="Returned to utility",
+                        detail=f"Inverter returned to {mode_label} mode.",
+                        severity="info",
+                    )
+                if mode != "F":
+                    self.db.resolve_alert_event("mode_fault")
+                self._prev_mode = mode
+            elif mode:
+                self._prev_mode = mode
+
+            # --- Battery SOC ---
+            soc = metrics.get("battery_capacity")
+            if soc is not None:
+                soc = float(soc)
+                discharge = float(metrics.get("battery_discharge_current", 0))
+                if soc <= self.LOW_BATTERY_THRESHOLD and discharge >= 2 and not self._low_battery_active:
+                    self._low_battery_active = True
+                    self.db.insert_alert_event(
+                        kind="battery_low",
+                        title="Battery low",
+                        detail=f"Battery dropped to {soc:.0f}% while discharging.",
+                        severity="warn",
+                    )
+                elif soc > self.LOW_BATTERY_RESET and self._low_battery_active:
+                    self._low_battery_active = False
+                    self.db.resolve_alert_event("battery_low")
+                    self.db.insert_alert_event(
+                        kind="battery_recovered",
+                        title="Battery recovered",
+                        detail=f"Battery climbed back to {soc:.0f}% SOC.",
+                        severity="info",
+                    )
+
+        except Exception as exc:
+            _LOGGER.warning("Alert event evaluation failed: %s", exc)
 
     async def _broadcast(self, payload: dict[str, Any]) -> None:
         for queue in list(self._subscribers):

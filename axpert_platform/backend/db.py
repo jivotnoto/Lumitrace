@@ -59,6 +59,19 @@ CREATE TABLE IF NOT EXISTS audit_log (
     status TEXT NOT NULL,
     details_json TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS alert_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    resolved_at TEXT,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'warn',
+    dismissed INTEGER NOT NULL DEFAULT 0,
+    dismissed_by TEXT,
+    dismissed_at TEXT
+);
 """
 
 
@@ -295,3 +308,60 @@ class Database:
             }
             for row in rows
         ]
+
+    # ── Alert events ───────────────────────────────────────────
+
+    def insert_alert_event(self, kind: str, title: str, detail: str, severity: str = "warn") -> int:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            cursor = conn.execute(
+                "INSERT INTO alert_events(created_at, kind, title, detail, severity) VALUES(?, ?, ?, ?, ?)",
+                (now, kind, title, detail, severity),
+            )
+            return cursor.lastrowid  # type: ignore[return-value]
+
+    def resolve_alert_event(self, kind: str) -> None:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            conn.execute(
+                "UPDATE alert_events SET resolved_at = ? WHERE kind = ? AND resolved_at IS NULL",
+                (now, kind),
+            )
+
+    def get_open_alert_by_kind(self, kind: str) -> dict[str, Any] | None:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM alert_events WHERE kind = ? AND resolved_at IS NULL ORDER BY id DESC LIMIT 1",
+                (kind,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def list_alert_events(self, limit: int = 100, include_dismissed: bool = False) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            if include_dismissed:
+                rows = conn.execute(
+                    "SELECT * FROM alert_events ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM alert_events WHERE dismissed = 0 ORDER BY id DESC LIMIT ?", (limit,)
+                ).fetchall()
+        return [dict(row) for row in rows]
+
+    def dismiss_alert_event(self, event_id: int, dismissed_by: str | None = None) -> bool:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            cursor = conn.execute(
+                "UPDATE alert_events SET dismissed = 1, dismissed_by = ?, dismissed_at = ? WHERE id = ?",
+                (dismissed_by, now, event_id),
+            )
+            return cursor.rowcount > 0
+
+    def dismiss_all_alert_events(self, dismissed_by: str | None = None) -> int:
+        now = utc_now().isoformat()
+        with self.connect() as conn:
+            cursor = conn.execute(
+                "UPDATE alert_events SET dismissed = 1, dismissed_by = ?, dismissed_at = ? WHERE dismissed = 0",
+                (dismissed_by, now),
+            )
+            return cursor.rowcount

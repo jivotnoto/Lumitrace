@@ -12,6 +12,7 @@ const state = {
   runtimeEventState: { initialized: false, lastMode: null, lastChargeState: "idle", lowBatteryActive: false, fullBatteryActive: false, lastEventKey: null },
   trendWindow: 60,
   trendView: "all",
+  alertEvents: [],
 };
 
 const summaryKeys = [
@@ -136,6 +137,88 @@ const OPERATING_MODE_LABELS = {
   F: "Fault Mode (F)",
   H: "Power Saving Mode (H)",
 };
+
+/* QPIWS warning bit positions (MSB-first, bit 0 = leftmost character) */
+const QPIWS_LABELS = [
+  /* 0 */ "Reserved",
+  /* 1 */ "Inverter fault",
+  /* 2 */ "Bus over-voltage",
+  /* 3 */ "Bus under-voltage",
+  /* 4 */ "Bus soft-fail",
+  /* 5 */ "Grid power lost",
+  /* 6 */ "OPV short",
+  /* 7 */ "Inverter voltage too low",
+  /* 8 */ "Inverter voltage too high",
+  /* 9 */ "Over temperature",
+  /* 10 */ "Fan locked",
+  /* 11 */ "Battery voltage high",
+  /* 12 */ "Battery low alarm",
+  /* 13 */ "Reserved",
+  /* 14 */ "Battery under shutdown",
+  /* 15 */ "Reserved",
+  /* 16 */ "Overload",
+  /* 17 */ "EEPROM fault",
+  /* 18 */ "Inverter over-current",
+  /* 19 */ "Inverter soft-fail",
+  /* 20 */ "Self-test fail",
+  /* 21 */ "OP DC voltage over",
+  /* 22 */ "Battery open",
+  /* 23 */ "Current sensor fail",
+  /* 24 */ "Battery short",
+  /* 25 */ "Power limit",
+  /* 26 */ "PV voltage high",
+  /* 27 */ "MPPT overload fault",
+  /* 28 */ "MPPT overload warning",
+  /* 29 */ "Battery too low to charge",
+  /* 30 */ "Reserved",
+  /* 31 */ "Reserved",
+];
+
+/* QPIGS status_binary flags (bit 7 = leftmost character, bit 0 = rightmost) */
+const STATUS_BINARY_LABELS = [
+  /* bit 7 */ "SBU priority version",
+  /* bit 6 */ "Configuration changed",
+  /* bit 5 */ "SCC firmware updated",
+  /* bit 4 */ "Load on",
+  /* bit 3 */ "Battery voltage steady",
+  /* bit 2 */ "Charging",
+  /* bit 1 */ "Charging from SCC (solar)",
+  /* bit 0 */ "Charging from AC (grid)",
+];
+
+function decodeWarnings(binary) {
+  const active = [];
+  for (let i = 0; i < binary.length && i < QPIWS_LABELS.length; i++) {
+    if (binary[i] === "1" && !QPIWS_LABELS[i].startsWith("Reserved")) {
+      active.push(QPIWS_LABELS[i]);
+    }
+  }
+  return active;
+}
+
+function decodeStatusBinary(binary) {
+  const flags = [];
+  for (let i = 0; i < binary.length && i < STATUS_BINARY_LABELS.length; i++) {
+    if (binary[i] === "1") flags.push(STATUS_BINARY_LABELS[i]);
+  }
+  return flags;
+}
+
+function humanizeAlertValue(key, value) {
+  const k = key.toLowerCase();
+  if (k === "warnings") {
+    const decoded = decodeWarnings(String(value));
+    return decoded.length ? decoded.join(", ") : "No active warnings";
+  }
+  if (k === "mode") {
+    return describeOperatingMode(value);
+  }
+  if (k === "status_binary") {
+    const flags = decodeStatusBinary(String(value));
+    return flags.length ? flags.join(", ") : "Idle";
+  }
+  return String(value);
+}
 
 function describeOperatingMode(mode) {
   const code = String(mode || "").trim().toUpperCase();
@@ -381,7 +464,7 @@ function renderAlerts(snapshot) {
   const alerts = snapshot?.alerts || {};
   const activeAlerts = Object.entries(alerts).filter(([, value]) => looksActiveAlert(value));
   document.getElementById("alert-list").innerHTML = activeAlerts.length
-    ? activeAlerts.map(([key, value]) => `<dt>${titleCase(key)}</dt><dd>${value}</dd>`).join("")
+    ? activeAlerts.map(([key, value]) => `<dt>${titleCase(key)}</dt><dd>${humanizeAlertValue(key, value)}</dd>`).join("")
     : "<dt>Status</dt><dd>No active warnings</dd>";
   const staleChip = document.getElementById("stale-chip");
   if (snapshot?.stale) {
@@ -629,31 +712,62 @@ function renderNotifications() {
   alerts.forEach(([key, value]) => {
     notifications.push({
       title: titleCase(key),
-      detail: String(value),
+      detail: humanizeAlertValue(key, value),
       kind: "alert",
     });
   });
 
-  const count = notifications.length;
+  const persistentEvents = state.alertEvents || [];
+  const undismissed = persistentEvents.filter((e) => !e.dismissed);
+  const totalCount = notifications.length + undismissed.length;
   const countEl = document.getElementById("notification-count");
   const button = document.getElementById("notification-toggle");
   const list = document.getElementById("notification-list");
-  countEl.textContent = String(count);
-  button.classList.toggle("is-alerting", count > 0);
-  list.innerHTML = count
-    ? notifications.map((item) => `
+  countEl.textContent = String(totalCount);
+  button.classList.toggle("is-alerting", totalCount > 0);
+
+  let html = "";
+
+  if (notifications.length) {
+    html += notifications.map((item) => `
       <article class="notification-item ${item.kind}">
         <strong>${item.title}</strong>
         ${item.meta ? `<time>${item.meta}</time>` : ""}
         <small>${item.detail}</small>
       </article>
-    `).join("")
-    : `
+    `).join("");
+  }
+
+  if (undismissed.length) {
+    html += `<div class="notification-divider">Alert History</div>`;
+    html += undismissed.map((evt) => {
+      const ts = evt.created_at ? new Date(evt.created_at).toLocaleString() : "";
+      const resolved = evt.resolved_at ? `<span class="alert-resolved">Resolved ${new Date(evt.resolved_at).toLocaleString()}</span>` : "";
+      const severityClass = evt.severity === "error" ? "error" : evt.severity === "info" ? "info" : "warn";
+      return `
+        <article class="notification-item ${severityClass}">
+          <div class="notification-item-header">
+            <strong>${evt.title}</strong>
+            <button class="dismiss-alert-btn" data-alert-id="${evt.id}" title="Dismiss">&times;</button>
+          </div>
+          <time>${ts}</time>
+          <small>${evt.detail}</small>
+          ${resolved}
+        </article>`;
+    }).join("");
+    html += `<button class="dismiss-all-btn" id="dismiss-all-alerts">Dismiss All</button>`;
+  }
+
+  if (!html) {
+    html = `
       <article class="notification-empty">
         <strong>No active alerts</strong>
         <small>The inverter, polling loop, and dashboard are currently quiet.</small>
       </article>
     `;
+  }
+
+  list.innerHTML = html;
 }
 
 function drawTrendChart() {
@@ -941,7 +1055,44 @@ document.addEventListener("click", (event) => {
   if (area && panel && !area.contains(event.target)) {
     panel.classList.add("hidden");
   }
+  const dismissBtn = event.target.closest(".dismiss-alert-btn");
+  if (dismissBtn) {
+    event.stopPropagation();
+    const alertId = dismissBtn.dataset.alertId;
+    if (alertId) dismissAlertEvent(Number(alertId));
+  }
+  if (event.target.id === "dismiss-all-alerts") {
+    event.stopPropagation();
+    dismissAllAlertEvents();
+  }
 });
+
+async function fetchAlertEvents() {
+  try {
+    state.alertEvents = await api("/api/v1/alert-events?limit=50");
+  } catch (_) {
+    state.alertEvents = [];
+  }
+  renderNotifications();
+}
+
+async function dismissAlertEvent(id) {
+  try {
+    await api(`/api/v1/alert-events/${id}/dismiss`, { method: "POST" });
+    await fetchAlertEvents();
+  } catch (err) {
+    console.warn("Failed to dismiss alert:", err);
+  }
+}
+
+async function dismissAllAlertEvents() {
+  try {
+    await api("/api/v1/alert-events/dismiss-all", { method: "POST" });
+    await fetchAlertEvents();
+  } catch (err) {
+    console.warn("Failed to dismiss all alerts:", err);
+  }
+}
 
 async function boot() {
   await refreshSession();
@@ -949,12 +1100,13 @@ async function boot() {
     // Show only login form until authenticated
     return;
   }
-  await Promise.allSettled([refreshConfig(), refreshBatteryContext(), refreshCurrent(), refreshStatistics(), refreshTotals(), refreshNightTariffAutomation()]);
+  await Promise.allSettled([refreshConfig(), refreshBatteryContext(), refreshCurrent(), refreshStatistics(), refreshTotals(), refreshNightTariffAutomation(), fetchAlertEvents()]);
   setupWebsocket();
   window.setInterval(() => {
     refreshConfig().catch(() => undefined);
     refreshBatteryContext().catch(() => undefined);
     refreshNightTariffAutomation().catch(() => undefined);
+    fetchAlertEvents().catch(() => undefined);
   }, 10000);
 }
 
