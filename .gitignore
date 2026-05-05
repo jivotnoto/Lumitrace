@@ -11,3 +11,6 @@ data/
 upstream/
 volmon-work/
 *.code-workspace
+
+# Wear OS build output
+android-app/wear/build/

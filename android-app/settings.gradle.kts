@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AxpertPlatform"
 include(":app")
+include(":wear")
