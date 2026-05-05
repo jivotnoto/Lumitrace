@@ -927,6 +927,8 @@ async function refreshSession() {
   }
 }
 
+let _lastTotalsRefresh = 0;
+
 function setupWebsocket() {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
   const socket = new WebSocket(`${protocol}://${location.host}/ws/live`);
@@ -937,6 +939,11 @@ function setupWebsocket() {
     renderSummary(snapshot);
     renderAlerts(snapshot);
     drawTrendChart();
+    const now = Date.now();
+    if (now - _lastTotalsRefresh >= 15000) {
+      _lastTotalsRefresh = now;
+      refreshTotals().catch(() => undefined);
+    }
   });
 }
 
@@ -1107,6 +1114,7 @@ async function boot() {
     refreshBatteryContext().catch(() => undefined);
     refreshNightTariffAutomation().catch(() => undefined);
     fetchAlertEvents().catch(() => undefined);
+    refreshTotals().catch(() => undefined);
   }, 10000);
 }
 

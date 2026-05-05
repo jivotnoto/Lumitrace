@@ -91,7 +91,7 @@ class MainActivity : AppCompatActivity() {
         webView.settings.builtInZoomControls = true
         webView.settings.displayZoomControls = false
         webView.settings.setSupportZoom(true)
-        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+        webView.settings.cacheMode = WebSettings.LOAD_NO_CACHE
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
         webView.addJavascriptInterface(AndroidNotificationBridge(), "AndroidNotifier")
@@ -228,6 +228,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadServer(serverUrl: String) {
         activeServerUrl = serverUrl
         serverStatusText.text = "Server: $serverUrl"
+        webView.clearCache(true)
         webView.loadUrl(serverUrl)
         LumitraceWidget.requestRefresh(this)
     }
