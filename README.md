@@ -378,7 +378,9 @@ Features:
 - DST-aware scheduling for `Europe/Sofia` (summer/winter time)
 - Configurable summer and winter trigger times
 - Configurable output source priority (POP) and charger source priority (PCP) for night and morning
+- Configurable night-only AC charging current selector (10-150A, MUCHGC in 10A steps)
 - Automatic revert to Solar Battery Utility output + Solar only charging (POP02 + PCP03) when disabled
+- Morning revert does not change AC charging current; the selected night value remains in effect until you change it
 - Persistent execution log with ACK/NAK status per command
 
 ---
@@ -547,6 +549,16 @@ When updating code on a running system:
 ---
 
 ## Changelog
+
+### 2026-05-09
+
+**Night Tariff Automation**
+
+- Added `Night AC Charging Current` selector to Dashboard automation form (`10A` to `150A`)
+- Night trigger now also sends `MUCHGCxxx` using the selected value
+- Added backend validation for range (`10-150`) and `10A` step increments
+- AC charging current is intentionally not modified during morning revert
+- Added unit tests covering command behavior and validation
 
 ### 2026-04-23
 

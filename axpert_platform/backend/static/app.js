@@ -522,6 +522,7 @@ function renderNightTariffAutomation(data) {
   const winterInput = document.getElementById("night-tariff-winter-time");
   const nightOutputPrioritySelect = document.getElementById("night-tariff-night-output-priority");
   const nightChargerPrioritySelect = document.getElementById("night-tariff-night-charger-priority");
+  const nightAcCurrentSelect = document.getElementById("night-tariff-night-ac-current");
   const morningEnabledSelect = document.getElementById("night-tariff-morning-enabled");
   const summerRevertInput = document.getElementById("night-tariff-summer-revert-time");
   const winterRevertInput = document.getElementById("night-tariff-winter-revert-time");
@@ -537,6 +538,7 @@ function renderNightTariffAutomation(data) {
     if (winterInput) winterInput.value = String(config.winter_trigger_time || "22:00");
     if (nightOutputPrioritySelect) nightOutputPrioritySelect.value = String(config.night_output_source_priority || "0");
     if (nightChargerPrioritySelect) nightChargerPrioritySelect.value = String(config.night_charger_source_priority || "0");
+    if (nightAcCurrentSelect) nightAcCurrentSelect.value = String(config.night_ac_charging_current || 30);
     if (morningEnabledSelect) morningEnabledSelect.value = String(Boolean(config.morning_revert_enabled));
     if (summerRevertInput) summerRevertInput.value = String(config.summer_revert_time || "07:00");
     if (winterRevertInput) winterRevertInput.value = String(config.winter_revert_time || "07:00");
@@ -548,6 +550,7 @@ function renderNightTariffAutomation(data) {
   if (winterInput) winterInput.disabled = !isAdmin;
   if (nightOutputPrioritySelect) nightOutputPrioritySelect.disabled = !isAdmin;
   if (nightChargerPrioritySelect) nightChargerPrioritySelect.disabled = !isAdmin;
+  if (nightAcCurrentSelect) nightAcCurrentSelect.disabled = !isAdmin;
   if (morningEnabledSelect) morningEnabledSelect.disabled = !isAdmin;
   if (summerRevertInput) summerRevertInput.disabled = !isAdmin;
   if (winterRevertInput) winterRevertInput.disabled = !isAdmin;
@@ -620,13 +623,16 @@ function updateNightTariffCommandPreviewFromForm() {
   const chargerCommands = { "0": "PCP00", "1": "PCP01", "2": "PCP02", "3": "PCP03" };
   const outputSelect = document.getElementById("night-tariff-night-output-priority");
   const chargerSelect = document.getElementById("night-tariff-night-charger-priority");
+  const acCurrentSelect = document.getElementById("night-tariff-night-ac-current");
   const commandPreview = document.getElementById("night-tariff-command-preview");
-  if (!outputSelect || !chargerSelect || !commandPreview) return;
+  if (!outputSelect || !chargerSelect || !acCurrentSelect || !commandPreview) return;
   const outputCommand = outputCommands[String(outputSelect.value || "0")] || "POP00";
   const chargerCommand = chargerCommands[String(chargerSelect.value || "0")] || "PCP00";
+  const acCurrent = Number(acCurrentSelect.value || 30);
+  const acCurrentCommand = `MUCHGC${String(acCurrent).padStart(3, "0")}`;
   const outputLabel = OUTPUT_SOURCE_LABELS[String(outputSelect.value || "0")] || "Unknown output priority";
   const chargerLabel = CHARGER_SOURCE_LABELS[String(chargerSelect.value || "0")] || "Unknown charger priority";
-  commandPreview.textContent = `Next night trigger command preview: ${outputCommand} (${outputLabel}) + ${chargerCommand} (${chargerLabel})`;
+  commandPreview.textContent = `Next night trigger command preview: ${outputCommand} (${outputLabel}) + ${chargerCommand} (${chargerLabel}) + ${acCurrentCommand} (${acCurrent}A)`;
 }
 
 function renderStats(data) {
@@ -1015,6 +1021,7 @@ document.getElementById("night-tariff-form").addEventListener("submit", async (e
     winter_trigger_time: String(formData.get("winter_trigger_time") || "22:00"),
     night_output_source_priority: String(formData.get("night_output_source_priority") || "0"),
     night_charger_source_priority: String(formData.get("night_charger_source_priority") || "0"),
+    night_ac_charging_current: Number(formData.get("night_ac_charging_current") || 30),
     morning_revert_enabled: String(formData.get("morning_revert_enabled")) === "true",
     summer_revert_time: String(formData.get("summer_revert_time") || "07:00"),
     winter_revert_time: String(formData.get("winter_revert_time") || "07:00"),

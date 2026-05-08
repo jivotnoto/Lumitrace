@@ -20,6 +20,7 @@ DEFAULT_NIGHT_TARIFF_AUTOMATION = {
     "winter_trigger_time": "22:00",
     "night_output_source_priority": "0",
     "night_charger_source_priority": "0",
+    "night_ac_charging_current": 30,
     "morning_revert_enabled": False,
     "summer_revert_time": "07:00",
     "winter_revert_time": "07:00",
@@ -85,6 +86,7 @@ class NightTariffAutomationService:
                     "winter_trigger_time",
                     "night_output_source_priority",
                     "night_charger_source_priority",
+                    "night_ac_charging_current",
                     "morning_revert_enabled",
                     "summer_revert_time",
                     "winter_revert_time",
@@ -123,12 +125,14 @@ class NightTariffAutomationService:
         
         night_output_priority = str(config.get("night_output_source_priority", "0"))
         night_charger_priority = str(config.get("night_charger_source_priority", "0"))
+        night_ac_charging_current = int(config.get("night_ac_charging_current", 30))
         morning_output_priority = str(config.get("morning_output_source_priority", "1"))
         morning_charger_priority = str(config.get("morning_charger_source_priority", "1"))
         
         current_status_message = (
             f"Night Output: {output_priority_labels.get(night_output_priority, 'Unknown')} ({OUTPUT_SOURCE_COMMANDS.get(night_output_priority, 'Unknown')}), "
-            f"Night Charger: {charger_priority_labels.get(night_charger_priority, 'Unknown')} ({CHARGER_SOURCE_COMMANDS.get(night_charger_priority, 'Unknown')})"
+            f"Night Charger: {charger_priority_labels.get(night_charger_priority, 'Unknown')} ({CHARGER_SOURCE_COMMANDS.get(night_charger_priority, 'Unknown')}), "
+            f"Night AC Current: {night_ac_charging_current}A"
         )
         
         return {
@@ -253,13 +257,23 @@ class NightTariffAutomationService:
         if now_local.hour == night_hour and now_local.minute == night_minute:
             night_output_priority = str(config.get("night_output_source_priority", "0"))
             night_charger_priority = str(config.get("night_charger_source_priority", "0"))
+            night_ac_charging_current = int(config.get("night_ac_charging_current", 30))
             output_cmd = OUTPUT_SOURCE_COMMANDS.get(night_output_priority, "POP00")
             charger_cmd = CHARGER_SOURCE_COMMANDS.get(night_charger_priority, "PCP00")
-            _LOGGER.info(f"Night tariff trigger: output_priority={night_output_priority} ({output_cmd}), charger_priority={night_charger_priority} ({charger_cmd})")
+            ac_current_cmd = f"MUCHGC{night_ac_charging_current:03d}"
+            _LOGGER.info(
+                "Night tariff trigger: output_priority=%s (%s), charger_priority=%s (%s), night_ac_charging_current=%s (%s)",
+                night_output_priority,
+                output_cmd,
+                night_charger_priority,
+                charger_cmd,
+                night_ac_charging_current,
+                ac_current_cmd,
+            )
             actions.append({
                 "name": "night_start",
                 "trigger_time": night_trigger,
-                "commands": [output_cmd, charger_cmd],
+                "commands": [output_cmd, charger_cmd, ac_current_cmd],
             })
 
         if bool(config.get("morning_revert_enabled", False)):
@@ -325,6 +339,7 @@ class NightTariffAutomationService:
         winter_time = self._normalize_time(str(merged.get("winter_trigger_time") or "22:00"))
         night_output_priority = str(merged.get("night_output_source_priority") or "0")
         night_charger_priority = str(merged.get("night_charger_source_priority") or "0")
+        night_ac_charging_current = int(merged.get("night_ac_charging_current") or 30)
         summer_revert_time = self._normalize_time(str(merged.get("summer_revert_time") or "07:00"))
         winter_revert_time = self._normalize_time(str(merged.get("winter_revert_time") or "07:00"))
         morning_output_priority = str(merged.get("morning_output_source_priority") or "1")
@@ -337,6 +352,10 @@ class NightTariffAutomationService:
             raise ValueError("Unsupported morning_output_source_priority")
         if morning_charger_priority not in CHARGER_SOURCE_COMMANDS:
             raise ValueError("Unsupported morning_charger_source_priority")
+        if night_ac_charging_current < 10 or night_ac_charging_current > 150:
+            raise ValueError("night_ac_charging_current must be between 10 and 150")
+        if night_ac_charging_current % 10 != 0:
+            raise ValueError("night_ac_charging_current must be in 10A steps")
         if bool(merged.get("morning_revert_enabled", False)):
             if summer_revert_time == summer_time:
                 raise ValueError("Summer revert time cannot match summer trigger time")
@@ -349,6 +368,7 @@ class NightTariffAutomationService:
             "winter_trigger_time": winter_time,
             "night_output_source_priority": night_output_priority,
             "night_charger_source_priority": night_charger_priority,
+            "night_ac_charging_current": night_ac_charging_current,
             "morning_revert_enabled": bool(merged.get("morning_revert_enabled", False)),
             "summer_revert_time": summer_revert_time,
             "winter_revert_time": winter_revert_time,
