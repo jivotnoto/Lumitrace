@@ -585,6 +585,11 @@ function renderNightTariffAutomation(data) {
   if (statusMessage && runtime.current_status_message) {
     statusMessage.textContent = runtime.current_status_message;
   }
+  const acCurrentMessage = document.getElementById("night-tariff-ac-current-message");
+  if (acCurrentMessage) {
+    const configuredNightAcCurrent = Number(config.night_ac_charging_current || 30);
+    acCurrentMessage.textContent = `Configured Night AC Charging Current: ${configuredNightAcCurrent} A`;
+  }
   
   renderNightTariffActionLog(lastRuns);
   

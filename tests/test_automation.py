@@ -90,7 +90,7 @@ class NightTariffAutomationTests(unittest.IsolatedAsyncioTestCase):
         actions_night = service._resolve_due_actions(config, now_night, is_summer=False)
         self.assertEqual(len(actions_night), 1)
         self.assertEqual(actions_night[0]["name"], "night_start")
-        self.assertEqual(actions_night[0]["commands"], ["POP00", "PCP00", "MUCHGC120"])
+        self.assertEqual(actions_night[0]["commands"], ["POP00", "PCP00", "MUCHGC0120"])
 
         now_morning = datetime(2026, 1, 6, 7, 0)
         actions_morning = service._resolve_due_actions(config, now_morning, is_summer=False)

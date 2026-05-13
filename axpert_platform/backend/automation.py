@@ -260,7 +260,7 @@ class NightTariffAutomationService:
             night_ac_charging_current = int(config.get("night_ac_charging_current", 30))
             output_cmd = OUTPUT_SOURCE_COMMANDS.get(night_output_priority, "POP00")
             charger_cmd = CHARGER_SOURCE_COMMANDS.get(night_charger_priority, "PCP00")
-            ac_current_cmd = f"MUCHGC{night_ac_charging_current:03d}"
+            ac_current_cmd = f"MUCHGC0{night_ac_charging_current:03d}"
             _LOGGER.info(
                 "Night tariff trigger: output_priority=%s (%s), charger_priority=%s (%s), night_ac_charging_current=%s (%s)",
                 night_output_priority,
