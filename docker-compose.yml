@@ -1,0 +1,87 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: axpert-mosquitto
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./data/mosquitto-config:/mosquitto/config
+      - ./data/mosquitto:/mosquitto/data
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: axpert-prometheus
+    restart: unless-stopped
+    user: "0:0"
+    depends_on:
+      - lumitrace
+    ports:
+      - "9090:9090"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.external-url=/prometheus/"
+      - "--web.route-prefix=/"
+      - "--storage.tsdb.path=/prometheus"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./data/prometheus:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    container_name: axpert-grafana
+    restart: unless-stopped
+    user: "0:0"
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-admin}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SERVER_ROOT_URL: "/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./data/grafana:/var/lib/grafana
+
+  lumitrace:
+    build: .
+    container_name: lumitrace
+    restart: unless-stopped
+    privileged: true
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    depends_on:
+      - mosquitto
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+      - "8443:8443"
+    environment:
+      AXPERT_SCAN_INTERVAL: "2"
+      AXPERT_MQTT_ENABLED: "${AXPERT_MQTT_ENABLED:-true}"
+      AXPERT_MQTT_HOST: "${AXPERT_MQTT_HOST:-mosquitto}"
+      AXPERT_MQTT_PORT: "${AXPERT_MQTT_PORT:-1883}"
+      AXPERT_MQTT_USERNAME: "${AXPERT_MQTT_USERNAME:-axpert}"
+      AXPERT_MQTT_PASSWORD: "${AXPERT_MQTT_PASSWORD:-}"
+      AXPERT_MQTT_PREFIX: "${AXPERT_MQTT_PREFIX:-axpert_platform}"
+      AXPERT_MQTT_CLIENT_ID: "${AXPERT_MQTT_CLIENT_ID:-lumitrace}"
+      AXPERT_MQTT_DEVICE_NAME: "${AXPERT_MQTT_DEVICE_NAME:-Lumitrace}"
+      AXPERT_MQTT_DISCOVERY_ENABLED: "${AXPERT_MQTT_DISCOVERY_ENABLED:-true}"
+      AXPERT_MQTT_DISCOVERY_PREFIX: "${AXPERT_MQTT_DISCOVERY_PREFIX:-homeassistant}"
+      AXPERT_MQTT_ENABLE_COMMANDS: "${AXPERT_MQTT_ENABLE_COMMANDS:-false}"
+      AXPERT_HTTP_REDIRECT_HTTPS: "true"
+      AXPERT_RESTORE_JOBS_DIR: "/app/restore-jobs"
+    volumes:
+      - ./data:/app/data
+      - ./restore-jobs:/app/restore-jobs
+      - /dev:/dev
+      - /dev/bus/usb:/dev/bus/usb
+      - /var/run/dbus:/var/run/dbus
+      - /var/run/docker.sock:/var/run/docker.sock

@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!LICENSE
+!ACKNOWLEDGEMENTS.md
+!THIRD_PARTY_NOTICES.md
+!axpert_platform/
+!axpert_platform/**
+**/__pycache__/
+**/*.pyc
+**/*.pem
+**/*.key
+**/*.db*
+**/.env*

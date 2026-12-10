@@ -1,0 +1,472 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "uid": "volmon-grid-quality",
+  "title": "Grid Interaction & Power Quality",
+  "description": "Grid voltage stability, frequency analysis, power quality metrics, and grid dependency patterns.",
+  "tags": ["solar", "axpert", "grid", "power-quality"],
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {
+    "refresh_intervals": ["2s", "5s", "10s", "30s", "1m"],
+    "time_options": ["1h", "6h", "12h", "24h", "2d", "7d"]
+  },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1, "type": "row",
+      "title": "🔌 Grid Status",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 2, "type": "stat",
+      "title": "Grid Voltage",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "#f2495c", "value": null },
+            { "color": "#ff9830", "value": 190 },
+            { "color": "#73bf69", "value": 210 },
+            { "color": "#ff9830", "value": 250 },
+            { "color": "#f2495c", "value": 260 }
+          ]}
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_voltage\"}", "legendFormat": "Grid V", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "stat",
+      "title": "Grid Frequency",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "hertz", "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "#f2495c", "value": null },
+            { "color": "#ff9830", "value": 49 },
+            { "color": "#73bf69", "value": 49.5 },
+            { "color": "#ff9830", "value": 50.5 },
+            { "color": "#f2495c", "value": 51 }
+          ]}
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_frequency\"}", "legendFormat": "Grid Hz", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "stat",
+      "title": "AC Output Voltage",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "#f2495c", "value": null },
+            { "color": "#73bf69", "value": 220 },
+            { "color": "#f2495c", "value": 245 }
+          ]}
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"ac_output_voltage\"}", "legendFormat": "AC Out", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "stat",
+      "title": "AC Output Frequency",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "hertz", "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "#f2495c", "value": null },
+            { "color": "#73bf69", "value": 49.5 },
+            { "color": "#f2495c", "value": 50.5 }
+          ]}
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"ac_output_frequency\"}", "legendFormat": "AC Hz", "refId": "A" }]
+    },
+    {
+      "id": 6, "type": "stat",
+      "title": "Grid Power",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "decimals": 0,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "#73bf69", "value": null },
+            { "color": "#5794f2", "value": 100 },
+            { "color": "#ff9830", "value": 3000 },
+            { "color": "#f2495c", "value": 5000 }
+          ]}
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid W", "refId": "A" }]
+    },
+    {
+      "id": 7, "type": "stat",
+      "title": "Grid Available",
+      "description": "Whether grid voltage is present (>50V = available).",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "OFFLINE", "color": "#f2495c" }, "1": { "text": "ONLINE", "color": "#73bf69" } } }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#f2495c", "value": null }, { "color": "#73bf69", "value": 1 }] },
+          "color": { "mode": "thresholds" }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "textMode": "value" },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_voltage\"} > bool 50", "legendFormat": "Grid", "refId": "A" }]
+    },
+    {
+      "id": 10, "type": "row",
+      "title": "📈 Voltage & Frequency Stability",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 11, "type": "timeseries",
+      "title": "Grid Voltage Over Time",
+      "description": "Grid voltage with stability bands. Dips and surges indicate grid quality issues.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 190 },
+              { "color": "#73bf69", "value": 210 },
+              { "color": "#ff9830", "value": 250 },
+              { "color": "#f2495c", "value": 260 }
+            ]
+          },
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 8, "gradientMode": "scheme", "pointSize": 3, "showPoints": "never", "spanNulls": true, "thresholdsStyle": { "mode": "dashed" } }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "min", "max", "lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_voltage\"}", "legendFormat": "Grid Voltage", "refId": "A" }]
+    },
+    {
+      "id": 12, "type": "timeseries",
+      "title": "Grid Frequency Over Time",
+      "description": "Grid frequency stability. Nominal is 50Hz. Deviations indicate grid stress.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "hertz", "decimals": 2,
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#f2495c", "value": null },
+              { "color": "#ff9830", "value": 49 },
+              { "color": "#73bf69", "value": 49.5 },
+              { "color": "#ff9830", "value": 50.5 },
+              { "color": "#f2495c", "value": 51 }
+            ]
+          },
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 8, "gradientMode": "scheme", "showPoints": "never", "spanNulls": true, "thresholdsStyle": { "mode": "dashed" } }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "min", "max", "lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_frequency\"}", "legendFormat": "Grid Frequency", "refId": "A" }]
+    },
+    {
+      "id": 13, "type": "timeseries",
+      "title": "AC Output vs Grid Voltage",
+      "description": "Compare inverter output voltage against grid input. Shows voltage regulation quality.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 1,
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 5, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Grid Input" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } }] },
+          { "matcher": { "id": "byName", "options": "AC Output" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73bf69" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "min", "max"] } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"grid_voltage\"}", "legendFormat": "Grid Input", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_voltage\"}", "legendFormat": "AC Output", "refId": "B" }
+      ]
+    },
+    {
+      "id": 14, "type": "timeseries",
+      "title": "AC Output vs Grid Frequency",
+      "description": "Frequency comparison between grid and inverter output.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "hertz", "decimals": 2,
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 5, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Grid Freq" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } }] },
+          { "matcher": { "id": "byName", "options": "AC Out Freq" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73bf69" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "min", "max"] } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"grid_frequency\"}", "legendFormat": "Grid Freq", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_frequency\"}", "legendFormat": "AC Out Freq", "refId": "B" }
+      ]
+    },
+    {
+      "id": 20, "type": "row",
+      "title": "⚡ Grid Dependency & Power Flow",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 21, "type": "timeseries",
+      "title": "Grid Power Import Over Time",
+      "description": "How much power is being drawn from the grid. Zero = running off-grid (solar + battery).",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 23 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "#5794f2" },
+          "custom": { "drawStyle": "bars", "lineWidth": 1, "fillOpacity": 60, "gradientMode": "opacity", "showPoints": "never", "spanNulls": true }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max", "lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid Power", "refId": "A" }]
+    },
+    {
+      "id": 22, "type": "timeseries",
+      "title": "Grid Current Over Time",
+      "description": "Grid current draw — correlates with grid power but shows the raw amperage.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 23 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp", "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "#ff9830" },
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 25, "gradientMode": "opacity", "showPoints": "never", "spanNulls": true }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max", "lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_current\"}", "legendFormat": "Grid Current", "refId": "A" }]
+    },
+    {
+      "id": 23, "type": "timeseries",
+      "title": "Power Source Stacked — PV / Battery / Grid",
+      "description": "Stacked area chart showing which source is powering the load at any moment.",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 31 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "min": 0,
+          "custom": { "drawStyle": "line", "lineWidth": 1, "fillOpacity": 50, "gradientMode": "opacity", "showPoints": "never", "spanNulls": true, "stacking": { "mode": "normal", "group": "A" } }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Solar PV" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }] },
+          { "matcher": { "id": "byName", "options": "Battery Discharge" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#73bf69" } }] },
+          { "matcher": { "id": "byName", "options": "Grid Import" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } }] },
+          { "matcher": { "id": "byName", "options": "Load" }, "properties": [
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#f2495c" } },
+            { "id": "custom.stacking", "value": { "mode": "none" } },
+            { "id": "custom.fillOpacity", "value": 0 },
+            { "id": "custom.lineWidth", "value": 3 },
+            { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 5] } }
+          ]}
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max", "lastNotNull"] } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "Solar PV", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"battery_discharge_power\"}", "legendFormat": "Battery Discharge", "refId": "B" },
+        { "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid Import", "refId": "C" },
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_active_power\"}", "legendFormat": "Load", "refId": "D" }
+      ]
+    },
+    {
+      "id": 30, "type": "row",
+      "title": "📊 Bus & SCC Internal Voltages",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 40 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 31, "type": "timeseries",
+      "title": "DC Bus Voltage",
+      "description": "Internal DC bus voltage. Should stay stable around 340-400V. Drops may indicate overload or input problems.",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 41 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 0,
+          "color": { "mode": "fixed", "fixedColor": "#b877d9" },
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never", "spanNulls": true }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "min", "max"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"bus_voltage\"}", "legendFormat": "Bus Voltage", "refId": "A" }]
+    },
+    {
+      "id": 32, "type": "timeseries",
+      "title": "SCC Voltage & Output Current",
+      "description": "Solar charge controller voltage and inverter output current.",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 41 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never", "spanNulls": true }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "SCC Voltage" }, "properties": [
+            { "id": "unit", "value": "volt" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } },
+            { "id": "custom.axisPlacement", "value": "left" }
+          ]},
+          { "matcher": { "id": "byName", "options": "Output Current" }, "properties": [
+            { "id": "unit", "value": "amp" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#5794f2" } },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ]}
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"scc_voltage\"}", "legendFormat": "SCC Voltage", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"output_current\"}", "legendFormat": "Output Current", "refId": "B" }
+      ]
+    },
+    {
+      "id": 40, "type": "row",
+      "title": "🏥 System Health",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 48 },
+      "collapsed": false, "panels": []
+    },
+    {
+      "id": 41, "type": "stat",
+      "title": "Backend",
+      "gridPos": { "h": 3, "w": 4, "x": 0, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{ "type": "value", "options": { "1": { "text": "UP", "color": "#73bf69" }, "0": { "text": "DOWN", "color": "#f2495c" } } }],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#f2495c", "value": null }, { "color": "#73bf69", "value": 1 }] },
+          "color": { "mode": "thresholds" }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "textMode": "value" },
+      "targets": [{ "expr": "axpert_status{status=\"backend_up\"}", "refId": "A" }]
+    },
+    {
+      "id": 42, "type": "stat",
+      "title": "Data Fresh",
+      "gridPos": { "h": 3, "w": 4, "x": 4, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{ "type": "value", "options": { "0": { "text": "FRESH", "color": "#73bf69" }, "1": { "text": "STALE", "color": "#ff9830" } } }],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#73bf69", "value": null }, { "color": "#ff9830", "value": 1 }] },
+          "color": { "mode": "thresholds" }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "textMode": "value" },
+      "targets": [{ "expr": "axpert_status{status=\"stale\"}", "refId": "A" }]
+    },
+    {
+      "id": 43, "type": "stat",
+      "title": "MQTT",
+      "gridPos": { "h": 3, "w": 4, "x": 8, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{ "type": "value", "options": { "1": { "text": "CONNECTED", "color": "#73bf69" }, "0": { "text": "DISCONNECTED", "color": "#ff9830" } } }],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff9830", "value": null }, { "color": "#73bf69", "value": 1 }] },
+          "color": { "mode": "thresholds" }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "textMode": "value" },
+      "targets": [{ "expr": "axpert_status{status=\"mqtt_connected\"}", "refId": "A" }]
+    },
+    {
+      "id": 44, "type": "stat",
+      "title": "Warnings",
+      "gridPos": { "h": 3, "w": 4, "x": 12, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{ "type": "value", "options": { "0": { "text": "CLEAR", "color": "#73bf69" }, "1": { "text": "ACTIVE", "color": "#ff9830" } } }],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#73bf69", "value": null }, { "color": "#ff9830", "value": 1 }] },
+          "color": { "mode": "thresholds" }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] }, "textMode": "value" },
+      "targets": [{ "expr": "axpert_status{status=\"warning_active\"}", "refId": "A" }]
+    },
+    {
+      "id": 45, "type": "stat",
+      "title": "Poll Success",
+      "gridPos": { "h": 3, "w": 4, "x": 16, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short", "decimals": 0,
+          "color": { "mode": "fixed", "fixedColor": "#73bf69" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#73bf69", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_poll_successes_total", "legendFormat": "OK", "refId": "A" }]
+    },
+    {
+      "id": 46, "type": "stat",
+      "title": "Poll Failures",
+      "gridPos": { "h": 3, "w": 4, "x": 20, "y": 49 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short", "decimals": 0,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#73bf69", "value": null }, { "color": "#ff9830", "value": 1 }, { "color": "#f2495c", "value": 10 }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_poll_failures_total", "legendFormat": "Fail", "refId": "A" }]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "links": [
+    { "title": "Solar Overview", "url": "/grafana/d/volmon-overview", "type": "link", "icon": "bolt" },
+    { "title": "Battery Analytics", "url": "/grafana/d/volmon-battery", "type": "link", "icon": "battery-full" },
+    { "title": "Energy History", "url": "/grafana/d/volmon-energy", "type": "link", "icon": "chart-line" },
+    { "title": "Efficiency & Economics", "url": "/grafana/d/volmon-efficiency", "type": "link", "icon": "calculator-alt" }
+  ]
+}

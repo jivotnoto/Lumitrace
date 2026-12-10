@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumitrace Audit Log</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20260424-1">
+</head>
+<body class="admin-page">
+  <div class="page-shell">
+    <header class="hero hero-admin">
+      <div class="hero-copy">
+        <p class="eyebrow">Security & Compliance</p>
+        <h1>Audit Log</h1>
+        <p class="subcopy">Full event history with advanced search and filtering.</p>
+      </div>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link" href="/">Dashboard</a>
+          <a class="nav-link" href="/statistics">Statistics</a>
+          <a class="nav-link" href="/battery-history">Battery History</a>
+          <a class="nav-link" href="/bms">BMS</a>
+          <a class="nav-link" href="/admin">Admin</a>
+          <a class="nav-link active" href="/audit">Audit</a>
+        </nav>
+        <div id="auth-area">
+          <form id="login-form" class="login-inline">
+            <input name="username" placeholder="Username" required>
+            <input type="password" name="password" placeholder="Password" required>
+            <button type="submit">Sign In</button>
+          </form>
+          <div id="session-summary" class="session-bar hidden">
+            <span id="session-user-label" class="session-identity">Guest</span>
+            <button type="button" id="logout-compact" class="ghost-button-sm">Sign Out</button>
+          </div>
+        </div>
+      </aside>
+    </header>
+
+    <main class="layout">
+      <!-- Filters -->
+      <section class="panel">
+        <div class="panel-header"><div><p class="panel-kicker">Filters</p><h2>Search Audit Events</h2></div></div>
+        <form id="audit-filter-form" class="stacked">
+          <div class="form-grid four-col">
+            <label><span>Action</span><select id="filter-action"><option value="">All actions</option></select></label>
+            <label><span>Actor</span><select id="filter-actor"><option value="">All actors</option></select></label>
+            <label><span>Status</span><select id="filter-status"><option value="">All</option><option value="success">Success</option><option value="failure">Failure</option></select></label>
+            <label><span>Search details</span><input type="text" id="filter-search" placeholder="keyword..."></label>
+          </div>
+          <div class="form-grid four-col">
+            <label><span>From</span><input type="datetime-local" id="filter-from"></label>
+            <label><span>To</span><input type="datetime-local" id="filter-to"></label>
+            <label><span>Max results</span><select id="filter-limit"><option value="100">100</option><option value="250">250</option><option value="500" selected>500</option><option value="1000">1000</option><option value="5000">5000</option></select></label>
+            <div style="display:flex;align-items:end;gap:8px"><button type="submit">Apply Filters</button><button type="button" id="clear-filters">Clear</button></div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Stats bar -->
+      <section class="panel">
+        <div class="stats-grid compact-stats" id="audit-stats"></div>
+      </section>
+
+      <!-- Results -->
+      <section class="panel">
+        <div class="panel-header"><div><h2>Events <span id="audit-count" class="muted"></span></h2></div></div>
+        <div class="table-scroll">
+          <table class="audit-table" id="audit-table">
+            <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Status</th><th>Details</th></tr></thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/static/theme.js?v=20260422-2" defer></script>
+  <script src="/static/audit.js?v=20260813-1" defer></script>
+</body>
+</html>

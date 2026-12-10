@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About Lumitrace</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/theme.js" defer></script>
+  <script src="/static/community.js" defer></script>
+</head>
+<body>
+  <main class="page-shell">
+    <nav aria-label="About"><a class="nav-link" href="/">Dashboard</a> <a class="nav-link" href="/admin">Admin</a></nav>
+    <header class="hero"><div class="hero-copy">
+      <p class="eyebrow">Community Edition / <span id="community-version">0.1.0</span></p>
+      <h1>Lumitrace</h1>
+      <p>Local solar monitoring by jivotnoto and contributors. No activation required.</p>
+      <a class="cta-link" href="/about/license">MIT license</a> ·
+      <a class="cta-link" href="/about/notices">Third-party notices</a> ·
+      <a class="cta-link" href="https://github.com/jivotnoto/volmon" rel="noreferrer">Source and documentation</a>
+    </div></header>
+    <section class="panel">
+      <p class="panel-kicker">Release notes</p>
+      <h2>What changed</h2>
+      <p>Activation and owner information have been retired. Older backups still work. Clients using the retired license API must stop requesting it.</p>
+      <p>Offline by default. Checking for updates contacts GitHub from this browser. Nothing is installed automatically.</p>
+      <button id="release-check" type="button">Check for updates</button>
+      <a class="cta-link" href="https://github.com/jivotnoto/volmon/releases" rel="noreferrer">Release notes</a>
+      <p id="release-result" role="status"></p>
+    </section>
+    <section class="panel">
+      <p class="panel-kicker">Acknowledgements</p>
+      <h2>Thank you, ArnyminerZ</h2>
+      <p>Your Home Assistant Axpert integration gave Lumitrace its starting point. Thank you to the inverter community and the maintainers of Home Assistant, Grafana, Prometheus and our weather providers.</p>
+      <a class="cta-link" href="/about/credits">All contributors and references</a>
+      <p>Independent project, not endorsed by Easun, Voltronic Power or SolarAssistant.</p>
+      <p><strong>Safety:</strong> Incorrect settings can damage equipment or cause injury. Check manufacturer limits and verify changes on the inverter.</p>
+    </section>
+  </main>
+</body>
+</html>

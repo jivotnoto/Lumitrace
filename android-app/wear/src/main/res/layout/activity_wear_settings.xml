@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.wear.widget.BoxInsetLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:padding="4dp">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:boxedEdges="all">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:padding="4dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Lumitrace Setup"
+                android:textColor="#80CBC4"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <EditText
+                android:id="@+id/wear_server_url"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Server URL"
+                android:inputType="textUri"
+                android:textSize="12sp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#78909C"
+                android:background="#1AFFFFFF"
+                android:padding="6dp"
+                android:layout_marginBottom="4dp" />
+
+            <EditText
+                android:id="@+id/wear_username"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Username"
+                android:inputType="text"
+                android:textSize="12sp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#78909C"
+                android:background="#1AFFFFFF"
+                android:padding="6dp"
+                android:layout_marginBottom="4dp" />
+
+            <!-- Standalone LAN login; phone-assisted pairing is not implemented yet. -->
+            <EditText
+                android:id="@+id/wear_password"
+                tools:ignore="WearPasswordInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Password"
+                android:inputType="textPassword"
+                android:textSize="12sp"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#78909C"
+                android:background="#1AFFFFFF"
+                android:padding="6dp"
+                android:layout_marginBottom="6dp" />
+
+            <Switch android:id="@+id/wear_allow_private_certificate"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:textSize="12sp" android:textColor="#FFFFFF"
+                android:text="Allow self-signed / private CA certificate" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Off: use trusted CAs. On: tap Trust this server once. No hash entry needed. Only enroll on a network you trust; changed certificates are blocked."
+                android:textColor="#FFFFFF" android:textSize="12sp" />
+            <Button android:id="@+id/wear_trust_server" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp"
+                android:text="Trust this server" android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/wear_save_btn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Save"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/wear_settings_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#78909C"
+                android:textSize="10sp"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+    </ScrollView>
+</androidx.wear.widget.BoxInsetLayout>

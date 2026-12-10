@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lumitrace</string>
+    <string name="widget_overview_name">Lumitrace Overview</string>
+    <string name="widget_compact_name">Lumitrace Compact</string>
+    <string name="widget_solar_name">Lumitrace Solar</string>
+    <string name="widget_battery_name">Lumitrace Battery</string>
+    <string name="widget_description">Live inverter metrics — PV, load, battery, grid</string>
+    <string name="widget_compact_description">Compact live PV, load, battery, and grid metrics</string>
+    <string name="widget_solar_description">Live PV total, PV1, PV2, and load metrics</string>
+    <string name="widget_battery_description">Live battery SOC, battery power, voltage, and grid metrics</string>
+</resources>

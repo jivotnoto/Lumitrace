@@ -1,0 +1,5 @@
+LICENSE text eol=lf
+*.sh text eol=lf
+android-app/gradlew text eol=lf
+*.jar binary
+*.apk binary

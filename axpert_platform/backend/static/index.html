@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumitrace Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261015-1">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero hero-dashboard">
+      <div class="hero-copy">
+        <p class="eyebrow">Local Solar Operations</p>
+        <h1>Live Energy Control Room</h1>
+        <p class="subcopy">Real-time inverter monitoring for your EASUN / Voltronic system with fast browser refresh, power trends, battery state, and operator-ready shortcuts.</p>
+        <div class="hero-meta">
+          <div id="grid-availability" class="grid-availability grid-unknown" role="status" aria-live="polite">Grid status unknown</div>
+          <span id="refresh-chip" class="chip">2s polling</span>
+          <span id="https-chip" class="chip">HTTP</span>
+          <span id="stale-chip" class="chip chip-ok">Live</span>
+        </div>
+        <form id="quick-interval-form" class="inline-form compact-form">
+          <label>
+            <span>Refresh cadence</span>
+            <select id="quick-interval" name="scan_interval">
+              <option value="1">1 second</option>
+              <option value="2">2 seconds</option>
+              <option value="5">5 seconds</option>
+              <option value="10">10 seconds</option>
+              <option value="30">30 seconds</option>
+            </select>
+          </label>
+          <button type="submit">Apply</button>
+        </form>
+      </div>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link active" href="/">Dashboard</a>
+          <a class="nav-link" href="/statistics">Statistics</a>
+          <a class="nav-link" href="/battery-history">Battery History</a>
+          <a class="nav-link" href="/bms">BMS</a>
+          <a class="nav-link" href="/admin">Admin</a>
+          <a class="nav-link" href="/about">About</a>
+        </nav>
+        <div class="notification-area">
+          <button type="button" id="notification-toggle" class="notification-button">
+            <span class="notification-label">
+              <svg class="bell-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M15 18H5l2-2v-5a5 5 0 0 1 10 0v5l2 2h-4"></path>
+                <path d="M10 21a2 2 0 0 0 4 0"></path>
+              </svg>
+              Alerts
+            </span>
+            <span id="notification-count" class="notification-count">0</span>
+          </button>
+          <div id="notification-panel" class="notification-panel hidden">
+            <div id="notification-list" class="notification-list"></div>
+          </div>
+        </div>
+        <form id="login-form" class="login-inline">
+          <input name="username" placeholder="Username" required>
+          <input type="password" name="password" placeholder="Password" required>
+          <button type="submit">Sign In</button>
+        </form>
+        <div id="session-summary" class="session-bar hidden">
+          <span id="session-user-label" class="session-label">Guest</span>
+          <button type="button" id="logout-compact" class="ghost-button-sm">Sign Out</button>
+        </div>
+      </aside>
+    </header>
+
+    <main class="layout">
+      <section class="panel summary-grid" id="summary-grid"></section>
+      <section class="panel totals-grid" id="totals-grid"></section>
+
+      <section class="panel" id="automation-section">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Automation</p>
+            <h2>Night Tariff Grid Charging</h2>
+          </div>
+          <div class="automation-header-actions">
+            <span>Europe/Sofia schedule</span>
+            <button type="button" id="night-tariff-help-open" class="ghost-button" aria-haspopup="dialog" aria-controls="night-tariff-help">Help</button>
+          </div>
+        </div>
+        <div id="automation-status-cards" class="stats-grid"></div>
+        <details class="automation-disclosure">
+          <summary>More schedule status</summary>
+          <div id="automation-status-extra" class="stats-grid"></div>
+        </details>
+        <div id="night-tariff-current-status" class="info-box automation-current-status">
+          <p id="night-tariff-status-message"></p>
+          <p id="night-tariff-ac-current-message"></p>
+        </div>
+        <details class="automation-disclosure">
+          <summary>Command preview</summary>
+          <p id="night-tariff-command-preview" class="session-state"></p>
+        </details>
+        <form id="night-tariff-form" class="stacked inline-top-gap">
+          <div class="form-grid three-col automation-form-grid">
+            <label>
+              <span>Automation Enabled</span>
+              <select name="enabled" id="night-tariff-enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label>
+              <span>Summer Trigger Time</span>
+              <input type="time" name="summer_trigger_time" id="night-tariff-summer-time" required>
+            </label>
+            <label>
+              <span>Winter Trigger Time</span>
+              <input type="time" name="winter_trigger_time" id="night-tariff-winter-time" required>
+            </label>
+            <label>
+              <span>Night Output Priority</span>
+              <select name="night_output_source_priority" id="night-tariff-night-output-priority">
+                <option value="0">Utility Solar Battery</option>
+                <option value="1">Solar Utility Battery</option>
+                <option value="2">Solar Battery Utility</option>
+              </select>
+            </label>
+            <label>
+              <span>Night Charger Priority</span>
+              <select name="night_charger_source_priority" id="night-tariff-night-charger-priority">
+                <option value="0">Utility first</option>
+                <option value="1">Solar first</option>
+                <option value="2">Solar + Utility</option>
+                <option value="3">Solar only</option>
+              </select>
+            </label>
+            <label>
+              <span>Night AC Charging Current</span>
+              <select name="night_ac_charging_current" id="night-tariff-night-ac-current">
+                <option value="10">10 A</option>
+                <option value="20">20 A</option>
+                <option value="30">30 A</option>
+                <option value="40">40 A</option>
+                <option value="50">50 A</option>
+                <option value="60">60 A</option>
+                <option value="70">70 A</option>
+                <option value="80">80 A</option>
+                <option value="90">90 A</option>
+                <option value="100">100 A</option>
+                <option value="110">110 A</option>
+                <option value="120">120 A</option>
+                <option value="130">130 A</option>
+                <option value="140">140 A</option>
+                <option value="150">150 A</option>
+              </select>
+            </label>
+            <div class="current-apply-control">
+              <button type="button" id="night-tariff-apply-current" disabled>Apply charging current (no PIN)</button>
+              <p id="night-tariff-current-feedback" role="status" aria-live="polite"></p>
+            </div>
+            <label>
+              <span>Summer Revert Time</span>
+              <input type="time" name="summer_revert_time" id="night-tariff-summer-revert-time" required>
+            </label>
+            <label>
+              <span>Winter Revert Time</span>
+              <input type="time" name="winter_revert_time" id="night-tariff-winter-revert-time" required>
+            </label>
+            <label>
+              <span>Morning Output Priority</span>
+              <select name="morning_output_source_priority" id="night-tariff-morning-output-priority">
+                <option value="0">Utility Solar Battery</option>
+                <option value="1">Solar Utility Battery</option>
+                <option value="2">Solar Battery Utility</option>
+              </select>
+            </label>
+            <label>
+              <span>Morning Charger Priority</span>
+              <select name="morning_charger_source_priority" id="night-tariff-morning-charger-priority">
+                <option value="0">Utility first</option>
+                <option value="1">Solar first</option>
+                <option value="2">Solar + Utility</option>
+                <option value="3">Solar only</option>
+              </select>
+            </label>
+          </div>
+          <details class="weather-automation-panel" id="weather-automation-details">
+            <summary>Weather forecast settings</summary>
+            <div class="weather-automation-content">
+              <div class="weather-automation-heading">
+                <div>
+                  <p class="panel-kicker">Forecast Gate</p>
+                  <h3 id="weather-automation-title">Weather-Aware Night Charging</h3>
+                </div>
+                <button type="button" id="night-tariff-weather-check" class="ghost-button weather-check-button">Check Tomorrow's Forecast</button>
+              </div>
+              <div class="form-grid three-col weather-config-grid">
+              <label>
+                <span>Weather Provider</span>
+                <select name="weather_provider" id="night-tariff-weather-provider">
+                  <option value="wttr">wttr.in</option>
+                  <option value="open-meteo">Open-Meteo</option>
+                </select>
+              </label>
+              <label>
+                <span>Weather Gate</span>
+                <select name="weather_aware_enabled" id="night-tariff-weather-enabled">
+                  <option value="false">Disabled - always follow schedule</option>
+                  <option value="true">Enabled - forecast decides</option>
+                </select>
+              </label>
+              <label>
+                <span>Bulgarian Location</span>
+                <select name="weather_location_preset" id="night-tariff-weather-location">
+                  <option value="Sofia, Bulgaria">Sofia</option>
+                  <option value="__custom__">Custom city or village...</option>
+                </select>
+              </label>
+              <label id="night-tariff-weather-custom-wrap" class="hidden">
+                <span>Custom Location</span>
+                <input name="weather_location_custom" id="night-tariff-weather-custom" maxlength="120" placeholder="Village, municipality, Bulgaria">
+              </label>
+              <label>
+                <span>Charge when cloud cover is at least (%)</span>
+                <input type="number" name="weather_cloud_threshold_percent" id="night-tariff-weather-cloud" min="0" max="100" step="1" value="70">
+              </label>
+              <label>
+                <span>Charge when rain/snow chance is at least (%)</span>
+                <input type="number" name="weather_precipitation_threshold_percent" id="night-tariff-weather-precipitation" min="0" max="100" step="1" value="60">
+              </label>
+              <label>
+                <span>Charge when sunshine is at most (hours)</span>
+                <input type="number" name="weather_sunshine_threshold_hours" id="night-tariff-weather-sunshine" min="0" max="24" step="0.5" value="3">
+              </label>
+              <label>
+                <span>Forecast refresh interval (minutes)</span>
+                <input type="number" name="weather_refresh_interval_minutes" min="15" max="360" step="1" value="90">
+              </label>
+              <label>
+                <span>Check before night charging (minutes)</span>
+                <input type="number" name="weather_pre_night_minutes" min="1" max="60" step="1" value="5">
+              </label>
+              <label>
+                <span>If Weather Service Fails</span>
+                <select name="weather_failure_policy" id="night-tariff-weather-failure-policy">
+                  <option value="skip">Skip automatic charging (safe default)</option>
+                  <option value="charge">Charge anyway</option>
+                </select>
+              </label>
+              </div>
+              <div id="night-tariff-weather-status" class="weather-forecast-status" aria-live="polite">
+                <span>Forecast not checked yet.</span>
+              </div>
+              <p class="weather-request-line">Forecast data: <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a> or <a href="https://wttr.in/" rel="noreferrer">wttr.in</a>. <a href="/about/notices">Attribution and data use</a></p>
+              <p class="weather-request-line">Request: <code id="night-tariff-weather-url">https://wttr.in/Sofia%2C%20Bulgaria?format=j1</code></p>
+            </div>
+          </details>
+          <label class="compact-field"><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+          <button type="submit" id="night-tariff-save">Save Automation</button>
+          <div class="button-row" style="margin-top: 0.75rem; gap: 0.75rem;">
+            <button type="button" id="night-tariff-charge-now" class="accent-button">⚡ Charge Now</button>
+            <button type="button" id="night-tariff-stop-charging" class="ghost-button">⏹ Stop Charging</button>
+          </div>
+          <div id="night-tariff-action-feedback" style="margin-top: 0.5rem; padding: 0.6rem 0.8rem; border-radius: 0.4rem; font-size: 0.85rem; display: none;"></div>
+        </form>
+        <details class="automation-disclosure" id="night-tariff-action-log-details">
+          <summary>Execution log</summary>
+          <div id="night-tariff-action-log"></div>
+        </details>
+        <pre id="night-tariff-status" class="code-block" style="display: none;"></pre>
+        <dialog id="night-tariff-help" class="automation-help-dialog" aria-labelledby="night-tariff-help-title">
+          <div class="automation-help-heading">
+            <h2 id="night-tariff-help-title">Charging schedule help</h2>
+            <form method="dialog"><button type="submit" class="ghost-button">Close</button></form>
+          </div>
+          <h3>Schedule and manual charging</h3>
+          <p>Summer and winter times follow Europe/Sofia daylight saving time. Morning revert runs daily, including after a skipped night trigger. Missed runs catch up and failed reverts retry. Morning output priority can return to battery first (SBU), subject to battery and BMS limits.</p>
+          <p>Apply charging current updates only the AC/grid current now and saves it for future nights. Admin login is required, but no extra PIN. Charge Now uses the saved night settings; Stop Charging requests battery-first output and solar-only charging. Saving the schedule and using Charge Now or Stop Charging require the admin PIN or password.</p>
+          <h3>Forecast gate</h3>
+          <p>When enabled, the scheduled night trigger checks the next day's daylight forecast. Charge Now remains manual. Any one threshold is enough to allow charging: average cloud cover or highest rain/snow chance from 06:00 to 18:00 at or above its value, or sunshine hours at or below its value. Sunshine hours are not a solar energy prediction.</p>
+          <p>Forecasts refresh at the selected interval, with an extra check before night charging. The night trigger checks again. Check Tomorrow's Forecast only previews the decision. If the provider fails, choose whether to skip the scheduled charge or use the saved settings. These times are independent of electricity prices.</p>
+          <p>Open-Meteo and wttr.in need no API key. Locations resolve within Bulgaria; verify the selected place before saving. Open-Meteo's free endpoint is for non-commercial use and has no uptime guarantee. Providers do not switch automatically.</p>
+          <p class="automation-help-sources">Sources: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, <a href="https://wttr.in/" target="_blank" rel="noopener noreferrer">wttr.in</a>, <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>.</p>
+        </dialog>
+      </section>
+
+      <section class="panel split split-hero">
+        <div class="battery-panel">
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Battery</p>
+              <h2>State of Charge</h2>
+            </div>
+            <p id="battery-mode">Mode unknown</p>
+          </div>
+          <div class="battery-wrap">
+            <div class="battery-ring">
+              <svg viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="48" class="ring-bg"></circle>
+                <circle cx="60" cy="60" r="48" class="ring-value" id="battery-ring"></circle>
+              </svg>
+              <div class="battery-center">
+                <strong id="battery-percent">n/a</strong>
+                <span>SOC</span>
+              </div>
+            </div>
+            <div class="battery-stats">
+              <article class="mini-stat">
+                <span>Voltage</span>
+                <strong id="battery-voltage">n/a</strong>
+              </article>
+              <article class="mini-stat">
+                <span>Charge Current</span>
+                <strong id="battery-charge-current">n/a</strong>
+              </article>
+              <article class="mini-stat">
+                <span>Charge Power</span>
+                <strong id="battery-charge-power" title="Estimated DC battery charging power in watts (W), from voltage x current. Display units do not increase inverter measurement accuracy.">n/a</strong>
+              </article>
+              <article class="mini-stat">
+                <span>Discharge Current</span>
+                <strong id="battery-discharge-current">n/a</strong>
+              </article>
+              <article class="mini-stat">
+                <span>Discharge Power</span>
+                <strong id="battery-discharge-power" title="Estimated DC battery consumption in watts (W), from voltage x current. This is not the inverter's total AC output load.">n/a</strong>
+              </article>
+              <article class="mini-stat mini-stat-wide">
+                <span id="battery-targets-label">Cutoff / Bulk / Float</span>
+                <strong id="battery-targets">n/a</strong>
+              </article>
+              <article class="mini-stat mini-stat-wide">
+                <span id="battery-time-label">Battery Estimate</span>
+                <strong id="battery-time-value">n/a</strong>
+              </article>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Power Flow</p>
+              <h2>Live Trends</h2>
+            </div>
+            <p id="sample-time">Waiting for data...</p>
+          </div>
+          <form id="trend-filter-form" class="trend-filters">
+            <label>
+              <span>Window</span>
+              <select id="trend-window-select" name="window">
+                <option value="30">30 samples</option>
+                <option value="60" selected>60 samples</option>
+                <option value="120">120 samples</option>
+                <option value="180">180 samples</option>
+              </select>
+            </label>
+            <label>
+              <span>View</span>
+              <select id="trend-view-select" name="view">
+                <option value="all" selected>All flows</option>
+                <option value="generation">Generation (Total / PV1 / PV2)</option>
+                <option value="battery">Battery only</option>
+                <option value="load-grid">Load + Grid</option>
+              </select>
+            </label>
+          </form>
+          <svg id="trend-chart" viewBox="0 0 800 220" preserveAspectRatio="none"></svg>
+          <div id="trend-legend" class="legend">
+            <span><i class="legend-dot pv-total"></i>PV Total <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot load"></i>Load <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot grid"></i>Grid <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot batt"></i>Batt Discharge <strong class="trend-legend-val">--</strong></span>
+            <span><i class="legend-dot batt-charge"></i>Batt Charge <strong class="trend-legend-val">--</strong></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel split">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Performance</p>
+              <h2>Statistics Snapshot</h2>
+            </div>
+            <p>Fast summary</p>
+          </div>
+          <div id="stats-cards" class="stats-grid"></div>
+          <dl id="stats-list" class="details-list"></dl>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">System</p>
+              <h2>Overview</h2>
+            </div>
+            <p>Live inverter state</p>
+          </div>
+          <dl id="system-list" class="details-list"></dl>
+        </div>
+      </section>
+
+      <section class="panel split">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Status</p>
+              <h2>Active Warnings</h2>
+            </div>
+          </div>
+          <dl id="alert-list" class="details-list"></dl>
+        </div>
+        <div class="feature-callout">
+          <p class="panel-kicker">Operator Tools</p>
+          <h2>Need deeper changes?</h2>
+          <p>Use the Admin page for user management, HTTPS certificates, command presets, audit history, and protected inverter changes.</p>
+          <a class="cta-link" href="/admin">Open Admin</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/theme.js?v=20260422-2" defer></script>
+  <script src="/static/community.js" defer></script>
+  <script src="/static/app.js?v=community-1" defer></script>
+  <script>
+  document.addEventListener("DOMContentLoaded", function() {
+    var chargeBtn = document.getElementById("night-tariff-charge-now");
+    var stopBtn = document.getElementById("night-tariff-stop-charging");
+    var feedbackEl = document.getElementById("night-tariff-action-feedback");
+
+    function showFeedback(msg, ok) {
+      if (!feedbackEl) return;
+      feedbackEl.style.display = "block";
+      feedbackEl.textContent = msg;
+      feedbackEl.style.background = ok === true ? "rgba(32,209,124,0.18)" : ok === false ? "rgba(255,95,126,0.18)" : "rgba(136,183,224,0.18)";
+      feedbackEl.style.color = ok === true ? "#20d17c" : ok === false ? "#ff5f7e" : "#88b7e0";
+      feedbackEl.style.border = ok === true ? "1px solid rgba(32,209,124,0.35)" : ok === false ? "1px solid rgba(255,95,126,0.35)" : "1px solid rgba(136,183,224,0.35)";
+      feedbackEl.style.fontWeight = "600";
+      if (ok !== null) setTimeout(function() { feedbackEl.style.display = "none"; }, 12000);
+    }
+
+    function getSecret() {
+      var el = document.querySelector("#night-tariff-form input[name='action_secret']");
+      return el ? el.value : "";
+    }
+
+    function clearSecret() {
+      var el = document.querySelector("#night-tariff-form input[name='action_secret']");
+      if (el) el.value = "";
+    }
+
+    function summarizeCommandFailures(data) {
+      var failed = (data.commands || []).filter(function(item) { return item.status !== "success"; });
+      if (!failed.length) return "";
+      return failed.map(function(item) {
+        return item.command + (item.error ? " (" + item.error + ")" : "");
+      }).join(", ");
+    }
+
+    function refreshAutomationStatus() {
+      var logDetails = document.getElementById("night-tariff-action-log-details");
+      if (logDetails) logDetails.open = true;
+      if (typeof refreshNightTariffAutomation === "function") {
+        refreshNightTariffAutomation().catch(function() {});
+      }
+    }
+
+    if (chargeBtn) chargeBtn.addEventListener("click", function() {
+      var secret = getSecret();
+      if (!secret) { showFeedback("Enter Admin PIN / Password first.", false); return; }
+      var orig = chargeBtn.textContent;
+      chargeBtn.disabled = true;
+      chargeBtn.textContent = "Sending...";
+      showFeedback("Sending Charge Now commands to inverter... please wait.", null);
+      fetch("/api/v1/automation/night-tariff/charge-now", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action_secret: secret })
+      }).then(function(r) {
+        return r.json().then(function(data) {
+          if (!r.ok) throw new Error(data.detail || JSON.stringify(data));
+          return data;
+        });
+      }).then(function(data) {
+        var failed = summarizeCommandFailures(data);
+        showFeedback(data.status === "success" ? "Charge Now applied successfully!" : "Charge Now partially failed: " + failed, data.status === "success");
+        clearSecret();
+        refreshAutomationStatus();
+      }).catch(function(err) {
+        showFeedback("Error: " + err.message, false);
+      }).finally(function() {
+        chargeBtn.disabled = false;
+        chargeBtn.textContent = orig;
+      });
+    });
+
+    if (stopBtn) stopBtn.addEventListener("click", function() {
+      var secret = getSecret();
+      if (!secret) { showFeedback("Enter Admin PIN / Password first.", false); return; }
+      var orig = stopBtn.textContent;
+      stopBtn.disabled = true;
+      stopBtn.textContent = "Sending...";
+      showFeedback("Sending Stop Charging commands to inverter... please wait.", null);
+      fetch("/api/v1/automation/night-tariff/stop-charging", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action_secret: secret })
+      }).then(function(r) {
+        return r.json().then(function(data) {
+          if (!r.ok) throw new Error(data.detail || JSON.stringify(data));
+          return data;
+        });
+      }).then(function(data) {
+        var failed = summarizeCommandFailures(data);
+        showFeedback(data.status === "success" ? "SBU + Solar Only settings verified. Battery/BMS protections and return-to-battery thresholds may still keep the load on grid." : "Stop Charging partially failed; recovery will retry: " + failed, data.status === "success");
+        clearSecret();
+        refreshAutomationStatus();
+      }).catch(function(err) {
+        showFeedback("Error: " + err.message, false);
+      }).finally(function() {
+        stopBtn.disabled = false;
+        stopBtn.textContent = orig;
+      });
+    });
+  });
+  </script>
+</body>
+</html>

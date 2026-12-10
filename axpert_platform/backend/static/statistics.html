@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumitrace Statistics</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261029-1">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero hero-statistics">
+      <div class="hero-copy">
+        <p class="eyebrow">Historic Analytics</p>
+        <h1>Energy Statistics</h1>
+        <p class="subcopy">Filter daily, weekly, monthly, and yearly rollups for production, consumption, grid use, battery movement, and operating averages.</p>
+      </div>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link" href="/">Dashboard</a>
+          <a class="nav-link active" href="/statistics">Statistics</a>
+          <a class="nav-link" href="/battery-history">Battery History</a>
+          <a class="nav-link" href="/bms">BMS</a>
+          <a class="nav-link" href="/admin">Admin</a>
+        </nav>
+        <div id="statistics-summary" class="session-state">Loading statistics...</div>
+        <div class="button-row external-tools">
+          <a id="grafana-link" class="ghost-link" href="/grafana/d/volmon-overview" target="_blank" rel="noreferrer">Open Grafana</a>
+          <a class="ghost-link" href="/grafana/d/volmon-thermal" target="_blank" rel="noreferrer">Temperature &amp; Load</a>
+          <a id="prometheus-link" class="ghost-link" href="/prometheus/" target="_blank" rel="noreferrer">Open Prometheus</a>
+        </div>
+      </aside>
+    </header>
+
+    <main class="layout">
+      <!-- ── Filters ─────────────────────────────────────── -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Filters</p>
+            <h2>Time Window</h2>
+          </div>
+          <p>Choose how the data is grouped</p>
+        </div>
+        <form id="window-form" class="filters-grid filters-grid-4col">
+          <label>
+            <span>Period</span>
+            <select name="period" id="period-select">
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+              <option value="custom">Custom range</option>
+            </select>
+          </label>
+          <label id="points-label">
+            <span id="points-label-text">Show last</span>
+            <select name="points" id="points-select">
+              <option value="1" selected>1 day</option>
+              <option value="7">7 days</option>
+              <option value="14">14 days</option>
+              <option value="30">30 days</option>
+              <option value="60">60 days</option>
+              <option value="90">90 days</option>
+            </select>
+          </label>
+          <label>
+            <span>Chart metric</span>
+            <select id="chart-metric-select">
+              <option value="energy" selected>Energy (kWh)</option>
+              <option value="cost">Cost &amp; Savings</option>
+              <option value="pvpower">PV Power (W)</option>
+              <option value="soc">Battery SOC %</option>
+              <option value="temp">Heat Sink Temp</option>
+            </select>
+          </label>
+          <label>
+            <span>Series filter</span>
+            <select id="energy-series-select">
+              <option value="all" selected>All series</option>
+              <option value="solar-load">Solar + Load</option>
+              <option value="battery">Battery only</option>
+              <option value="grid">Grid only</option>
+            </select>
+          </label>
+          <div class="filter-actions">
+            <button type="submit">Refresh</button>
+            <button type="button" id="export-csv-btn" class="ghost-button">Export CSV</button>
+            <button type="button" id="statistics-save-defaults" class="ghost-button">Save Defaults</button>
+            <button type="button" id="statistics-reset-defaults" class="ghost-button">Reset Defaults</button>
+          </div>
+        </form>
+        <p id="statistics-defaults-status" class="session-state" role="status">Defaults are saved only in this browser/device. Without saved defaults, the page opens on the last 1 day.</p>
+        <div id="date-range-section" style="display:none" class="date-range-row">
+          <label>
+            <span>From</span>
+            <input type="date" id="date-from-input" name="date_from">
+          </label>
+          <label>
+            <span>To</span>
+            <input type="date" id="date-to-input" name="date_to">
+          </label>
+          <p class="date-range-hint">Showing all daily records in selected range</p>
+        </div>
+      </section>
+
+      <!-- ── Totals cards ────────────────────────────────── -->
+      <section class="panel totals-grid" id="statistics-totals"></section>
+
+      <!-- ── Grid import tariffs ──────────────────────────── -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Grid Import Pricing</p>
+            <h2>Tariffs And Cost</h2>
+          </div>
+          <p>Manual ERP prices for imported and locally supplied energy</p>
+        </div>
+        <div id="tariff-cost-summary" class="stats-grid"></div>
+        <p id="savings-accounting-status" class="session-state" role="status"></p>
+        <details class="automation-disclosure">
+          <summary>How net savings are calculated</summary>
+          <p>Net savings = the cost of supplying the measured AC load entirely from the grid at each active tariff, minus all actual grid-import cost in the same window. Grid battery charging is an expense, not free solar energy. A charging-only period can be negative. For example, 10 kWh charged at 0.15 costs 1.50; 9 kWh later replacing grid energy at 0.30 is worth 2.70, leaving 1.20 net savings.</p>
+          <p>Select a window covering charging and later use. Energy carried across the window boundary is not assigned a separate battery cost basis. Approved historical adjustments use official prices and only valid observed intervals, with coverage labels and preserved original figures. Missing time is unknown, not free energy; partial estimates are not complete bill savings. Unadjusted older records remain Legacy Gross Estimates. Estimates exclude battery wear, equipment cost, fixed utility fees and export income.</p>
+        </details>
+        <form id="tariff-form" class="stacked inline-top-gap">
+          <div class="form-grid tariff-config-grid">
+            <label>
+              <span>Provider</span>
+              <select name="provider" id="tariff-provider">
+                <option value="custom">Custom / Other ERP</option>
+                <option value="electrohold">Electrohold</option>
+                <option value="evn">EVN</option>
+                <option value="energo_pro">Energo-Pro</option>
+              </select>
+            </label>
+            <label>
+              <span>Currency</span>
+              <input name="currency" id="tariff-currency" value="BGN" maxlength="8">
+            </label>
+            <label>
+              <span>Pricing timezone</span>
+              <input name="timezone" id="tariff-timezone" value="Europe/Sofia" maxlength="80">
+            </label>
+            <label>
+              <span>Cost calculation</span>
+              <select name="enabled" id="tariff-enabled">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </select>
+            </label>
+            <label>
+              <span>Admin PIN / password</span>
+              <input type="password" name="action_secret" id="tariff-action-secret" autocomplete="current-password" placeholder="Required to save">
+            </label>
+          </div>
+          <div class="tariff-period-header">
+            <p class="session-state">Use local time. Intervals may cross midnight. Saved price changes apply only from the save time forward.</p>
+            <button type="button" id="add-tariff-period" class="ghost-button">Add Tariff</button>
+          </div>
+          <div id="tariff-periods" class="tariff-periods"></div>
+          <div class="button-row">
+            <button type="submit">Save Tariffs</button>
+          </div>
+          <pre id="tariff-status" class="code-block"></pre>
+        </form>
+      </section>
+
+      <!-- ── Energy chart ────────────────────────────────── -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Visual Trend</p>
+            <h2 id="chart-title">Energy Over Time</h2>
+          </div>
+          <div class="chart-legend" id="chart-legend"></div>
+        </div>
+        <div class="chart-container">
+          <canvas id="stats-chart"></canvas>
+        </div>
+      </section>
+
+      <!-- ── BMS health ──────────────────────────────────── -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">BMS Health</p>
+            <h2>SOC / SOH From Direct CAN</h2>
+          </div>
+          <p id="bms-health-caption">Direct BMS decode status</p>
+        </div>
+        <div id="bms-health-cards" class="stats-grid"></div>
+      </section>
+
+      <!-- ── Operating averages ──────────────────────────── -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Highlights</p>
+            <h2>Operating Averages</h2>
+          </div>
+        </div>
+        <div id="statistics-metrics" class="stats-grid"></div>
+      </section>
+
+      <!-- ── Bucket table ────────────────────────────────── -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Grouped History</p>
+            <h2>Totals By Period</h2>
+          </div>
+          <div class="table-controls">
+            <input type="text" id="table-search" placeholder="Search records..." class="table-search-input">
+            <p id="bucket-caption">Daily history</p>
+          </div>
+        </div>
+        <div id="bucket-table" class="table-wrap"></div>
+        <div id="table-pagination" class="table-pagination"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/theme.js?v=20260422-2" defer></script>
+  <script src="/static/statistics-preferences.js?v=20261104-1" defer></script>
+  <script src="/static/statistics.js?v=20261126-2" defer></script>
+</body>
+</html>

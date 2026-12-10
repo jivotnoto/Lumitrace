@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumitrace BMS</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20260424-1">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero hero-admin">
+      <div class="hero-copy">
+        <p class="eyebrow">Battery BMS</p>
+        <h1>CAN Battery Integration</h1>
+        <p class="subcopy">Configure the future direct BMS link, keep your battery commissioning template, and compare configured pack values with the live inverter battery readings.</p>
+      </div>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link" href="/">Dashboard</a>
+          <a class="nav-link" href="/statistics">Statistics</a>
+          <a class="nav-link" href="/battery-history">Battery History</a>
+          <a class="nav-link active" href="/bms">BMS</a>
+          <a class="nav-link" href="/admin">Admin</a>
+        </nav>
+        <form id="login-form" class="login-inline">
+          <input name="username" placeholder="Username" required>
+          <input type="password" name="password" placeholder="Password" required>
+          <button type="submit">Sign In</button>
+        </form>
+        <div id="session-summary" class="session-bar hidden">
+          <span id="session-user-label" class="session-label">Guest</span>
+          <button type="button" id="logout-compact" class="ghost-button-sm">Sign Out</button>
+        </div>
+      </aside>
+    </header>
+
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <p class="panel-kicker">Status</p>
+            <h2>BMS Overview</h2>
+          </div>
+        </div>
+        <div id="bms-status-cards" class="stats-grid"></div>
+        <pre id="bms-status-message" class="code-block"></pre>
+      </section>
+
+      <section class="panel split">
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Transport Config</p>
+              <h2>BMS Communication Settings</h2>
+            </div>
+            <p>Admin only</p>
+          </div>
+          <form id="bms-config-form" class="stacked">
+            <div class="filters-grid two-col">
+              <label>
+                <span>Enable BMS</span>
+                <select name="enabled">
+                  <option value="true">Enabled</option>
+                  <option value="false">Disabled</option>
+                </select>
+              </label>
+              <label>
+                <span>Transport</span>
+                <select name="transport" id="bms-transport-select">
+                  <option value="can">CAN</option>
+                  <option value="rs485">RS485</option>
+                  <option value="service">Service</option>
+                  <option value="bluetooth">Bluetooth LE</option>
+                </select>
+              </label>
+              <label class="transport-field transport-can transport-rs485 transport-service"><span>Interface name</span><input name="interface_name" placeholder="can0"></label>
+              <label class="transport-field transport-can transport-rs485"><span>Baud rate</span><input type="number" step="1" name="baud_rate"></label>
+              <label class="transport-field transport-bluetooth"><span>Bluetooth adapter</span><input name="bluetooth_adapter" placeholder="hci0"></label>
+              <label class="transport-field transport-bluetooth"><span>Bluetooth address</span><input name="bluetooth_address" placeholder="AA:BB:CC:DD:EE:FF"></label>
+              <label class="transport-field transport-bluetooth"><span>Bluetooth name</span><input name="bluetooth_name" placeholder="Optional display name"></label>
+              <label>
+                <span>Protocol</span>
+                <select name="protocol" id="bms-protocol-select"></select>
+              </label>
+              <label><span>Battery nodes</span><input type="number" step="1" name="battery_nodes"></label>
+              <label><span>Device label</span><input name="device_label"></label>
+              <label><span>Poll interval (seconds)</span><input type="number" step="1" name="poll_interval_seconds"></label>
+            </div>
+            <label><span>Notes</span><textarea name="notes" rows="4" placeholder="CAN adapter, node ids, custom wiring notes..."></textarea></label>
+            <label><span>Admin PIN / Password</span><input type="password" name="action_secret" required></label>
+            <button type="submit">Save BMS Config</button>
+          </form>
+          <pre id="bms-config-status" class="code-block"></pre>
+          <div id="bluetooth-discovery-panel" class="transport-field transport-bluetooth inline-top-gap">
+            <div class="panel-header">
+              <div>
+                <p class="panel-kicker">Bluetooth Discovery</p>
+                <h3>Nearby BLE Devices</h3>
+              </div>
+              <button type="button" id="discover-bms" class="ghost-button">Scan (6s)</button>
+            </div>
+            <div id="bluetooth-discovery-status" class="session-state">Scan to list nearby BLE devices from the host adapter.</div>
+            <div class="table-wrap inline-top-gap">
+              <table class="data-table" id="bluetooth-device-table">
+                <thead>
+                  <tr>
+                    <th>Device</th>
+                    <th>Address</th>
+                    <th>RSSI</th>
+                    <th>Likely BMS</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="bluetooth-device-rows">
+                  <tr><td colspan="5">No scan data yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="panel-header">
+            <div>
+              <p class="panel-kicker">Battery Profile</p>
+              <h2>Top Balance Template</h2>
+            </div>
+          </div>
+          <div id="battery-profile-cards" class="stats-grid"></div>
+          <p class="session-state">This page keeps your commissioning values ready for direct BMS support later, including pack size, cell count, and balancing targets.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/theme.js?v=20260422-2" defer></script>
+  <script src="/static/bms.js?v=20260731-1" defer></script>
+</body>
+</html>

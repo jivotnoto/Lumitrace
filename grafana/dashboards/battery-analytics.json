@@ -1,0 +1,256 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "uid": "volmon-battery",
+  "title": "Battery Analytics",
+  "description": "Deep dive into battery voltage, current, charge/discharge cycles, SOC trends, and health indicators.",
+  "tags": ["solar", "axpert", "battery"],
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {
+    "refresh_intervals": ["5s", "10s", "30s", "1m"],
+    "time_options": ["1h", "6h", "12h", "24h", "2d", "7d", "30d"]
+  },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1, "type": "row", "title": "🔋 Battery State", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 2, "type": "gauge",
+      "title": "State of Charge",
+      "gridPos": { "h": 7, "w": 5, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "dark-red", "value": null },
+            { "color": "red", "value": 10 },
+            { "color": "orange", "value": 25 },
+            { "color": "yellow", "value": 40 },
+            { "color": "green", "value": 60 },
+            { "color": "dark-green", "value": 85 }
+          ] }
+        }
+      },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_capacity\"}", "legendFormat": "SOC", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "stat",
+      "title": "Battery Voltage",
+      "gridPos": { "h": 3, "w": 4, "x": 5, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 1,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "orange", "value": 47 },
+            { "color": "green", "value": 49 },
+            { "color": "blue", "value": 56 }
+          ] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_voltage\"}", "legendFormat": "V", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "stat",
+      "title": "Charge Current",
+      "gridPos": { "h": 3, "w": 3, "x": 9, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp", "color": { "mode": "fixed", "fixedColor": "#20d17c" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#20d17c", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_charging_current\"}", "legendFormat": "A", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "stat",
+      "title": "Discharge Current",
+      "gridPos": { "h": 3, "w": 3, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp", "color": { "mode": "fixed", "fixedColor": "#ff8a3d" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff8a3d", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_discharge_current\"}", "legendFormat": "A", "refId": "A" }]
+    },
+    {
+      "id": 6, "type": "stat",
+      "title": "Charge Power",
+      "gridPos": { "h": 3, "w": 4, "x": 15, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#20d17c" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#20d17c", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_charge_power\"}", "legendFormat": "W", "refId": "A" }]
+    },
+    {
+      "id": 7, "type": "stat",
+      "title": "Discharge Power",
+      "gridPos": { "h": 3, "w": 5, "x": 19, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ff8a3d" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff8a3d", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_discharge_power\"}", "legendFormat": "W", "refId": "A" }]
+    },
+    {
+      "id": 8, "type": "stat",
+      "title": "Energy Charged (total)",
+      "gridPos": { "h": 4, "w": 5, "x": 5, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "#20d17c" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#20d17c", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"battery_charge\"}", "legendFormat": "Charged", "refId": "A" }]
+    },
+    {
+      "id": 9, "type": "stat",
+      "title": "Energy Discharged (total)",
+      "gridPos": { "h": 4, "w": 5, "x": 10, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "#ff8a3d" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff8a3d", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_energy_total_kwh{kind=\"battery_discharge\"}", "legendFormat": "Discharged", "refId": "A" }]
+    },
+    {
+      "id": 10, "type": "stat",
+      "title": "SCC Voltage",
+      "gridPos": { "h": 4, "w": 4, "x": 15, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 1, "color": { "mode": "fixed", "fixedColor": "#49a6ff" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#49a6ff", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"scc_voltage\"}", "legendFormat": "SCC", "refId": "A" }]
+    },
+    {
+      "id": 11, "type": "stat",
+      "title": "Bus Voltage",
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "color": { "mode": "fixed", "fixedColor": "#14c6b7" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#14c6b7", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"bus_voltage\"}", "legendFormat": "Bus V", "refId": "A" }]
+    },
+    {
+      "id": 20, "type": "row", "title": "📈 Battery Trends", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 8 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 21, "type": "timeseries",
+      "title": "SOC Over Time",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "custom": { "fillOpacity": 20, "lineWidth": 2, "spanNulls": true, "gradientMode": "scheme", "drawStyle": "line" },
+          "color": { "mode": "continuous-GrYlRd" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "orange", "value": 20 },
+            { "color": "yellow", "value": 40 },
+            { "color": "green", "value": 60 }
+          ] }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_capacity\"}", "legendFormat": "SOC %", "refId": "A" }]
+    },
+    {
+      "id": 22, "type": "timeseries",
+      "title": "Battery Voltage",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt", "decimals": 1,
+          "custom": { "fillOpacity": 12, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" },
+          "color": { "mode": "fixed", "fixedColor": "#14c6b7" }
+        }
+      },
+      "options": { "tooltip": { "mode": "single" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_voltage\"}", "legendFormat": "Battery V", "refId": "A" }]
+    },
+    {
+      "id": 23, "type": "timeseries",
+      "title": "Charge & Discharge Current",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "amp", "custom": { "fillOpacity": 15, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Charge" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#20d17c" } }] },
+          { "matcher": { "id": "byName", "options": "Discharge" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff8a3d" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"battery_charging_current\"}", "legendFormat": "Charge", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"battery_discharge_current\"}", "legendFormat": "Discharge", "refId": "B" }
+      ]
+    },
+    {
+      "id": 24, "type": "timeseries",
+      "title": "Charge vs Discharge Power",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 25 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "custom": { "fillOpacity": 18, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Charging" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#20d17c" } }] },
+          { "matcher": { "id": "byName", "options": "Discharging" }, "properties": [
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff8a3d" } },
+            { "id": "custom.transform", "value": "negative-Y" }
+          ] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"battery_charge_power\"}", "legendFormat": "Charging", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"battery_discharge_power\"}", "legendFormat": "Discharging", "refId": "B" }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}

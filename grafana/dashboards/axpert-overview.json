@@ -1,0 +1,407 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 2,
+  "id": null,
+  "uid": "volmon-overview",
+  "title": "Solar Overview — Live",
+  "description": "Real-time inverter monitoring: power flow, grid, PV, battery, and system health at a glance.",
+  "tags": ["solar", "axpert", "overview"],
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {
+    "refresh_intervals": ["2s", "5s", "10s", "30s", "1m"],
+    "time_options": ["5m", "15m", "1h", "6h", "12h", "24h", "2d", "7d"]
+  },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1, "type": "row", "title": "⚡ Power Flow", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 2, "type": "stat",
+      "title": "PV Power",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ffb224" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ffb224", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "textMode": "value_and_name", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "PV", "refId": "A" }]
+    },
+    {
+      "id": 50, "type": "stat",
+      "title": "PV1 Power",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ffb224" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "#ffb224", "value": null }] } } },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV1", "refId": "A" }]
+    },
+    {
+      "id": 51, "type": "stat",
+      "title": "PV2 Power",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": { "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ff8a3d" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff8a3d", "value": null }] } } },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"pv2_power\"}", "legendFormat": "PV2", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "stat",
+      "title": "Load Power",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#49a6ff" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#49a6ff", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"ac_output_active_power\"}", "legendFormat": "Load", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "stat",
+      "title": "Grid Power",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#ff5f7e" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#ff5f7e", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "stat",
+      "title": "Battery SOC",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "orange", "value": 20 },
+            { "color": "yellow", "value": 40 },
+            { "color": "green", "value": 60 }
+          ] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"battery_capacity\"}", "legendFormat": "SOC", "refId": "A" }]
+    },
+    {
+      "id": 6, "type": "stat",
+      "title": "Battery Power",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt", "color": { "mode": "fixed", "fixedColor": "#20d17c" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#20d17c", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"battery_charge_power\"}", "legendFormat": "Charge", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"battery_discharge_power\"} * -1", "legendFormat": "Discharge", "refId": "B" }
+      ]
+    },
+    {
+      "id": 7, "type": "stat",
+      "title": "Load %",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 60 },
+            { "color": "orange", "value": 80 },
+            { "color": "red", "value": 95 }
+          ] }
+        }
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"output_load_percent\"}", "legendFormat": "Load %", "refId": "A" }]
+    },
+    {
+      "id": 10, "type": "timeseries",
+      "title": "Power Flow — PV / Load / Grid",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "custom": { "fillOpacity": 15, "lineWidth": 2, "spanNulls": true, "drawStyle": "line", "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "PV" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }] },
+          { "matcher": { "id": "byName", "options": "Load" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#49a6ff" } }] },
+          { "matcher": { "id": "byName", "options": "Grid" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff5f7e" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "PV Total", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV1", "refId": "D" },
+        { "expr": "axpert_inverter_metric{metric=\"pv2_power\"}", "legendFormat": "PV2", "refId": "E" },
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_active_power\"}", "legendFormat": "Load", "refId": "B" },
+        { "expr": "axpert_inverter_metric{metric=\"grid_power\"}", "legendFormat": "Grid", "refId": "C" }
+      ]
+    },
+    {
+      "id": 11, "type": "timeseries",
+      "title": "Battery — Charge / Discharge / SOC",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "custom": { "fillOpacity": 12, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Charge" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#20d17c" } }] },
+          { "matcher": { "id": "byName", "options": "Discharge" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff8a3d" } }] },
+          { "matcher": { "id": "byName", "options": "SOC %" }, "properties": [
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#14c6b7" } },
+            { "id": "unit", "value": "percent" },
+            { "id": "custom.axisPlacement", "value": "right" },
+            { "id": "min", "value": 0 }, { "id": "max", "value": 100 },
+            { "id": "custom.fillOpacity", "value": 5 }
+          ] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi", "sort": "desc" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"battery_charge_power\"}", "legendFormat": "Charge", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"battery_discharge_power\"}", "legendFormat": "Discharge", "refId": "B" },
+        { "expr": "axpert_inverter_metric{metric=\"battery_capacity\"}", "legendFormat": "SOC %", "refId": "C" }
+      ]
+    },
+    {
+      "id": 20, "type": "row", "title": "🔌 Grid & AC Output", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 18 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 21, "type": "timeseries",
+      "title": "Grid Voltage & Frequency",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "custom": { "fillOpacity": 8, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Voltage" }, "properties": [
+            { "id": "unit", "value": "volt" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff5f7e" } }
+          ] },
+          { "matcher": { "id": "byName", "options": "Frequency" }, "properties": [
+            { "id": "unit", "value": "hertz" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"grid_voltage\"}", "legendFormat": "Voltage", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"grid_frequency\"}", "legendFormat": "Frequency", "refId": "B" }
+      ]
+    },
+    {
+      "id": 22, "type": "timeseries",
+      "title": "AC Output Voltage & Frequency",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "custom": { "fillOpacity": 8, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Output V" }, "properties": [
+            { "id": "unit", "value": "volt" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#49a6ff" } }
+          ] },
+          { "matcher": { "id": "byName", "options": "Output Hz" }, "properties": [
+            { "id": "unit", "value": "hertz" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#14c6b7" } },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_voltage\"}", "legendFormat": "Output V", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_frequency\"}", "legendFormat": "Output Hz", "refId": "B" }
+      ]
+    },
+    {
+      "id": 30, "type": "row", "title": "🌡️ System Health", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 27 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 31, "type": "gauge",
+      "title": "Inverter Temperature",
+      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius", "min": 0, "max": 90,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "green", "value": null },
+            { "color": "yellow", "value": 45 },
+            { "color": "orange", "value": 60 },
+            { "color": "red", "value": 75 }
+          ] }
+        }
+      },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"heat_sink_temperature\"}", "legendFormat": "Temp", "refId": "A" }]
+    },
+    {
+      "id": 32, "type": "gauge",
+      "title": "Power Factor",
+      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100, "decimals": 1,
+          "thresholds": { "mode": "absolute", "steps": [
+            { "color": "red", "value": null },
+            { "color": "orange", "value": 60 },
+            { "color": "green", "value": 85 }
+          ] }
+        }
+      },
+      "targets": [{ "expr": "axpert_inverter_metric{metric=\"power_factor\"}", "legendFormat": "PF", "refId": "A" }]
+    },
+    {
+      "id": 33, "type": "timeseries",
+      "title": "Temperature & Load Over Time",
+      "gridPos": { "h": 6, "w": 10, "x": 8, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "custom": { "fillOpacity": 10, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Temp °C" }, "properties": [
+            { "id": "unit", "value": "celsius" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ff8a3d" } }
+          ] },
+          { "matcher": { "id": "byName", "options": "Load %" }, "properties": [
+            { "id": "unit", "value": "percent" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#49a6ff" } },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"heat_sink_temperature\"}", "legendFormat": "Temp °C", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"output_load_percent\"}", "legendFormat": "Load %", "refId": "B" }
+      ]
+    },
+    {
+      "id": 34, "type": "stat",
+      "title": "Polling",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } } },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "axpert_poll_successes_total", "legendFormat": "Successes", "refId": "A" },
+        { "expr": "axpert_poll_failures_total", "legendFormat": "Failures", "refId": "B" },
+        { "expr": "axpert_scan_interval_seconds", "legendFormat": "Interval (s)", "refId": "C" }
+      ]
+    },
+    {
+      "id": 40, "type": "row", "title": "☀️ PV Detail", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 34 }, "collapsed": false, "panels": []
+    },
+    {
+      "id": 41, "type": "timeseries",
+      "title": "PV1 Voltage, Current & Power",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 35 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2, "spanNulls": false, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "PV1 Voltage" }, "properties": [
+            { "id": "unit", "value": "volt" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }
+          ] },
+          { "matcher": { "id": "byName", "options": "PV1 Current" }, "properties": [
+            { "id": "unit", "value": "amp" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#14c6b7" } },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ] },
+          { "matcher": { "id": "byName", "options": "PV1 Power" }, "properties": [
+            { "id": "unit", "value": "suffix: W" },
+            { "id": "decimals", "value": 0 },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#49a6ff" } },
+            { "id": "custom.fillOpacity", "value": 0 },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"pv_input_voltage\"}", "legendFormat": "PV1 Voltage", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"pv_input_current\"}", "legendFormat": "PV1 Current", "refId": "B" },
+        { "expr": "axpert_inverter_metric{metric=\"pv_power\"}", "legendFormat": "PV1 Power", "refId": "C" }
+      ]
+    },
+    {
+      "id": 52, "type": "timeseries",
+      "title": "PV2 Voltage, Current & Power",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 35 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 2, "spanNulls": false, "gradientMode": "opacity" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "PV2 Voltage" }, "properties": [
+            { "id": "unit", "value": "volt" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }
+          ] },
+          { "matcher": { "id": "byName", "options": "PV2 Current" }, "properties": [
+            { "id": "unit", "value": "amp" },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#14c6b7" } },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ] },
+          { "matcher": { "id": "byName", "options": "PV2 Power" }, "properties": [
+            { "id": "unit", "value": "suffix: W" },
+            { "id": "decimals", "value": 0 },
+            { "id": "color", "value": { "mode": "fixed", "fixedColor": "#49a6ff" } },
+            { "id": "custom.fillOpacity", "value": 0 },
+            { "id": "custom.axisPlacement", "value": "right" }
+          ] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"pv2_input_voltage\"}", "legendFormat": "PV2 Voltage", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"pv2_input_current\"}", "legendFormat": "PV2 Current", "refId": "B" },
+        { "expr": "axpert_inverter_metric{metric=\"pv2_power\"}", "legendFormat": "PV2 Power", "refId": "C" }
+      ]
+    },
+    {
+      "id": 42, "type": "timeseries",
+      "title": "Total PV Power vs Load",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 43 },
+      "datasource": { "type": "prometheus", "uid": "axpert-prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "watt", "custom": { "fillOpacity": 20, "lineWidth": 2, "spanNulls": true, "gradientMode": "opacity", "stacking": { "mode": "none" } } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Total PV Power" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#ffb224" } }] },
+          { "matcher": { "id": "byName", "options": "Load" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#49a6ff" } }] }
+        ]
+      },
+      "options": { "tooltip": { "mode": "multi" }, "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        { "expr": "axpert_inverter_metric{metric=\"pv_total_power\"}", "legendFormat": "Total PV Power", "refId": "A" },
+        { "expr": "axpert_inverter_metric{metric=\"ac_output_active_power\"}", "legendFormat": "Load", "refId": "B" }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 3
+}

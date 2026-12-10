@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumitrace Battery History</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261029-1">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero hero-statistics">
+      <div class="hero-copy">
+        <p class="eyebrow">Battery Analytics</p>
+        <h1>Battery History</h1>
+        <p class="subcopy">Inspect SOC, charged and discharged energy, and high-load discharges. Detailed analysis runs here, not on the Energy Statistics page.</p>
+      </div>
+      <aside class="auth-panel glass-card">
+        <nav class="top-nav">
+          <a class="nav-link" href="/">Dashboard</a>
+          <a class="nav-link" href="/statistics">Statistics</a>
+          <a class="nav-link active" href="/battery-history" aria-current="page">Battery History</a>
+          <a class="nav-link" href="/bms">BMS</a>
+          <a class="nav-link" href="/admin">Admin</a>
+        </nav>
+        <p id="battery-window-status" class="session-state" role="status">Loading battery history...</p>
+      </aside>
+    </header>
+    <main class="layout">
+      <section class="panel">
+        <div class="panel-header"><div><p class="panel-kicker">Filters</p><h2>Time Window</h2></div><p>Independent of your Statistics defaults</p></div>
+        <form id="battery-window-form" class="filters-grid filters-grid-4col">
+          <label><span>Period</span><select id="battery-window-period"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="custom">Custom range</option></select></label>
+          <label id="battery-window-points-label"><span>Show last</span><select id="battery-window-points"><option value="1" selected>1 day</option></select></label>
+          <div class="filter-actions"><button type="submit" id="battery-window-refresh">Refresh</button></div>
+        </form>
+        <div id="battery-window-dates" class="date-range-row hidden">
+          <label><span>From</span><input type="date" id="battery-window-from"></label>
+          <label><span>To</span><input type="date" id="battery-window-to"></label>
+          <p class="date-range-hint">Filter recorded daily periods by date</p>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="battery-history-title">
+        <div class="panel-header"><div><p class="panel-kicker">Battery History</p><h2 id="battery-history-title">SOC, Charge &amp; Discharge</h2></div><p>Uses the time window selected above</p></div>
+        <div id="battery-history-summary" class="stats-grid"></div>
+        <div class="battery-history-toolbar">
+          <label><span>Minimum discharge power to find (W)</span><input type="number" id="battery-discharge-threshold" min="0" max="1000000" step="1" value="2000"></label>
+          <p id="battery-period-caption" class="session-state" role="status"></p>
+        </div>
+        <div id="battery-period-table" class="table-wrap"></div>
+        <details class="automation-disclosure" id="battery-day-details">
+          <summary>Inspect a day: SOC timeline and high discharges</summary>
+          <div class="battery-day-content">
+            <form id="battery-day-form" class="battery-day-controls">
+              <label><span>Day to inspect</span><input type="date" id="battery-day-input" required></label>
+              <label><span>Detail resolution</span><select id="battery-detail-resolution"><option value="0">Every recorded reading</option><option value="10" selected>10 seconds (keep peaks)</option><option value="60">1 minute (keep peaks)</option><option value="300">5 minutes (keep peaks)</option></select></label>
+              <button type="submit" id="battery-day-load">Load day</button>
+              <button type="button" id="battery-day-export" class="ghost-button" disabled>Export discharge readings</button>
+            </form>
+            <p id="battery-day-status" class="session-state" role="status">Choose a day or use View day in the table.</p>
+            <div id="battery-day-summary" class="stats-grid"></div>
+            <div class="chart-container hidden" id="battery-day-chart-wrap"><canvas id="battery-day-chart" aria-label="Battery SOC and peak charge/discharge power throughout the day"></canvas></div>
+            <p id="battery-peaks-caption" class="session-state"></p>
+            <div id="battery-peaks-table" class="table-wrap"></div>
+          </div>
+        </details>
+        <details class="automation-disclosure">
+          <summary>How to read battery history</summary>
+          <p class="battery-history-help">kWh is charged or discharged energy; W is power at a moment in time. Period totals use saved daily energy. SOC is the recorded inverter estimate. Day detail supports every retained reading or 10-second, 1-minute and 5-minute intervals that preserve peaks and exact sample times. Very large native views use 10-second intervals with a notice. Detail energy excludes stale samples and gaps longer than five minutes. Missing historical detail is n/a. Opening this page loads period summaries only; day readings load when you choose View day or Load day.</p>
+        </details>
+      </section>
+    </main>
+  </div>
+  <script src="/static/theme.js?v=20260422-2" defer></script>
+  <script src="/static/statistics-preferences.js?v=20261104-1" defer></script>
+  <script src="/static/battery-statistics.js?v=20261029-1" defer></script>
+  <script src="/static/battery-history-page.js?v=20261104-1" defer></script>
+</body>
+</html>
