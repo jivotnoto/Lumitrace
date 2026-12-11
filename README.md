@@ -35,10 +35,10 @@
 >    agree to indemnify the authors and contributors against third-party
 >    claims arising from that conduct.
 >
-> **Tested setup:** Lumitrace was developed and tested over USB with an EASUN
-> hybrid inverter running firmware **78.11** and **78.91**. This does not
-> imply vendor approval or guarantee compatibility with other models or
-> firmware builds.
+> **Tested setup:** Lumitrace was developed and tested over USB with an
+> **EASUN iSolar Twin 11 kW (SMW-11 kW)** hybrid inverter running firmware
+> **78.11** and **78.91**. This does not imply vendor approval or guarantee
+> compatibility with other models or firmware builds.
 >
 > **If you cannot follow these precautions, do not connect the software to live equipment.**
 
@@ -59,7 +59,7 @@ own server. The backend owns the USB connection. Your browser, Android phone,
 Wear OS watch and Home Assistant use its data, not separate inverter drivers.
 
 **Community Edition.** No activation, cloud account or license file required.
-The deployment used for development is an Easun SMW 11 kW Twin over USB.
+The deployment used for development is an EASUN iSolar Twin 11 kW (SMW-11 kW) over USB.
 Other models may return different measurements or accept different settings.
 
 ## Screenshots
