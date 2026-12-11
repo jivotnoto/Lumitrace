@@ -42,11 +42,11 @@
 >
 > **If you cannot follow these precautions, do not connect the software to live equipment.**
 
-**Maintenance and support.** I maintain Lumitrace in my spare time. My personal
-commitments limit how much support and feature work I can take on. Please use
-the project as it is today; don't rely on any feature request, fix, or update
-being delivered. Bug reports and pull requests are welcome, but I can't promise
-a reply or a timeline.
+**Maintenance and support.** I maintain Lumitrace in my spare time. Bug
+reports and feature requests are welcome as issues, but this repository
+does not accept outside pull requests. I decide which changes to implement
+and when, depending on my time and priorities. There is no promise of a
+reply, fix, new feature, or release date.
 
 **Development disclosure.** The original integration disclosed substantial
 AI-generated code. Lumitrace also uses AI-assisted development.

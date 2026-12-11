@@ -1,8 +1,14 @@
 # Contributing
 
-Use a feature branch, explain the behaviour change and add a regression
-test. Include origins and license terms for third-party contributions.
-Contributions to Lumitrace are under the project's MIT license.
+Use Issues to report bugs or suggest features. Describe the problem, who
+it affects, and what outcome would help. The maintainer decides what to
+implement based on availability and priorities; an issue is not a
+commitment to implement or respond.
+
+This repository does not accept external pull requests or direct pushes.
+The [MIT license](LICENSE) still governs use, modification, and redistribution.
+
+## Maintainer Development
 
 Use a disposable checkout, Python 3.12 virtual environment and synthetic
 fixtures only. Never test against a production data directory or connected
