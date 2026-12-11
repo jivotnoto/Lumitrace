@@ -42,6 +42,13 @@
 >
 > **If you cannot follow these precautions, do not connect the software to live equipment.**
 
+> **Security warning: private network or VPN only.** Lumitrace has not
+> undergone an independent security audit or penetration test and may contain
+> undiscovered vulnerabilities. **Do not expose Lumitrace or its supporting
+> services to the public internet.** Use a trusted private network, or connect
+> through a VPN for remote access. Do not forward the application's ports to
+> the internet. See [SECURITY.md](SECURITY.md).
+
 **Maintenance and support.** I maintain Lumitrace in my spare time. Bug
 reports and feature requests are welcome as issues, but this repository
 does not accept outside pull requests. I decide which changes to implement

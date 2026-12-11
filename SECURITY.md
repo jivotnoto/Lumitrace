@@ -1,5 +1,11 @@
 # Reporting and operating safely
 
+**Private network or VPN only.** Lumitrace has not undergone an independent
+security audit or penetration test and may contain undiscovered
+vulnerabilities. Do not publish application or supporting service ports on
+the public internet. Use a trusted private network and connect through a
+VPN for remote access.
+
 Report security issues privately through GitHub's **Report a vulnerability**
 when enabled, or contact the maintainer privately. If no private channel is
 available, request one without posting details. Never attach backups, .env,
