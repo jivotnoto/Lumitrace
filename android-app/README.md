@@ -98,7 +98,7 @@ when the server certificate changes.
 
 Use the **Wear APK**, not the phone APK. A local debug build produces
 `wear-debug.apk`; collaborators can download `volmon-wear-0.2.2.apk` from the
-[private mobile review branch](https://github.com/jivotnoto/volmon/tree/review/mobile-apks).
+[private mobile preview tag](https://github.com/jivotnoto/volmon/tree/mobile-preview-0.1.3-0.2.2).
 Install Android SDK Platform-Tools first (included with Android Studio).
 Keep the PC and watch on the same trusted Wi-Fi network.
 

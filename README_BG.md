@@ -26,7 +26,7 @@
 част от кода е генерирана с изкуствен интелект. При разработката на
 Lumitrace също се използват инструменти с изкуствен интелект.
 
-[English](README.md) · [Промени](CHANGELOG.md) · [Сигурност](SECURITY.md) · [Участие в проекта](CONTRIBUTING.md) · [Подкрепа чрез Revolut](https://revolut.me/alterziev)
+[English](README.md) · [Промени](CHANGELOG.md) · [Сигурност](SECURITY.md) · [Участие в проекта](CONTRIBUTING.md) · [Подкрепа чрез Revolut](https://revolut.me/alterziev) · [Подкрепа чрез PayPal](https://paypal.me/alterziev)
 
 Локално наблюдение на соларни инвертори, съвместими с Voltronic / Axpert.
 Сравнявайте двата PV входа, откривайте пиковете при разряд на батерията
@@ -101,7 +101,7 @@ Lumitrace също се използват инструменти с изкус�
 
 За потребители с достъп до хранилището има тестови APK файлове
 **Android 0.1.3** и **Wear OS 0.2.2** в
-[клона за мобилни приложения](https://github.com/jivotnoto/volmon/tree/review/mobile-apks).
+[тага за тестови мобилни приложения](https://github.com/jivotnoto/volmon/tree/mobile-preview-0.1.3-0.2.2).
 За часовника използвайте отделния Wear OS APK и
 [инструкциите за PowerShell](android-app/README.md#install-or-update-the-watch-from-powershell).
 
@@ -152,6 +152,6 @@ git pull --ff-only
 Ако Lumitrace ви е полезен, можете да подкрепите разработката и тестовете.
 Подкрепата е доброволна, не отключва функции и не включва платена поддръжка.
 
-[Подкрепете проекта чрез Revolut](https://revolut.me/alterziev)
+[Подкрепете проекта чрез Revolut](https://revolut.me/alterziev) · [Подкрепа чрез PayPal](https://paypal.me/alterziev)
 
 Можете да помогнете и като [опишете проблем или допринесете към проекта](CONTRIBUTING.md).
