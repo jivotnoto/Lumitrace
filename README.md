@@ -129,6 +129,6 @@ If Lumitrace is useful to you, you can support its development and testing.
 Support is optional and does not unlock features, require an account in
 Lumitrace, or include paid support.
 
-Revolut, PayPal and Buy Me a Coffee links will be listed here once the
-maintainer's public payment links are confirmed. In the meantime,
-[reporting a reproducible issue or contributing](CONTRIBUTING.md) helps too.
+[Support via Revolut](https://revolut.me/alterziev)
+
+[Reporting a reproducible issue or contributing](CONTRIBUTING.md) helps too.
