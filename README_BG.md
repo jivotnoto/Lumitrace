@@ -117,6 +117,6 @@ git pull --ff-only
 Ако Lumitrace ви е полезен, можете да подкрепите разработката и тестовете.
 Подкрепата е доброволна, не отключва функции и не включва платена поддръжка.
 
-[Подкрепете проекта чрез Revolut](https://revolut.me/alterziev)
+[Подкрепете проекта чрез Revolut](https://revolut.me/alterziev) · [Buy Me a Coffee](https://buymeacoffee.com/alterziev)
 
 Можете да помогнете и като [опишете проблем или допринесете към проекта](CONTRIBUTING.md).

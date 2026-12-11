@@ -129,6 +129,6 @@ If Lumitrace is useful to you, you can support its development and testing.
 Support is optional and does not unlock features, require an account in
 Lumitrace, or include paid support.
 
-[Support via Revolut](https://revolut.me/alterziev)
+[Support via Revolut](https://revolut.me/alterziev) · [Buy Me a Coffee](https://buymeacoffee.com/alterziev)
 
 [Reporting a reproducible issue or contributing](CONTRIBUTING.md) helps too.
