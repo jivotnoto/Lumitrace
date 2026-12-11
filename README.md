@@ -1,19 +1,46 @@
 # Lumitrace
 
-> **Disclaimer: read before use.**
+> **DISCLAIMER — PLEASE READ BEFORE USE**
 >
-> Lumitrace communicates directly with inverter hardware and can change its
-> settings. Incorrect commands, configuration, or software defects can
-> damage the inverter, batteries, wiring, or connected equipment and may
-> result in fire, electric shock, or injury. **Use at your own risk.**
-> Verify settings against your specific hardware and firmware, follow the
-> manufacturer's instructions, and use qualified electrical support when
-> needed. This software does not replace hardware protection or professional
-> installation and maintenance.
+> This software is **not developed, endorsed, sponsored, or supported by**
+> Voltronic Power Technology Corp., EASUN Power, or any other inverter
+> manufacturer or original equipment vendor. Trademarks and product names
+> belong to their respective owners and are used for identification only.
 >
-> Lumitrace is provided **as is, without warranty**, under the [MIT license](LICENSE).
-> It is an independent project, not affiliated with or endorsed by Axpert,
-> Voltronic Power, Easun Power, or any equipment manufacturer.
+> This software communicates directly with inverter hardware over USB using
+> undocumented or reverse-engineered serial protocols. **Incorrect commands,
+> improper configuration, or software defects may cause irreversible damage
+> to your inverter, batteries, wiring, or connected equipment, and may result
+> in fire, electric shock, property damage, personal injury, or death.**
+>
+> **Use at your own risk.**
+>
+> 1. This software is provided **"AS IS"**, without warranty of any kind,
+>    under the [MIT license](LICENSE). See that file for the full warranty
+>    disclaimer and limitation of liability. This notice does not modify
+>    the MIT license or exclude any liability that cannot lawfully be excluded.
+> 2. Operators are responsible for verifying commands, configuration, and
+>    safe operating limits against their hardware, firmware, and installation.
+>    Restrict write access to qualified operators. Do not copy settings from
+>    another installation or leave unverified changes or automation unattended.
+> 3. Do not bypass hardware or battery-management protections, or rely on
+>    Lumitrace as a safety system. Stop using control features if readings
+>    or behavior are unexpected. This software does not replace professional
+>    installation or maintenance. Follow manufacturer instructions and local
+>    electrical codes and regulations.
+> 4. Use may affect your equipment warranty. Consult the manufacturer before
+>    use. To the extent permitted by applicable law, operators are responsible
+>    for harm they cause through misuse, negligence, unauthorized changes,
+>    or failure to follow safety requirements. To that same extent, operators
+>    agree to indemnify the authors and contributors against third-party
+>    claims arising from that conduct.
+>
+> **Tested setup:** Lumitrace was developed and tested over USB with an EASUN
+> hybrid inverter running firmware **78.11** and **78.91**. This does not
+> imply vendor approval or guarantee compatibility with other models or
+> firmware builds.
+>
+> **If you cannot follow these precautions, do not connect the software to live equipment.**
 
 **Maintenance and support.** I maintain Lumitrace in my spare time. My personal
 commitments limit how much support and feature work I can take on. Please use
