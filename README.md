@@ -1,5 +1,29 @@
 # Lumitrace
 
+> **Disclaimer: read before use.**
+>
+> Lumitrace communicates directly with inverter hardware and can change its
+> settings. Incorrect commands, configuration, or software defects can
+> damage the inverter, batteries, wiring, or connected equipment and may
+> result in fire, electric shock, or injury. **Use at your own risk.**
+> Verify settings against your specific hardware and firmware, follow the
+> manufacturer's instructions, and use qualified electrical support when
+> needed. This software does not replace hardware protection or professional
+> installation and maintenance.
+>
+> Lumitrace is provided **as is, without warranty**, under the [MIT license](LICENSE).
+> It is an independent project, not affiliated with or endorsed by Axpert,
+> Voltronic Power, Easun Power, or any equipment manufacturer.
+
+**Maintenance and support.** I maintain Lumitrace in my spare time. My personal
+commitments limit how much support and feature work I can take on. Please use
+the project as it is today; don't rely on any feature request, fix, or update
+being delivered. Bug reports and pull requests are welcome, but I can't promise
+a reply or a timeline.
+
+**Development disclosure.** The original integration disclosed substantial
+AI-generated code. Lumitrace also uses AI-assisted development.
+
 [Български](README_BG.md) · [Changes](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Support via Revolut](https://revolut.me/alterziev)
 
 A local dashboard for Voltronic / Axpert-compatible solar inverters. Compare
