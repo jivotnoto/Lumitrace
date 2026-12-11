@@ -11,6 +11,15 @@ Wear OS watch and Home Assistant use its data, not separate inverter drivers.
 The deployment used for development is an Easun SMW 11 kW Twin over USB.
 Other models may return different measurements or accept different settings.
 
+## Screenshots
+
+![Lumitrace live dashboard with PV1 and PV2, grid voltage, battery charge, and daily energy cards](docs/screenshots/dashboard.jpg)
+
+The dashboard shows both PV inputs, live battery and grid readings, and
+today's energy totals at a glance. See the [app gallery](docs/screenshots/README.md)
+for the Energy Statistics and Battery History views. All screenshots use
+synthetic demo data.
+
 ## Start on a trusted LAN
 
 Use Linux with Bash, Docker Engine, Compose, Python 3 and direct USB access.
