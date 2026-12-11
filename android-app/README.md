@@ -96,7 +96,11 @@ when the server certificate changes.
 
 ### Install Or Update The Watch From PowerShell
 
-Use the **Wear APK**, for example `wear-debug.apk` in your download or build folder, not the phone APK. Install Android SDK Platform-Tools first (included with Android Studio). Keep the PC and watch on the same trusted Wi-Fi network.
+Use the **Wear APK**, not the phone APK. A local debug build produces
+`wear-debug.apk`; collaborators can download `volmon-wear-0.2.2.apk` from the
+[private mobile review branch](https://github.com/jivotnoto/volmon/tree/review/mobile-apks).
+Install Android SDK Platform-Tools first (included with Android Studio).
+Keep the PC and watch on the same trusted Wi-Fi network.
 
 On the watch, enable Developer options and **ADB debugging / Wireless debugging**. If Developer options is hidden, tap the software/build version repeatedly in Settings -> System -> About. Menu names vary by watch.
 
@@ -105,7 +109,7 @@ Open PowerShell in the APK folder:
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 if (!(Test-Path $adb)) { throw 'Set $adb to your installed adb.exe path' }
-$apk = (Resolve-Path '.\wear-debug.apk').Path # Change for newer releases
+$apk = (Resolve-Path -LiteralPath (Read-Host 'Wear APK path')).Path
 ```
 
 For first-time pairing, open **Pair new device / Pair using pairing code** on the watch and keep that screen open. Enter its pairing address below; ADB then prompts for the displayed six-digit code. Do not publish or save the pairing code.

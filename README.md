@@ -1,6 +1,6 @@
 # Lumitrace
 
-[Български](README_BG.md) · [Changes](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Български](README_BG.md) · [Changes](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Support Lumitrace](#support-lumitrace)
 
 A local dashboard for Voltronic / Axpert-compatible solar inverters. Compare
 two PV inputs, track battery discharge peaks and estimate grid costs on your
@@ -44,6 +44,13 @@ From a **fresh checkout** of this repository, in the project directory:
 
 [Monitoring and automation](docs/monitoring.md) · [Battery trends](docs/dashboard_battery_trends.md) · [Inverter settings](docs/admin_inverter_settings.md)
 
+### Readings and history
+
+- **Battery:** The dashboard shows charge, discharge, and net battery power in watts, even above 1,000 W. For example, 53.6 V × 13 A displays as 697 W. This estimate uses the inverter's reported current and voltage, not extra sensor precision. Battery DC power is separate from AC load; energy totals remain in kWh.
+- **Statistics:** The default view is **Daily / last 1 day**. Pick a period, date range, metric, and series, then select **Save Defaults**. **Reset Defaults** returns to the one-day view. These preferences stay in your browser and never change recorded readings or tariffs.
+- **Battery History:** This page loads separately from Statistics. Select a period, set a discharge threshold, and use **View day** to find peak loads and their timestamps. The day view provides native readings or grouped intervals that retain peaks, plus a discharge CSV export. Very large days use 10-second grouping with a notice.
+- **Grid:** **Grid Imported** shows today's kWh by pricing period, including custom labels and unclassified imports. The availability badge uses fresh voltage readings; it does not indicate that the inverter is drawing grid power.
+
 Electricity pricing in **Statistics** is independent of night charging.
 Price changes apply going forward. Savings compare the estimated cost of
 supplying the load from the grid with actual estimated import expense,
@@ -56,10 +63,24 @@ to the configured provider. Local collection does not require the Internet;
 forecast requests, optional release checks and Chart.js charts loaded from
 a CDN require external access. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
+Use the night charging card's **Help**, **Weather forecast settings**, and
+**Execution log** for details without expanding everything at once.
+Admins can apply a new AC charging current during a run with
+**Apply charging current (no PIN)**. This does not start charging, change
+source priorities, or override battery/BMS protection. Full schedule
+changes and browser Start/Stop still require confirmation.
+
 ## Connect other clients
 
 - **Home Assistant:** configure MQTT against the same broker as Lumitrace. The bundled broker listens on port 1883; use the generated MQTT credentials, not the web admin password. Discovery is enabled by default, commands are disabled. See [entity mapping](docs/entity_mapping.md).
 - **Android 10+ / Wear OS (API 30+):** use the HTTPS address above. See [build, certificate and PowerShell watch instructions](android-app/README.md). Use signed [release assets](https://github.com/jivotnoto/volmon/releases) when available. Keep the same signing identity for updates.
+
+For private testing, the [mobile APK review branch](https://github.com/jivotnoto/volmon/tree/review/mobile-apks)
+has the existing **Android 0.1.3** and **Wear OS 0.2.2** debug-signed builds
+for signed-in collaborators. Use the watch APK for the watch, not the phone APK.
+See [Install or update the watch from PowerShell](android-app/README.md#install-or-update-the-watch-from-powershell)
+for the separate pairing and connection ports, certificate trust, and safe
+in-place updates.
 
 ## Update without losing history
 
@@ -101,3 +122,13 @@ for the original Home Assistant integration from which Lumitrace was derived.
 [Credits and research references](ACKNOWLEDGEMENTS.md) · [MIT license](LICENSE).
 Independent project, not endorsed by Easun, Voltronic Power or SolarAssistant.
 Software cannot replace hardware protection or qualified electrical work.
+
+## Support Lumitrace
+
+If Lumitrace is useful to you, you can support its development and testing.
+Support is optional and does not unlock features, require an account in
+Lumitrace, or include paid support.
+
+Revolut, PayPal and Buy Me a Coffee links will be listed here once the
+maintainer's public payment links are confirmed. In the meantime,
+[reporting a reproducible issue or contributing](CONTRIBUTING.md) helps too.
