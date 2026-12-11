@@ -1,6 +1,6 @@
 # Lumitrace
 
-[English](README.md) · [Промени](CHANGELOG.md) · [Сигурност](SECURITY.md) · [Участие в проекта](CONTRIBUTING.md) · [Подкрепа](#подкрепа-за-lumitrace)
+[English](README.md) · [Промени](CHANGELOG.md) · [Сигурност](SECURITY.md) · [Участие в проекта](CONTRIBUTING.md) · [Подкрепа чрез Revolut](https://revolut.me/alterziev)
 
 Локално наблюдение на соларни инвертори, съвместими с Voltronic / Axpert.
 Сравнявайте двата PV входа, откривайте пиковете при разряд на батерията
@@ -126,6 +126,6 @@ git pull --ff-only
 Ако Lumitrace ви е полезен, можете да подкрепите разработката и тестовете.
 Подкрепата е доброволна, не отключва функции и не включва платена поддръжка.
 
-[Подкрепете проекта чрез Revolut](https://revolut.me/alterziev) · [Buy Me a Coffee](https://buymeacoffee.com/alterziev)
+[Подкрепете проекта чрез Revolut](https://revolut.me/alterziev)
 
 Можете да помогнете и като [опишете проблем или допринесете към проекта](CONTRIBUTING.md).

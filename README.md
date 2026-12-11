@@ -1,6 +1,6 @@
 # Lumitrace
 
-[Български](README_BG.md) · [Changes](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Support Lumitrace](#support-lumitrace)
+[Български](README_BG.md) · [Changes](CHANGELOG.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Support via Revolut](https://revolut.me/alterziev)
 
 A local dashboard for Voltronic / Axpert-compatible solar inverters. Compare
 two PV inputs, track battery discharge peaks and estimate grid costs on your
@@ -138,6 +138,6 @@ If Lumitrace is useful to you, you can support its development and testing.
 Support is optional and does not unlock features, require an account in
 Lumitrace, or include paid support.
 
-[Support via Revolut](https://revolut.me/alterziev) · [Buy Me a Coffee](https://buymeacoffee.com/alterziev)
+[Support via Revolut](https://revolut.me/alterziev)
 
 [Reporting a reproducible issue or contributing](CONTRIBUTING.md) helps too.
